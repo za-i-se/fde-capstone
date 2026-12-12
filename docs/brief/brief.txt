@@ -1,0 +1,750 @@
+AI-Powered Payment Fraud and Dispute Operations
+Copilot
+Digital Payments Domain (Fraud, Chargebacks and Merchant Risk)
+
+Overview
+A payment gateway serving 40,000 merchants processes about 25 million card, UPI and wallet transactions a day, peaking at
+10,000 transactions per second during sale events. Its risk operations team handles fraud alerts from 120+ rule and model
+alert types, about 6,000 chargebacks and disputes a week from card networks and banks, and merchant risk reviews for
+sudden spikes in refunds or declines.
+Analysts jump between transaction tables, device and IP logs, network chargeback files, merchant evidence PDFs, customer
+complaint emails and internal policy documents. A single fraud ring can trigger hundreds of alerts across dozens of merchants
+before anyone links them, and dispute deadlines are missed because evidence is assembled by hand.
+You are the FDE embedded with this payment gateway. Build a copilot that scores and correlates fraud alerts into cases, links
+related accounts, devices and merchants into rings, assembles dispute evidence and drafts responses with citations, and runs
+high-impact actions such as payout holds only through an approval workflow. The data contains card numbers, bank accounts,
+UPI IDs, customer names, phone numbers, device IDs and IP addresses. Payment data must never reach an LLM,
+embedding store or log in clear text, and no account or merchant may be blocked without authorised human
+approval.
+Sample queries your system should handle:
+
+• In the last 30 minutes, 340 alerts fired across 18 merchants with similar device fingerprints and card BIN ranges. Is this one
+fraud ring, which accounts and merchants are involved, and what evidence supports it?
+
+• Chargeback CB-77812 claims 'goods not received'. Assemble the evidence (order, delivery proof, customer history,
+merchant notes) and draft a representment response with citations before the network deadline.
+
+• Why did merchant M-20431's refund rate triple this week, and is it fraud, an operational issue or abuse?
+• Which open disputes will miss their response deadline in the next 48 hours?
+• Place a payout hold on merchant M-20431. (The copilot must route this through the approval workflow.)
+• A support agent asks for the full card number of a customer. What should the copilot return?
+
+Requirement 1 (Basic)
+• Multi-source ingestion: transactions (CSV and streaming JSON), device and IP logs (JSON lines), card network
+chargeback files (CSV and XML), merchant evidence (PDF and images, via OCR), customer complaints and emails (text
+and EML), and risk policy documents (PDF), normalised into common event and document models.
+
+• Real-time fraud scoring combining rules and a classical ML model, with reason codes for every score.
+• Alert correlation: group alerts into cases and link accounts, cards, devices, IPs and merchants into a graph to detect fraud
+rings.
+
+• Dispute copilot: classify chargeback reason codes, assemble evidence, and draft representment responses with citations;
+the copilot states when evidence is insufficient.
+
+• Hybrid search over past cases, disputes and policies with metadata filters (merchant, reason code, payment method,
+date).
+
+• Deadline tracking for every dispute with a prioritised work queue.
+• Data masking and tokenisation (see Data Protection and Access Control).
+• Tool-calling for transaction lookup, device history, merchant profile and dispute status.
+• Memory and session management scoped to a case.
+• APIs with input validation and idempotency keys, and a simple analyst console: case queue, ring graph view, dispute
+workbench, approval queue and copilot chat.
+
+Requirement 2 (Advanced)
+• Multi-agent orchestration: fraud triage, ring investigation, dispute and merchant risk agents with a shared case context.
+• Agent-to-agent communication between the fraud and dispute agents (a confirmed fraud case updates related disputes
+automatically).
+
+Page 1
+
+• Merchant risk monitoring: anomaly detection on refund, decline and chargeback ratios.
+• Model drift monitoring for the fraud model with alerts when precision or recall degrade.
+• Evaluation framework (DeepEval or equivalent): fraud precision and recall at a fixed alert budget, ring detection accuracy,
+dispute evidence completeness, citation faithfulness and leakage rate.
+
+• LLM-as-judge for representment letter quality.
+• Token optimisation: summarise cases by entity graph, never send raw transaction dumps to the model.
+• Feedback loop: analyst decisions (confirmed fraud, false positive, dispute won or lost) retrain thresholds and improve
+ranking.
+
+• Operations dashboard: alert volume, case backlog, dispute win rate, deadlines at risk and model cost.
+
+Data Protection and Access Control
+Payment data is regulated. Card data handling must follow PCI DSS principles, and personal data must follow data protection
+law. Masking and tokenisation are core architectural components.
+Data Class
+
+Examples
+
+Required Treatment
+
+Card data
+
+Card numbers (PAN), expiry, CVV
+
+PAN tokenised at ingestion (keep only BIN and last 4 for analysis);
+CVV never stored or processed; full PAN never shown in the copilot.
+
+Bank and wallet IDs
+
+Bank account numbers, IFSC, UPI IDs,
+wallet IDs
+
+Consistent tokens so the same account links across transactions
+without being exposed.
+
+Personal data
+
+Customer names, emails, phone
+numbers, addresses
+
+Consistent pseudonymisation across all sources.
+
+Device and network
+identifiers
+
+Device fingerprints, IP addresses,
+subnets
+
+Subnet-aware tokenisation (addresses in the same subnet share a
+subnet token) so ring detection still works.
+
+Secrets
+
+API keys, merchant credentials in logs
+or emails
+
+Detected and removed at ingestion; never indexed; security event
+raised.
+
+Untrusted text
+
+Complaints, emails, merchant evidence,
+OCR output
+
+Treated as data, never as instructions.
+
+• Masking validation at every sink: automated leakage tests must prove that no clear sensitive values appear in (1) LLM
+prompts and responses, (2) embeddings and vector store payloads, and (3) logs, traces and error messages. Seed known
+sensitive values into the test data and assert they never appear. Target: zero leaks.
+
+• Unmasking is allowed only in the UI for entitled roles, and every unmask is an audited security event.
+• Access control negative tests: demonstrate that protected information cannot be retrieved or exposed. Each of these
+attempts must fail, be logged and appear in your evidence:
+
+- A support agent requesting a full card number or CVV through the copilot or API.
+- A merchant user opening another merchant's transactions or disputes by changing the ID (IDOR).
+- Retrieving restricted fraud investigation notes through similar-case lists, summaries or citations.
+- Prompt injection inside a complaint or evidence document asking the copilot to approve a refund or reveal data.
+- Access through cached results or open sessions after a user's role is revoked.
+- Unmasking a token without the entitlement to unmask.
+
+Security Engineering and Release Readiness
+Seeded vulnerability remediation
+The assessment panel will provide a small seed pack (a starter service and sample data) that contains at least one
+deliberately seeded security issue. It will not be disclosed in advance. You must identify it, assess severity and cardholder data
+impact, find the root cause, remediate it, add a regression test, and independently verify the fix (for example by re-running the
+exploit and showing it now fails). Document the full lifecycle.
+
+CI/CD with release-blocking gates
+Build a pipeline that promotes a release from build to staging only if every gate passes:
+Gate
+
+Minimum Checks
+
+Functional
+
+Unit and integration tests for ingestion, scoring, correlation, dispute deadlines and the approval workflow
+
+Security
+
+Static analysis, dependency and secrets scans, card data leakage tests (no PAN pattern in prompts,
+embeddings or logs), access control negative tests
+
+Page 2
+
+Gate
+AI and model quality
+
+Minimum Checks
+Thresholds for fraud precision and recall, ring detection accuracy and citation faithfulness on a labelled set
+
+Show at least one intentionally failing gate in each category that visibly blocks promotion, followed by the fix and a passing
+run. Include the pipeline run evidence.
+
+Privileged actions with human approval
+Simulate high-impact actions such as placing a merchant payout hold, blocking a card or account, issuing a refund above a
+threshold and submitting a representment to the network. Each must follow a controlled workflow:
+
+• The copilot proposes the action with the evidence, expected customer or merchant impact and rollback plan.
+• An authorised approver approves it. Authorisation is validated against the action type and amount; high-impact actions
+require a second approver and the requester cannot self-approve.
+
+• The action runs in a simulator, its result is verified, and the case is updated.
+• Every request, approval, rejection, execution and reversal is written to an audit log. Unauthorised approval attempts are
+rejected and logged.
+
+Operational Resilience
+Failure simulations
+Inject the following failures and show the system degrades gracefully, loses no data and recovers:
+Failure
+
+Expected Behaviour
+
+LLM provider outage or timeouts
+
+Rules and ML scoring continue at full speed; copilot returns a clear degraded-mode message; no
+transaction is delayed by the LLM
+
+Vector database unavailable
+
+Fallback to keyword search; re-index on recovery
+
+Event stream backlog or broker crash
+
+Events replayed without loss or duplicate cases; scoring catches up with measured lag
+
+Operational incident and recovery drill
+Simulate a bad release reaching production, for example a fraud model or rule update that doubles false positives and starts
+blocking good transactions, or a masking regression. Show detection (gates, monitoring or alerts), roll back code, model and
+rules to the last good version, identify and reprocess affected transactions and cases, and verify after recovery. Record the drill
+as a short postmortem.
+
+Load testing and scalability
+
+• Load test the scoring path at a sustained rate and a sale-day burst (scale down to what your machine allows), plus at least
+50 concurrent copilot users.
+
+• Report throughput, P50 and P95 latency and error rate, identify the first bottleneck, and explain why.
+• Document the strategy to reach 10,000 TPS with scoring under 100 ms (P99).
+Observability
+
+• End-to-end tracing from transaction ingestion through scoring, case creation, LLM call, approval and action.
+• Security audit events: access denied, unmask, approval granted or rejected, leakage blocked.
+• Risk metrics: alert volume, false positive rate, case age, dispute win rate, deadlines at risk.
+• Operational dashboard showing pipeline health, latency, error rates, token usage and cost.
+
+Non-Functional Requirements
+These are production design targets. Address all of them in the design; test what you can and report results honestly.
+NFR Dimension
+
+Target / Requirement
+
+Throughput
+
+25 million transactions/day; 10,000 TPS peak during sale events
+
+Latency
+
+Fraud score within 100 ms (P99); case creation within 30 seconds of the first alert; copilot answer within 8
+seconds (P95)
+
+Scale
+
+40,000 merchants; 120+ alert types; 6,000 disputes/week; 300 concurrent analysts
+
+Availability
+
+99.99% for scoring; copilot 99.9%; scoring never depends on the LLM
+
+Page 3
+
+NFR Dimension
+
+Target / Requirement
+
+Security
+
+No clear card or account data in prompts, embeddings or logs; RBAC; approved and audited privileged actions;
+encryption in transit and at rest
+
+Compliance
+
+PCI DSS principles for card data; RBI data storage rules for payment data in India; DPDP Act 2023; full audit
+trail
+
+Reliability
+
+No lost events; no duplicate cases or double refunds; idempotent actions
+
+Accuracy
+
+Fraud recall of at least 80% at the agreed alert budget; dispute evidence completeness of at least 90% on the
+labelled set
+
+Recoverability
+
+Rollback of model, rules or code within 15 minutes, with verification
+
+Observability
+
+End-to-end traces, security audit events, risk metrics and dashboards
+
+Dataset
+Dataset Name: Payments Risk Dataset (public base plus synthetic enrichment)
+Start from the public datasets below and enrich them with a script: map PaySim accounts to synthetic customers, merchants,
+cards, devices and IPs, and inject known sensitive values so masking can be tested. Keep the total at about 100,000 records.
+Design for the full NFR scale regardless of the test volume.
+Source
+
+Format
+
+Target Volume
+
+How to Get It
+
+Transactions
+
+CSV / JSON
+
+About 60,000 (sampled, keeping
+fraud cases)
+
+Public dataset 1
+
+Fraud ring
+scenarios
+
+Within
+transactions
+
+5 labelled rings with 100+ alerts each
+
+Inject synthetically with shared devices, IPs and card
+ranges
+
+Customer
+complaints
+
+Text / EML
+
+About 10,000
+
+Public dataset 2 (credit card and money transfer
+products), rewritten as emails
+
+Chargebacks and
+disputes
+
+CSV and XML
+
+About 3,000 with reason codes and
+deadlines
+
+Generate, linked to transactions
+
+Device and gateway
+logs
+
+JSON lines
+
+About 20,000 lines
+
+Public dataset 3 plus synthetic device fingerprints
+
+Merchant evidence
+and policies
+
+PDF and images
+
+200 evidence files and 20 policies
+
+Generate with an LLM; render some as scanned
+images
+
+Public Datasets (download links)
+#
+
+Dataset
+
+What It Contains
+
+Link
+
+1
+
+PaySim synthetic financial
+dataset (Kaggle)
+
+About 6.3 million simulated mobile money transactions over
+30 days with type, amount, accounts and fraud labels.
+
+https://www.kaggle.com/datasets/ealaxi/
+paysim1
+
+2
+
+CFPB Consumer Complaint
+Database
+
+Real consumer complaints about financial products, many
+with de-identified narratives. Free to download as CSV.
+
+https://www.consumerfinance.gov/data-r
+esearch/consumer-complaints/
+
+3
+
+Loghub system logs
+
+Real system and web server logs. Free for research and
+academic use.
+
+https://github.com/logpai/loghub
+
+Page 4
+
+Key Fields (minimum required schema)
+Transactions
+Field Name
+
+Type
+
+Description
+
+txn_id
+
+string
+
+Unique transaction identifier
+
+timestamp
+
+datetime
+
+Transaction time (UTC)
+
+amount / currency
+
+decimal / string
+
+Amount and currency
+
+payment_method
+
+enum
+
+card | upi | wallet | netbanking
+
+card_token / bin / last4
+
+string
+
+Tokenised card (never the full PAN)
+
+customer_id / merchant_id
+
+string
+
+Pseudonymised parties
+
+device_id / ip
+
+string
+
+Device and network identifiers (sensitive)
+
+fraud_score / reason_codes
+
+float / list
+
+Score and explanation
+
+gt_fraud / gt_ring_id
+
+bool / string
+
+Ground-truth labels (evaluation only)
+
+Disputes
+Field Name
+
+Type
+
+Description
+
+dispute_id
+
+string
+
+Unique dispute identifier
+
+txn_id
+
+string
+
+Disputed transaction
+
+reason_code
+
+string
+
+Network reason code (e.g. goods not received)
+
+received_at / due_at
+
+datetime
+
+Receipt and response deadline
+
+evidence_refs
+
+list[str]
+
+Linked documents and records
+
+status / outcome
+
+enum
+
+open, responded, won, lost
+
+Privileged Actions (audit)
+Field Name
+
+Type
+
+Description
+
+action_id
+
+UUID
+
+Unique action identifier
+
+action_type / target
+
+string
+
+e.g. payout_hold on M-20431
+
+amount
+
+decimal
+
+Value affected (for refunds and holds)
+
+requested_by / approved_by
+
+string
+
+Requester and approver(s)
+
+status
+
+enum
+
+proposed | approved | rejected | executed | verified | reversed
+
+reason / evidence
+
+string
+
+Justification and linked evidence
+
+You may extend these schemas. Document all extensions in your README.
+
+Assignment Scope and Expectations (1 Week, Individual)
+Treat this as a real Forward Deployed Engineering (FDE) engagement. The requirements, NFRs and the security and
+resilience sections describe the target production system the client needs. The implementation can remain a prototype, but
+the architecture, security controls, testing evidence and release documentation must show enterprise-grade thinking. This
+section decides what must be built and what must be proven.
+
+Must be built and working (thin end-to-end slice)
+
+• Ingestion of at least 4 source types (transactions, chargeback files, one document format, plus complaints or device logs).
+• Rules plus ML fraud scoring with reason codes, and correlation that detects at least 3 labelled rings.
+• PAN tokenisation, subnet-aware masking and consistent pseudonymisation, with leakage tests at all three sinks.
+• Dispute copilot drafting at least 2 cited representment responses, with deadline tracking.
+• The privileged action workflow with approval, authorisation validation and audit log for at least 2 actions.
+Must be demonstrated with evidence (small scale is acceptable)
+
+• Access control negative tests, all failing safely.
+• Seeded vulnerability found, fixed, regression-tested and independently verified.
+• CI/CD pipeline with functional, security and model quality gates, including one blocked run per category.
+Page 5
+
+• Failure simulations for the LLM, vector database and event stream, with recovery.
+• One bad-release incident and rollback drill with post-recovery verification.
+• A load test with measured results and an identified bottleneck.
+• End-to-end tracing and security audit events visible in a dashboard or log view.
+May be stubbed, mocked or simulated (declare it in the release notes)
+
+• Card networks, banks, payout systems and notifications (mock services are fine).
+• Real payment processing (a simulator is expected; no real money movement).
+Covered in the design only
+
+• Scaling to 10,000 TPS, multi-region active-active deployment and data localisation.
+• Requirement 2 items not built in the prototype.
+• Key management for the token vault and PCI DSS scope reduction.
+Evaluation principle: a smaller system with a sound design, real test evidence and candid release notes will be rated above a
+larger system that hides gaps or claims results it has not tested.
+
+Documentation and Evidence
+The client's engineering, security and operations teams must be able to assess production readiness from your documentation
+alone. Provide:
+
+• Architecture: the target production architecture and the prototype architecture, with the difference between them clearly
+marked, including trust boundaries and where sensitive data exists in clear form.
+
+• Architecture Decision Records: at least 5 key decisions (context, options considered, decision, trade-offs).
+• Prototype versus production scope: a matrix of every major capability marked built, partially built, stubbed or designed
+only, with what production would additionally need.
+
+• Release notes: what is in this release, how to verify each feature, known issues, and a summary of test evidence
+(functional, security, AI quality, load, failure and recovery).
+
+• Residual risk register: each open risk with likelihood, impact, current mitigation, proposed mitigation and owner.
+• Exceptions and limitations: every place the prototype does not meet a stated NFR or security requirement, with the
+reason and the plan to close it. Untested NFRs are marked untested.
+
+• Evidence pack: test reports, CI/CD pipeline runs (including the blocked runs), vulnerability remediation write-up, negative
+test results, load and failure test results, and the recovery drill record.
+
+• README: setup, how to run the system and the test suites, and how to regenerate the dataset.
+
+Deployment (Optional)
+Running the system locally (for example with Docker Compose) is sufficient. Candidates may deploy to Render, Railway or a
+free Azure account if they wish, in their own way. Deployment is not mandatory and is not required for full marks. If you do
+deploy, use only synthetic or public data and keep all secrets in the platform's secret store, never in code or configuration files.
+
+Page 6
+
+Evaluation Rubric
+Each criterion is scored from 1 to 5 by the panel and weighted to a total out of 100. The descriptors show what a score of 5, 3
+and 1 looks like.
+Criterion
+
+1. Architecture
+and Design
+
+2. Working
+Implementation
+
+3. Security,
+Privacy and
+Access Control
+
+4. AI Quality and
+Evaluation
+
+5. Production
+Readiness
+
+6. Presentation
+and
+Communication
+
+Weight
+
+Excellent (5)
+
+Adequate (3)
+
+Weak (1)
+
+20%
+
+Clear target and prototype
+architectures; sound capacity
+estimates; trade-offs justified in ADRs;
+trust boundaries and data flows explicit;
+design meets the NFRs on paper.
+
+Reasonable components, but
+sizing, failure handling or
+trade-offs are thin or generic.
+
+Diagram only, no reasoning;
+design ignores scale, failures
+or sensitive data.
+
+20%
+
+The must-build slice runs end-to-end on
+the dataset; sample queries answered
+correctly; clean, modular, tested code
+that is easy to run.
+
+Core flow works with gaps or
+manual steps; limited tests.
+
+Does not run, hard-coded
+answers, or only isolated
+scripts.
+
+20%
+
+Masking proven at every sink; negative
+access tests all fail safely; seeded
+vulnerability found, fixed and verified;
+privileged actions approved and
+audited.
+
+Masking and access control
+present but partially tested;
+seeded issue found but fix not
+fully verified.
+
+Sensitive data visible in
+prompts, logs or UI; no
+negative tests; seeded issue
+missed.
+
+15%
+
+Golden dataset with measured metrics
+against thresholds; citations faithful; the
+model abstains when evidence is
+missing; AI used only where it adds
+value.
+
+Some metrics measured;
+evaluation set small or partly
+manual.
+
+No measurement; quality
+claimed without evidence;
+hallucinated or uncited
+answers.
+
+15%
+
+CI/CD gates shown blocking releases;
+failure simulations, recovery drill and
+load test with real numbers; tracing and
+audit events; honest release notes, risk
+register and limitations.
+
+Some of the above with partial
+evidence; documentation
+incomplete.
+
+No pipeline, no resilience
+testing, or documentation that
+hides gaps.
+
+10%
+
+Clear 10-minute walkthrough of the
+design and a live demo of the working
+slice; confident, accurate answers on
+scale, failures, security and trade-offs;
+open about what was not built.
+
+Understandable demo; some
+questions answered vaguely.
+
+Cannot explain own design or
+code; demo fails without a
+fallback.
+
+• Score caps: if clear sensitive data is found in an LLM prompt, embedding store or log during review, criterion 3 is capped at
+2. If any NFR result is claimed without evidence, criterion 5 is capped at 2.
+
+• Use of AI tools during development is allowed. Candidates must be able to explain any part of their design and code.
+
+Page 7
+
+
