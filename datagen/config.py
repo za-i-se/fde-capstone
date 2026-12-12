@@ -9,6 +9,11 @@ from datetime import UTC, datetime, timedelta
 
 @dataclass(frozen=True)
 class GenConfig:
+    """The dataset's configuration. Frozen: a run cannot change it half-way, so one seed means one dataset.
+
+    データセットの設定。変更不可（frozen）なので実行の途中で変わらず、seed が同じなら同じデータになる。
+    """
+
     seed: int = 20261212
 
     # Volumes (brief: about 60,000 transactions, 5 labelled rings with 100+ alerts each)
@@ -68,6 +73,10 @@ class GenConfig:
 
     @property
     def demo_now(self) -> datetime:
+        """The fixed "now" of demos and tests: the moment the data ends (start + hours).
+
+        デモとテストで固定する「現在」: データが終わる時点（start + hours）。
+        """
         return self.start + timedelta(hours=self.hours)
 
     @classmethod

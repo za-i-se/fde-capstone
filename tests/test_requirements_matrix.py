@@ -11,6 +11,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_requirements_matrix_matches_the_brief():
+    """Run the checker script; any mismatch with the brief fails the test suite, and so CI.
+
+    検査スクリプトを実行する。課題文と食い違いが1つでもあれば、テスト（つまり CI）が失敗する。
+    """
     result = subprocess.run(  # noqa: S603 - fixed arguments, no user input
         [sys.executable, str(ROOT / "scripts" / "check_requirements.py")],
         capture_output=True,

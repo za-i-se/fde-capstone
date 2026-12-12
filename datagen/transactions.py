@@ -35,7 +35,11 @@ PROTO_COLUMNS = [
 def proto_frame(n: int, **columns) -> pd.DataFrame:
     """A frame of proto rows with defaults for the columns a caller does not set.
 
+    In: the number of rows, and any columns as keyword arguments. Out: a frame with PROTO_COLUMNS.
+
     仮の行の表を作る。呼び出し側が指定しなかった列には既定値を入れる。
+
+    入力: 行数と、キーワード引数で渡す列。出力: PROTO_COLUMNS の列を持つ表。
     """
     defaults = {
         "uid": -1, "beneficiary": "", "kind": "purchase", "parent_uid": -1,
@@ -55,7 +59,11 @@ def enrich_base(
 ) -> pd.DataFrame:
     """Give every sampled PaySim row a customer, merchant, payment method, device and IP.
 
+    Out: proto rows, one per base row (fraud rows keep `gt_fraud = 1`).
+
     抽出した PaySim の各行に、顧客、加盟店、決済手段、端末、IP を付ける。
+
+    出力: 土台の行1つにつき1行の、仮の行（不正の行は `gt_fraud = 1` のまま）。
     """
     base = base.reset_index(drop=True)
     n = len(base)
@@ -130,9 +138,15 @@ def make_refunds(
 
     The spike is an operational problem (many unrelated customers, their own devices), not fraud.
 
+    In: the purchases, and how many refunds to make.
+    Out: refund rows whose `parent_uid` points to the purchase being refunded.
+
     通常の購入に対する返金の行。1つの加盟店だけ、最後の1週間に返金率が約3倍になる。
 
     この急増は運用上の問題（関係のない多数の顧客が、自分の端末から）で、不正ではない。
+
+    入力: 購入の行と、作る返金の件数。
+    出力: 返金の行。`parent_uid` が、返金される購入を指す。
     """
     end = cfg.hours * 3600
     eligible = txns[(txns["txn_type"] == "payment") & (txns["gt_fraud"] == 0)]
@@ -166,7 +180,11 @@ def make_refund_abuse(
 ) -> pd.DataFrame:
     """A few customers who buy from one merchant and claim a refund again and again (abuse, not fraud).
 
+    Out: the purchases followed by their refunds, all marked `scenario = "refund_abuse"`.
+
     1つの加盟店で買っては返金を繰り返す少数の顧客（不正ではなく、返金の乱用）。
+
+    出力: 購入の行と、その返金の行。どれも `scenario = "refund_abuse"` の目印つき。
     """
     ordinary = customers.index[~customers["is_canary"] & (customers["decoy"] == "")].to_numpy()
     abusers = customers.loc[rng.choice(ordinary, cfg.abuse_customers, replace=False)]

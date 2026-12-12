@@ -61,7 +61,14 @@ CANARY_FIELDS = {
 def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Pure function: configuration and base rows in, data frames out. Nothing is written here.
 
+    In: the configuration and the base rows (PaySim, or the stand-in).
+    Out: a dict of frames: `batch` and `stream` (raw transactions), `labels`, `merchants` and
+    `canary_customers`.
+
     純粋な関数: 設定と元データを受け取り、表を返す。ここではファイルを書かない。
+
+    入力: 設定と、土台の行（PaySim または代用データ）。
+    出力: 表の辞書。`batch` と `stream`（生の取引）、`labels`、`merchants`、`canary_customers`。
     """
     rng = np.random.default_rng(cfg.seed)
     fake = Faker("en_IN")
@@ -152,7 +159,13 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
 def _place_canaries(rows: pd.DataFrame, customers: pd.DataFrame, is_stream: np.ndarray, rng) -> None:
     """Make sure every canary customer pays by card in the batch file and by UPI in the stream.
 
+    It overwrites, in place, the customer, device and IP of randomly chosen ordinary purchases.
+    Fraud rows, refunds and scenario rows are never used, so the labels stay true.
+
     機密値を仕込んだ顧客が全員、バッチではカード、ストリームでは UPI で支払うようにする。
+
+    ランダムに選んだ通常の購入の顧客・端末・IP を、その場で書き換える。
+    不正の行、返金、シナリオの行は使わないので、正解ラベルは変わらない。
     """
     refunded = set(rows.loc[rows["parent_uid"] >= 0, "parent_uid"])
     plain = (
@@ -174,7 +187,11 @@ def _place_canaries(rows: pd.DataFrame, customers: pd.DataFrame, is_stream: np.n
 def stream_event(row: dict) -> dict:
     """The streaming shape differs from the CSV on purpose: ingestion must normalise both.
 
+    In: one row of the raw table as a dict. Out: the nested JSON event for the stream file.
+
     ストリームの形はわざと CSV と変えてある。取り込みで両方を同じ形にそろえる必要がある。
+
+    入力: 生の表の1行（辞書）。出力: ストリームのファイルに書く、入れ子の JSON イベント。
     """
     instrument = {
         "card": {
@@ -210,7 +227,13 @@ def stream_event(row: dict) -> dict:
 def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: str) -> dict:
     """Write every file, then the canary list and a manifest with counts and hashes.
 
+    In: the frames from `generate`, the configuration, the output folder and the name of the base.
+    Out: the manifest (also written to manifest.json).
+
     全ファイルを書き、そのあと機密値の一覧と、件数・ハッシュ入りの manifest を書く。
+
+    入力: `generate` が返した表、設定、出力先のフォルダ、土台のデータの名前。
+    出力: manifest（manifest.json にも書く）。
     """
     (out / "labels").mkdir(parents=True, exist_ok=True)
     (out / "reference").mkdir(exist_ok=True)
@@ -296,7 +319,11 @@ def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: s
 def refund_rates(merchant_rows: pd.DataFrame, cfg: GenConfig) -> dict:
     """Measured refund rate (refunds / purchases) of one merchant, before and during the last days.
 
+    Out: `before` and `last_days` (purchases, refunds, rate), and the `ratio` of the two rates.
+
     1つの加盟店の返金率（返金 ÷ 購入）の実測値。最後の数日とそれ以前に分けて出す。
+
+    出力: `before` と `last_days`（購入数、返金数、率）と、2つの率の比 `ratio`。
     """
     spike_start = (cfg.demo_now - pd.Timedelta(days=cfg.spike_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     in_spike = merchant_rows["timestamp"] >= spike_start
@@ -314,10 +341,22 @@ def refund_rates(merchant_rows: pd.DataFrame, cfg: GenConfig) -> dict:
 
 
 def _write_json(path: Path, content) -> None:
+    """Write `content` to `path` as readable JSON (indented, non-ASCII text kept as it is).
+
+    `content` を読みやすい JSON（字下げつき、日本語などはそのまま）で `path` に書く。
+    """
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main() -> None:
+    """Command-line entry point: read the options, load the base data, generate and write the dataset.
+
+    It prints the row counts at the end, so a run shows at a glance what was produced.
+
+    コマンドラインの入口: オプションを読み、土台のデータを読み込み、データセットを生成して書き出す。
+
+    最後に件数を表示するので、何ができたかが実行結果からひと目で分かる。
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--paysim", type=Path, help="path to the PaySim CSV from Kaggle")

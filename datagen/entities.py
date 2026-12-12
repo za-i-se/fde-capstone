@@ -49,13 +49,25 @@ def luhn_check_digit(first_15: str) -> str:
 
 
 def is_luhn_valid(card_number: str) -> bool:
+    """True if `card_number` is all digits and its last digit is the correct Luhn check digit.
+
+    Example: "4111111111111111" -> True, "4111111111111112" -> False.
+
+    `card_number` が数字だけで、最後の桁が正しい Luhn の検査数字なら True。
+
+    例: "4111111111111111" → True、"4111111111111112" → False。
+    """
     return card_number.isdigit() and luhn_check_digit(card_number[:-1]) == card_number[-1]
 
 
 def make_pan(rng: np.random.Generator, bin6: str, account: int | None = None) -> str:
     """A 16-digit card number: BIN + nine account digits + Luhn check digit.
 
+    `account` fixes the nine account digits; the card-testing ring uses it to make adjacent numbers.
+
     16 桁のカード番号: BIN + 口座の9桁 + Luhn の検査数字。
+
+    `account` を渡すと口座の9桁を固定できる。カードテストのグループが、近い番号を作るのに使う。
     """
     account = int(rng.integers(0, 10**9)) if account is None else account
     first_15 = f"{bin6}{account:09d}"
@@ -63,6 +75,10 @@ def make_pan(rng: np.random.Generator, bin6: str, account: int | None = None) ->
 
 
 def new_device(rng: np.random.Generator) -> str:
+    """A random device fingerprint: 32 hexadecimal characters.
+
+    ランダムな端末の指紋: 16 進数で 32 文字。
+    """
     return rng.bytes(16).hex()
 
 
@@ -79,10 +95,18 @@ def random_subnet(rng: np.random.Generator) -> str:
 
 
 def random_ip(rng: np.random.Generator, subnet: str | None = None) -> str:
+    """An IP address inside `subnet` ("a.b.c"), or inside a new random subnet when none is given.
+
+    `subnet`（"a.b.c" の形）の中の IP アドレス。指定がなければ、新しいランダムなサブネットから作る。
+    """
     return f"{subnet or random_subnet(rng)}.{rng.integers(2, 255)}"
 
 
 def _digits(rng: np.random.Generator, n: int) -> str:
+    """A string of `n` random digits (used for phone numbers, account numbers and IDs).
+
+    ランダムな数字 `n` 桁の文字列（電話番号、口座番号、ID に使う）。
+    """
     return "".join(str(d) for d in rng.integers(0, 10, n))
 
 
@@ -94,10 +118,17 @@ def build_customers(
     `taken` holds the references already in use, so customers built in several calls never clash.
     References are random numbers: an ID must not reveal which group a customer belongs to.
 
+    Out: a frame with one row per customer: reference, name, email, phone, address, home subnet,
+    two devices, card (number, expiry, CVV), UPI ID, bank account, wallet ID, and the marks
+    `is_canary` and `decoy`.
+
     顧客1人につき1行。その顧客が支払いに使える手段をすべて持たせる。
 
     `taken` は使用済みの番号の集合。何回かに分けて顧客を作っても番号が重ならない。
     番号は乱数にする。ID から、顧客がどのグループに属するかが分かってはいけない。
+
+    出力: 顧客1人1行の表。番号、氏名、メール、電話、住所、自宅のサブネット、端末2台、
+    カード（番号、有効期限、CVV）、UPI ID、銀行口座、ウォレット ID、目印の `is_canary` と `decoy`。
     """
     refs: list[str] = []
     while len(refs) < n:
@@ -148,7 +179,11 @@ def build_merchants(
 ) -> pd.DataFrame:
     """Merchant profiles M-20000.. with a sales weight: a few merchants take most of the volume.
 
+    `must_include` lists merchant IDs that have to exist (the ones named in the sample queries).
+
     加盟店のプロフィール（M-20000〜）。売上の重みつきで、少数の加盟店が取引の大半を占める。
+
+    `must_include` は、必ず存在させる加盟店 ID（質問例に名前が出てくるもの）。
     """
     ids = [f"M-{20000 + i}" for i in range(n)]
     for merchant_id in must_include:
@@ -181,7 +216,11 @@ def build_merchants(
 def build_beneficiaries(rng: np.random.Generator, n: int) -> np.ndarray:
     """Accounts that receive transfers: a UPI ID, or a bank account with its IFSC.
 
+    Out: an array of `n` account strings.
+
     送金を受け取る口座: UPI ID、または銀行口座と IFSC。
+
+    出力: 口座を表す文字列 `n` 個の配列。
     """
     out = []
     for _ in range(n):
@@ -195,7 +234,13 @@ def build_beneficiaries(rng: np.random.Generator, n: int) -> np.ndarray:
 def apply_decoys(customers: pd.DataFrame, rng: np.random.Generator, n_nat: int, n_pairs: int) -> None:
     """Legitimate sharing: an office network used by many customers, and family members on one device.
 
+    It changes `customers` in place and marks the rows in the `decoy` column, so that evaluation
+    can count how often legitimate sharing is reported as a ring.
+
     正当な共有: 多くの顧客が使うオフィスのネットワークと、1台の端末を使う家族。
+
+    `customers` をその場で書き換え、`decoy` 列に目印を付ける。評価のときに、正当な共有を
+    不正グループと誤って報告した回数を数えられる。
     """
     free = customers.index[~customers["is_canary"]].to_numpy()
     chosen = rng.choice(free, size=n_nat + 2 * n_pairs, replace=False)

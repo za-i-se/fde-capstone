@@ -166,6 +166,10 @@ def load_brief() -> tuple[str, list[str]]:
 
 
 def split_cells(line: str) -> list[str]:
+    """Split one Markdown table row into its cells. A pipe escaped with a backslash is not a separator.
+
+    Markdown の表の1行をセルに分ける。バックスラッシュでエスケープした縦棒では区切らない。
+    """
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
@@ -189,6 +193,18 @@ def sync_ja(rows: list[dict]) -> None:
 
 
 def parse_rows(path: Path = REQS) -> list[dict]:
+    """Read every requirement row of a requirements file.
+
+    Out: one dict per row with the line number (for error messages), the ID and its prefix, the
+    quoted text, the Japanese note, Tier, Target, Status and Evidence. Rows of the assumptions
+    table are skipped, and a row that does not have exactly 7 columns stops the script.
+
+    要件のファイルから、要件の行をすべて読む。
+
+    出力: 1行につき辞書1つ。行番号（エラー表示用）、ID とその接頭辞、引用した原文、日本語の要点、
+    Tier、Target、Status、Evidence を持つ。仮定の表の行は読み飛ばし、列がちょうど7つでない行が
+    あればスクリプトを止める。
+    """
     rows = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         m = ROW.match(line)
@@ -218,6 +234,10 @@ def parse_rows(path: Path = REQS) -> list[dict]:
 
 
 def main() -> int:
+    """Run every check and print a report. Returns 0 when all checks pass, 1 otherwise.
+
+    すべての検査を実行して結果を表示する。全部通れば 0、1つでも失敗すれば 1 を返す。
+    """
     readable, _ = load_brief()
     # Map each squashed char back to its position in the readable text.
     # 空白を詰めた各文字を、読める形のテキスト上の位置に対応づける。

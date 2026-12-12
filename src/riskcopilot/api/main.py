@@ -10,6 +10,14 @@ from riskcopilot.config import get_settings
 
 
 def create_app() -> FastAPI:
+    """Build the FastAPI application and register its routes.
+
+    It is a function so that each test can build a fresh application.
+
+    FastAPI のアプリを作り、ルートを登録する。
+
+    関数にしてあるのは、テストごとに新しいアプリを作れるようにするため。
+    """
     app = FastAPI(title="Payment Fraud and Dispute Operations Copilot", version=__version__)
 
     @app.get("/health")

@@ -20,6 +20,14 @@ TARGET = ROOT / ".env"
 
 
 def main() -> int:
+    """Create .env from .env.example, replacing the placeholder password with a random one.
+
+    Returns 0 (also when .env already exists; that file is left untouched).
+
+    .env.example から .env を作り、仮のパスワードをランダムなものに置き換える。
+
+    0 を返す（.env が既にある場合も 0 で、そのファイルには触れない）。
+    """
     if TARGET.exists():
         print(".env already exists; left unchanged")
         return 0
