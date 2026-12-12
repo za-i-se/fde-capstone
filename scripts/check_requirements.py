@@ -19,6 +19,7 @@ Usage:  python3 scripts/check_requirements.py            (exit code 1 on any fai
                                                           into the Japanese one, then check)
 The brief text was produced with:  pdftotext docs/brief/brief.pdf docs/brief/brief.txt
 """
+
 from __future__ import annotations
 
 import re
@@ -36,7 +37,17 @@ NON_BRIEF_PREFIXES = {"PNL", "ADV", "SUB"}
 
 TIERS = {"P0", "P1", "P2", "P3", "S", "D", "DOC", "RUB", "CTX"}
 TARGETS = {"Built", "Partial", "Stubbed", "Designed only", "Document", "Presentation", "—"}
-STATUSES = {"Not started", "In progress", "Built", "Partial", "Stubbed", "Designed only", "Done", "Blocked", "—"}
+STATUSES = {
+    "Not started",
+    "In progress",
+    "Built",
+    "Partial",
+    "Stubbed",
+    "Designed only",
+    "Done",
+    "Blocked",
+    "—",
+}
 
 # Lines of the brief that are not requirements: titles, section headings,
 # table column headers, row numbers and page markers. Matched as whole lines only.
@@ -49,27 +60,44 @@ BOILERPLATE = {
     "Requirement 1 (Basic)",
     "Requirement 2 (Advanced)",
     "Data Protection and Access Control",
-    "Data Class", "Examples", "Required Treatment",
+    "Data Class",
+    "Examples",
+    "Required Treatment",
     "Security Engineering and Release Readiness",
     "Seeded vulnerability remediation",
     "CI/CD with release-blocking gates",
-    "Gate", "Minimum Checks",
+    "Gate",
+    "Minimum Checks",
     "Privileged actions with human approval",
     "Operational Resilience",
     "Failure simulations",
-    "Failure", "Expected Behaviour",
+    "Failure",
+    "Expected Behaviour",
     "Operational incident and recovery drill",
     "Load testing and scalability",
     "Observability",  # section heading; the NFR row label is quoted via its own fragment
     "Non-Functional Requirements",
-    "NFR Dimension", "Target / Requirement",
+    "NFR Dimension",
+    "Target / Requirement",
     "Dataset",
-    "Source", "Format", "Target Volume", "How to Get It",
+    "Source",
+    "Format",
+    "Target Volume",
+    "How to Get It",
     "Public Datasets (download links)",
-    "#", "What It Contains", "Link", "1", "2", "3",
+    "#",
+    "What It Contains",
+    "Link",
+    "1",
+    "2",
+    "3",
     "Key Fields (minimum required schema)",
-    "Transactions", "Disputes", "Privileged Actions (audit)",
-    "Field Name", "Type", "Description",
+    "Transactions",
+    "Disputes",
+    "Privileged Actions (audit)",
+    "Field Name",
+    "Type",
+    "Description",
     "Assignment Scope and Expectations (1 Week, Individual)",
     "Must be built and working (thin end-to-end slice)",
     "Must be demonstrated with evidence (small scale is acceptable)",
@@ -77,7 +105,11 @@ BOILERPLATE = {
     "Documentation and Evidence",
     "Deployment (Optional)",
     "Evaluation Rubric",
-    "Criterion", "Weight", "Excellent (5)", "Adequate (3)", "Weak (1)",
+    "Criterion",
+    "Weight",
+    "Excellent (5)",
+    "Adequate (3)",
+    "Weak (1)",
 }
 PAGE_MARKER = re.compile(r"^Page \d+$")
 ROW = re.compile(r"^\|\s*([A-Z]+)-(\d+)\s*\|")
@@ -134,8 +166,19 @@ def parse_rows(path: Path = REQS) -> list[dict]:
         if len(cells) != 7:
             sys.exit(f"{path.name}:{n}: expected 7 columns, got {len(cells)}: {line[:80]}")
         rid, verbatim, ja, tier, target, status, evidence = cells
-        rows.append(dict(line=n, id=rid, prefix=rid.split("-")[0], verbatim=verbatim, ja=ja,
-                         tier=tier, target=target, status=status, evidence=evidence))
+        rows.append(
+            dict(
+                line=n,
+                id=rid,
+                prefix=rid.split("-")[0],
+                verbatim=verbatim,
+                ja=ja,
+                tier=tier,
+                target=target,
+                status=status,
+                evidence=evidence,
+            )
+        )
     return rows
 
 
@@ -157,10 +200,11 @@ def main() -> int:
         diff = sorted(set(en_ids) ^ set(ja_ids)) or "same IDs, different order"
         problems.append(f"requirements.ja.md: IDs differ from requirements.md: {diff}")
     else:
-        for r, j in zip(rows, ja_rows):
+        for r, j in zip(rows, ja_rows, strict=True):
             for key in ("tier", "target", "status", "evidence"):
                 if r[key] != j[key]:
-                    problems.append(f"requirements.ja.md {r['id']} (line {j['line']}): {key} '{j[key]}' differs from English '{r[key]}'")
+                    where = f"requirements.ja.md {r['id']} (line {j['line']})"
+                    problems.append(f"{where}: {key} '{j[key]}' differs from English '{r[key]}'")
             if not j["verbatim"]:
                 problems.append(f"requirements.ja.md {r['id']} (line {j['line']}): empty translation")
 
@@ -170,7 +214,8 @@ def main() -> int:
     for r in rows:
         for key, allowed in (("tier", TIERS), ("target", TARGETS), ("status", STATUSES)):
             if r[key] not in allowed:
-                problems.append(f"{r['id']} (line {r['line']}): {key} '{r[key]}' is not one of {sorted(allowed)}")
+                where = f"{r['id']} (line {r['line']})"
+                problems.append(f"{where}: {key} '{r[key]}' is not one of {sorted(allowed)}")
         if not r["ja"]:
             problems.append(f"{r['id']} (line {r['line']}): empty Japanese gloss")
 
@@ -187,11 +232,11 @@ def main() -> int:
     for flat_frag, frag, r in sorted(fragments, key=lambda f: -len(f[0])):
         starts = [m.start() for m in re.finditer(re.escape(flat_frag), flat)]
         if not starts:
-            problems.append(f"{r['id']} (line {r['line']}): quote not found in brief: \"{frag[:90]}\"")
+            problems.append(f'{r["id"]} (line {r["line"]}): quote not found in brief: "{frag[:90]}"')
             continue
         span = len(flat_frag)
-        fresh = [s for s in starts if not any(covered[s:s + span])]
-        partly = [s for s in starts if not all(covered[s:s + span])]
+        fresh = [s for s in starts if not any(covered[s : s + span])]
+        partly = [s for s in starts if not all(covered[s : s + span])]
         start = (fresh or partly or starts)[0]
         if not fresh and not partly:
             shared += 1  # a second row quoting the same text (a compound bullet split into rows)
@@ -208,17 +253,20 @@ def main() -> int:
         j = i
         while j < len(flat) and not covered[j]:
             j += 1
-        gaps.append(readable[idx[i]:idx[j - 1] + 1].replace("\n", " "))
+        gaps.append(readable[idx[i] : idx[j - 1] + 1].replace("\n", " "))
         i = j
 
     brief_rows = [r for r in rows if r["prefix"] not in NON_BRIEF_PREFIXES]
     total, done = len(flat), sum(covered)
-    print(f"Requirement rows: {len(rows)}  (from the brief: {len(brief_rows)}, from the verbal briefing: {len(rows) - len(brief_rows)})")
+    verbal = len(rows) - len(brief_rows)
+    origin = f"from the brief: {len(brief_rows)}, from the verbal briefing: {verbal}"
+    print(f"Requirement rows: {len(rows)}  ({origin})")
     print(f"Quotes checked against the brief: {len(fragments)}  (quotes shared by several rows: {shared})")
-    print(f"Brief text claimed by a row: {done}/{total} characters ({done / total:.1%}), whitespace and headings excluded")
+    share = f"{done}/{total} characters ({done / total:.1%})"
+    print(f"Brief text claimed by a row: {share}, whitespace and headings excluded")
     print(f"Unclaimed pieces of the brief: {len(gaps)}")
     for g in gaps:
-        print(f"  UNCLAIMED: \"{g}\"")
+        print(f'  UNCLAIMED: "{g}"')
     print(f"Japanese translation rows in step with the English file: {len(ja_rows)}/{len(rows)}")
     for name in ("tier", "target", "status"):
         counts = Counter(r[name] for r in rows)

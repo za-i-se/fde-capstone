@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+One file per decision: context, options considered, decision, trade-offs. A decision is never edited after it is accepted; a later ADR supersedes it.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-python-fastapi.md) | Python 3.12, FastAPI and Pydantic for the whole prototype | Accepted |
+| [0002](0002-modular-monolith-two-processes.md) | One codebase, two processes: scoring worker and API | Accepted |
+| [0003](0003-postgresql-system-of-record.md) | PostgreSQL as the system of record; managed service on Azure | Accepted |
+| [0004](0004-redpanda-event-stream.md) | Redpanda (Kafka API) as the event stream | Accepted |
+| [0005](0005-single-llm-gateway-module.md) | Every LLM and embedding call goes through one gateway module | Accepted (library to be confirmed) |
+| [0006](0006-docker-compose-local-stack.md) | Docker Compose is the local stack and the unit of failure testing | Accepted |
+
+Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

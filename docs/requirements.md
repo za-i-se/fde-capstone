@@ -156,7 +156,7 @@ Every requirement in the assignment brief ([brief.pdf](brief/brief.pdf)) has one
 | VULN-05 | add a regression test, | 回帰テストを足す | P1 | Built | Blocked | — |
 | VULN-06 | and independently verify the fix (for example by re-running the exploit and showing it now fails). | 独立に検証する（攻撃を再実行して失敗することを示す） | P1 | Built | Blocked | — |
 | VULN-07 | Document the full lifecycle. | 発見から検証までを文書にする | P1 | Document | Blocked | — |
-| CICD-01 | Build a pipeline that promotes a release from build to staging only if every gate passes: | すべてのゲートを通ったときだけ build から staging へ進める | P1 | Built | Not started | — |
+| CICD-01 | Build a pipeline that promotes a release from build to staging only if every gate passes: | すべてのゲートを通ったときだけ build から staging へ進める | P1 | Built | In progress | [ci.yml](../.github/workflows/ci.yml) |
 | CICD-02 | Functional ‖ Unit and integration tests for ingestion, scoring, correlation, dispute deadlines and the approval workflow | 機能ゲート: 取り込み・採点・相関・期限・承認のテスト | P1 | Built | Not started | — |
 | CICD-03 | Security ‖ Static analysis, dependency and secrets scans, | セキュリティゲート: 静的解析 | P1 | Built | Not started | — |
 | CICD-04 | Static analysis, dependency and secrets scans, | セキュリティゲート: 依存パッケージのスキャン | P1 | Built | Not started | — |
@@ -324,7 +324,7 @@ These rows are the brief's own summary of sections 1–9. They are kept as rows 
 | DOC-03 | with the difference between them clearly marked, | アーキテクチャ: 2 つの違いをはっきり示す | DOC | Document | Not started | — |
 | DOC-04 | including trust boundaries | アーキテクチャ: 信頼境界 | DOC | Document | Not started | — |
 | DOC-05 | and where sensitive data exists in clear form. | アーキテクチャ: 機密データが平文で存在する場所 | DOC | Document | Not started | — |
-| DOC-06 | Architecture Decision Records: at least 5 key decisions (context, options considered, decision, trade-offs). | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | Not started | — |
+| DOC-06 | Architecture Decision Records: at least 5 key decisions (context, options considered, decision, trade-offs). | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | In progress | [docs/adr](adr/README.md) |
 | DOC-07 | Prototype versus production scope: a matrix of every major capability marked built, partially built, stubbed or designed only, | 範囲の表: 主な機能ごとに 作った／一部／スタブ／設計のみ | DOC | Document | Not started | — |
 | DOC-08 | with what production would additionally need. | 範囲の表: 本番で追加で必要なもの | DOC | Document | Not started | — |
 | DOC-09 | Release notes: what is in this release, | リリースノート: 今回入っているもの | DOC | Document | Not started | — |
@@ -340,7 +340,7 @@ These rows are the brief's own summary of sections 1–9. They are kept as rows 
 | DOC-19 | negative test results, | 証拠一式: ネガティブテストの結果 | DOC | Document | Not started | — |
 | DOC-20 | load and failure test results, | 証拠一式: 負荷テストと障害テストの結果 | DOC | Document | Not started | — |
 | DOC-21 | and the recovery drill record. | 証拠一式: 復旧訓練の記録 | DOC | Document | Not started | — |
-| DOC-22 | README: setup, | README: セットアップ | DOC | Document | Not started | — |
+| DOC-22 | README: setup, | README: セットアップ | DOC | Document | In progress | [README](../README.md) |
 | DOC-23 | how to run the system and the test suites, | README: システムとテストの動かし方 | DOC | Document | Not started | — |
 | DOC-24 | and how to regenerate the dataset. | README: データセットの作り直し方 | DOC | Document | Not started | — |
 
@@ -348,7 +348,7 @@ These rows are the brief's own summary of sections 1–9. They are kept as rows 
 
 | ID | Requirement (verbatim) | 要点 | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| DEP-01 | Running the system locally (for example with Docker Compose) is sufficient. | ローカル（Docker Compose など）で動けば十分 | P0 | Built | Not started | — |
+| DEP-01 | Running the system locally (for example with Docker Compose) is sufficient. | ローカル（Docker Compose など）で動けば十分 | P0 | Built | In progress | [compose.yaml](../compose.yaml) |
 | DEP-02 | Candidates may deploy to Render, Railway or a free Azure account if they wish, in their own way. Deployment is not mandatory and is not required for full marks. | デプロイは任意。満点にも不要。Azure の staging に出す方針（training repo の ADR） | P2 | Built | Not started | — |
 | DEP-03 | If you do deploy, use only synthetic or public data | デプロイするなら合成データか公開データだけ | P2 | Built | Not started | — |
 | DEP-04 | and keep all secrets in the platform's secret store, never in code or configuration files. | シークレットはプラットフォームの secret store に置く | P2 | Built | Not started | — |

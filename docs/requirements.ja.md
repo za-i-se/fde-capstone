@@ -156,7 +156,7 @@
 | VULN-05 | 回帰テストを足す。 | 回帰テストを足す | P1 | Built | Blocked | — |
 | VULN-06 | 修正を独立に検証する（たとえば、攻撃をもう一度実行し、今は失敗することを示す）。 | 独立に検証する（攻撃を再実行して失敗することを示す） | P1 | Built | Blocked | — |
 | VULN-07 | この流れの全体を文書にする。 | 発見から検証までを文書にする | P1 | Document | Blocked | — |
-| CICD-01 | すべてのゲートを通った場合にだけ、リリースを build から staging へ進めるパイプラインを作る: | すべてのゲートを通ったときだけ build から staging へ進める | P1 | Built | Not started | — |
+| CICD-01 | すべてのゲートを通った場合にだけ、リリースを build から staging へ進めるパイプラインを作る: | すべてのゲートを通ったときだけ build から staging へ進める | P1 | Built | In progress | [ci.yml](../.github/workflows/ci.yml) |
 | CICD-02 | 機能 ‖ 取り込み、採点、相関、異議の期限、承認ワークフローの単体テストと結合テスト | 機能ゲート: 取り込み・採点・相関・期限・承認のテスト | P1 | Built | Not started | — |
 | CICD-03 | セキュリティ ‖ 静的解析、依存パッケージとシークレットのスキャン | セキュリティゲート: 静的解析 | P1 | Built | Not started | — |
 | CICD-04 | 静的解析、依存パッケージとシークレットのスキャン | セキュリティゲート: 依存パッケージのスキャン | P1 | Built | Not started | — |
@@ -324,7 +324,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | DOC-03 | 両者の違いをはっきり示す。 | アーキテクチャ: 2 つの違いをはっきり示す | DOC | Document | Not started | — |
 | DOC-04 | 信頼境界を含める。 | アーキテクチャ: 信頼境界 | DOC | Document | Not started | — |
 | DOC-05 | 機密データが平文で存在する場所を含める。 | アーキテクチャ: 機密データが平文で存在する場所 | DOC | Document | Not started | — |
-| DOC-06 | Architecture Decision Record（ADR）: 重要な決定を 5 つ以上（背景、検討した選択肢、決定、トレードオフ） | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | Not started | — |
+| DOC-06 | Architecture Decision Record（ADR）: 重要な決定を 5 つ以上（背景、検討した選択肢、決定、トレードオフ） | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | In progress | [docs/adr](adr/README.md) |
 | DOC-07 | プロトタイプと本番の範囲: 主な機能のすべてについて、作った・一部作った・スタブ・設計のみ を示した表 | 範囲の表: 主な機能ごとに 作った／一部／スタブ／設計のみ | DOC | Document | Not started | — |
 | DOC-08 | 本番で追加で必要になるものも書く。 | 範囲の表: 本番で追加で必要なもの | DOC | Document | Not started | — |
 | DOC-09 | リリースノート: このリリースに入っているもの | リリースノート: 今回入っているもの | DOC | Document | Not started | — |
@@ -340,7 +340,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | DOC-19 | ネガティブテストの結果 | 証拠一式: ネガティブテストの結果 | DOC | Document | Not started | — |
 | DOC-20 | 負荷テストと障害テストの結果 | 証拠一式: 負荷テストと障害テストの結果 | DOC | Document | Not started | — |
 | DOC-21 | 復旧訓練の記録 | 証拠一式: 復旧訓練の記録 | DOC | Document | Not started | — |
-| DOC-22 | README: セットアップ | README: セットアップ | DOC | Document | Not started | — |
+| DOC-22 | README: セットアップ | README: セットアップ | DOC | Document | In progress | [README](../README.md) |
 | DOC-23 | システムとテストスイートの動かし方 | README: システムとテストの動かし方 | DOC | Document | Not started | — |
 | DOC-24 | データセットの作り直し方 | README: データセットの作り直し方 | DOC | Document | Not started | — |
 
@@ -348,7 +348,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| DEP-01 | システムをローカルで動かせば十分である（たとえば Docker Compose で）。 | ローカル（Docker Compose など）で動けば十分 | P0 | Built | Not started | — |
+| DEP-01 | システムをローカルで動かせば十分である（たとえば Docker Compose で）。 | ローカル（Docker Compose など）で動けば十分 | P0 | Built | In progress | [compose.yaml](../compose.yaml) |
 | DEP-02 | 希望するなら、Render、Railway、無料の Azure アカウントに、自分のやり方でデプロイしてよい。デプロイは必須ではなく、満点にも必要ない。 | デプロイは任意。満点にも不要。Azure の staging に出す方針（training repo の ADR） | P2 | Built | Not started | — |
 | DEP-03 | デプロイする場合は、合成データか公開データだけを使う。 | デプロイするなら合成データか公開データだけ | P2 | Built | Not started | — |
 | DEP-04 | シークレットはすべてプラットフォームの secret store に置き、コードや設定ファイルには決して置かない。 | シークレットはプラットフォームの secret store に置く | P2 | Built | Not started | — |
