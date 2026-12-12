@@ -1,0 +1,305 @@
+"""Build the dataset.
+
+    uv run python -m datagen.build --paysim data/raw/paysim/PS_20174392719_1491204439457_log.csv
+    uv run python -m datagen.build --synthetic-base --small        # tests and CI
+
+Output (default: data/generated/, git-ignored because it contains clear sensitive values):
+
+    transactions.csv            raw batch transactions (card numbers, CVVs, names ... in clear)
+    transactions_stream.jsonl   the last transactions by time, as streaming JSON in a different shape
+    reference/merchants.csv     merchant profiles
+    labels/                     ground truth for evaluation only; the application never ingests it
+    canaries.json               known sensitive values that the leakage tests search for
+    manifest.json               configuration, row counts and file hashes (same seed, same hashes)
+"""
+
+import argparse
+import hashlib
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from faker import Faker
+
+from datagen.config import GenConfig
+from datagen.entities import apply_decoys, build_beneficiaries, build_customers, build_merchants
+from datagen.paysim import load_paysim, synthetic_base
+from datagen.rings import PATTERNS, make_rings
+from datagen.transactions import enrich_base, make_refund_abuse, make_refunds
+
+RAW_COLUMNS = [
+    "txn_id", "timestamp", "amount", "currency", "payment_method", "txn_type", "txn_kind", "refund_of",
+    "card_number", "card_expiry", "card_cvv", "upi_id", "wallet_id", "bank_account", "ifsc",
+    "customer_ref", "customer_name", "customer_email", "customer_phone",
+    "merchant_id", "device_fingerprint", "ip_address", "beneficiary_account",
+]  # fmt: skip
+LABEL_COLUMNS = ["txn_id", "gt_fraud", "gt_ring_id", "decoy", "scenario"]
+# Which customer fields count as sensitive values a leak test can search for by exact match.
+# CVV and expiry are left out: three or four digits appear by chance everywhere.
+CANARY_FIELDS = {
+    "name": "name", "email": "email", "phone": "phone", "address": "address", "pan": "pan",
+    "upi_id": "upi_id", "bank_account": "bank_account", "wallet_id": "wallet_id",
+    "device_fingerprint": "device_a", "ip_address": "home_ip",
+}  # fmt: skip
+
+
+def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Pure function: configuration and base rows in, data frames out. Nothing is written here."""
+    rng = np.random.default_rng(cfg.seed)
+    fake = Faker("en_IN")
+    fake.seed_instance(cfg.seed)
+    taken: set[str] = set()
+
+    customers = build_customers(rng, fake, cfg.n_customers, taken, n_canary=cfg.n_canary_customers)
+    merchants = build_merchants(rng, fake, cfg.n_merchants, (cfg.spike_merchant, cfg.abuse_merchant))
+    beneficiaries = build_beneficiaries(rng, cfg.n_beneficiaries)
+    apply_decoys(customers, rng, cfg.decoy_nat_customers, cfg.decoy_shared_device_pairs)
+
+    # How many rows of each kind, so that the total is exactly n_transactions.
+    fraud = base[base["isFraud"] == 1]  # the brief says to keep the fraud cases, so all of them stay
+    n_refunds = int(cfg.n_transactions * cfg.refund_share)
+    n_abuse = 2 * cfg.abuse_customers * cfg.abuse_refunds_per_customer
+    n_legit = cfg.n_transactions - len(fraud) - n_refunds - n_abuse - sum(cfg.ring_sizes.values())
+    if n_legit <= 0:
+        raise ValueError("n_transactions is too small for the fraud rows, refunds and rings")
+    legit = base[base["isFraud"] == 0].sample(n=n_legit, random_state=cfg.seed)
+
+    txns = enrich_base(pd.concat([fraud, legit]), customers, merchants, beneficiaries, cfg, rng)
+    refunds = make_refunds(txns, cfg, rng, n_refunds)
+    refunds["uid"] = len(txns) + np.arange(n_refunds)
+    abuse = make_refund_abuse(customers, merchants, cfg, rng, uid_start=len(txns) + n_refunds)
+    rings, ring_customers = make_rings(cfg, rng, fake, merchants, beneficiaries, taken)
+    rings["uid"] = len(txns) + n_refunds + n_abuse + np.arange(len(rings))
+    customers = pd.concat([customers, ring_customers], ignore_index=True)
+    customers["home_ip"] = customers["home_subnet"] + "." + customers["home_host"].astype(str)
+
+    # Sort by time, and only now hand out transaction IDs: an ID says nothing about where a row came from.
+    rows = pd.concat([txns, refunds, abuse, rings], ignore_index=True)
+    rows = rows.sort_values(["sec", "uid"]).reset_index(drop=True)
+    rows["txn_id"] = [f"T-{i:07d}" for i in range(1, len(rows) + 1)]
+    rows["refund_of"] = rows["parent_uid"].map(rows.set_index("uid")["txn_id"]).fillna("")
+    rows["timestamp"] = (pd.Timestamp(cfg.start) + pd.to_timedelta(rows["sec"], unit="s")).dt.strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    is_stream = rows.index >= len(rows) - cfg.n_stream
+
+    _place_canaries(rows, customers, is_stream, rng)
+
+    # Attach the customer's details and the one instrument that matches the payment method.
+    rows = rows.merge(customers, on="customer_ref", how="left", validate="many_to_one")
+    method = rows["method"]
+    raw = pd.DataFrame(
+        {
+            "txn_id": rows["txn_id"],
+            "timestamp": rows["timestamp"],
+            "amount": rows["amount"].round(2),
+            "currency": "INR",
+            "payment_method": method,
+            "txn_type": rows["txn_type"],
+            "txn_kind": rows["kind"],
+            "refund_of": rows["refund_of"],
+            "card_number": rows["pan"].where(method == "card", ""),
+            "card_expiry": rows["card_expiry"].where(method == "card", ""),
+            "card_cvv": rows["cvv"].where(method == "card", ""),
+            "upi_id": rows["upi_id"].where(method == "upi", ""),
+            "wallet_id": rows["wallet_id"].where(method == "wallet", ""),
+            "bank_account": rows["bank_account"].where(method == "netbanking", ""),
+            "ifsc": rows["ifsc"].where(method == "netbanking", ""),
+            "customer_ref": rows["customer_ref"],
+            "customer_name": rows["name"],
+            "customer_email": rows["email"],
+            "customer_phone": rows["phone"],
+            "merchant_id": rows["merchant_id"],
+            "device_fingerprint": rows["device"],
+            "ip_address": rows["ip"],
+            "beneficiary_account": rows["beneficiary"],
+        }
+    )[RAW_COLUMNS]
+    labels = rows[["txn_id", "gt_fraud", "gt_ring_id", "decoy", "scenario"]][LABEL_COLUMNS]
+    canary_customers = customers[customers["is_canary"]]
+    return {
+        "batch": raw[~is_stream].reset_index(drop=True),
+        "stream": raw[is_stream].reset_index(drop=True),
+        "labels": labels,
+        "merchants": merchants.drop(columns="weight"),
+        "canary_customers": canary_customers,
+    }
+
+
+def _place_canaries(rows: pd.DataFrame, customers: pd.DataFrame, is_stream: np.ndarray, rng) -> None:
+    """Make sure every canary customer pays by card in the batch file and by UPI in the stream."""
+    refunded = set(rows.loc[rows["parent_uid"] >= 0, "parent_uid"])
+    plain = (
+        (rows["kind"] == "purchase")
+        & (rows["gt_fraud"] == 0)
+        & (rows["scenario"] == "")
+        & ~rows["uid"].isin(refunded)
+    )
+    canaries = customers[customers["is_canary"]]
+    for part, method in ((~is_stream, "card"), (is_stream, "upi")):
+        slots = rng.choice(
+            rows.index[plain & part & (rows["method"] == method)], len(canaries), replace=False
+        )
+        rows.loc[slots, "customer_ref"] = canaries["customer_ref"].to_numpy()
+        rows.loc[slots, "device"] = canaries["device_a"].to_numpy()
+        rows.loc[slots, "ip"] = canaries["home_ip"].to_numpy()
+
+
+def stream_event(row: dict) -> dict:
+    """The streaming shape differs from the CSV on purpose: ingestion must normalise both."""
+    instrument = {
+        "card": {
+            "card": {"number": row["card_number"], "expiry": row["card_expiry"], "cvv": row["card_cvv"]}
+        },
+        "upi": {"upi_id": row["upi_id"]},
+        "wallet": {"wallet_id": row["wallet_id"]},
+        "netbanking": {"bank": {"account": row["bank_account"], "ifsc": row["ifsc"]}},
+    }[row["payment_method"]]
+    return {
+        "event_id": row["txn_id"],
+        "occurred_at": row["timestamp"],
+        "amount": {"value": row["amount"], "currency": row["currency"]},
+        "type": row["txn_type"],
+        "kind": row["txn_kind"],
+        "refund_of": row["refund_of"] or None,
+        "payment": {
+            "method": row["payment_method"],
+            **instrument,
+            "beneficiary": row["beneficiary_account"] or None,
+        },
+        "customer": {
+            "ref": row["customer_ref"],
+            "name": row["customer_name"],
+            "email": row["customer_email"],
+            "phone": row["customer_phone"],
+        },
+        "merchant_id": row["merchant_id"],
+        "device": {"fingerprint": row["device_fingerprint"], "ip": row["ip_address"]},
+    }
+
+
+def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: str) -> dict:
+    """Write every file, then the canary list and a manifest with counts and hashes."""
+    (out / "labels").mkdir(parents=True, exist_ok=True)
+    (out / "reference").mkdir(exist_ok=True)
+    data["batch"].to_csv(out / "transactions.csv", index=False)
+    with open(out / "transactions_stream.jsonl", "w", encoding="utf-8") as f:
+        for row in data["stream"].to_dict(orient="records"):
+            f.write(json.dumps(stream_event(row), ensure_ascii=False) + "\n")
+    data["merchants"].to_csv(out / "reference" / "merchants.csv", index=False)
+
+    labels = data["labels"]
+    labels.to_csv(out / "labels" / "transactions_labels.csv", index=False)
+    everything = pd.concat([data["batch"], data["stream"]]).merge(labels, on="txn_id")
+    rings = [
+        {
+            "ring_id": ring_id,
+            "pattern": PATTERNS[ring_id],
+            "transactions": len(members),
+            "merchants": int(members["merchant_id"].nunique()),
+            "first_timestamp": members["timestamp"].min(),
+            "last_timestamp": members["timestamp"].max(),
+        }
+        for ring_id, members in everything[everything["gt_ring_id"] != ""].groupby("gt_ring_id")
+    ]
+    _write_json(out / "labels" / "rings.json", rings)
+    _write_json(
+        out / "labels" / "merchant_scenarios.json",
+        {
+            cfg.spike_merchant: {
+                "scenario": "operational_issue",
+                "note": "refunds from many unrelated customers on their own devices; not fraud, not abuse",
+                **refund_rates(everything[everything["merchant_id"] == cfg.spike_merchant], cfg),
+            },
+            cfg.abuse_merchant: {
+                "scenario": "refund_abuse",
+                "note": f"{cfg.abuse_customers} customers buy and claim a refund again and again",
+                "abuse_refunds": int((everything["scenario"] == "refund_abuse").sum() // 2),
+            },
+        },
+    )
+
+    # Canaries: record each value together with the files it really appears in.
+    files = ["transactions.csv", "transactions_stream.jsonl"]
+    text = {name: (out / name).read_text(encoding="utf-8") for name in files}
+    canaries = [
+        {
+            "type": kind,
+            "value": customer[column],
+            "customer_ref": customer["customer_ref"],
+            "planted_in": [name for name in files if str(customer[column]) in text[name]],
+        }
+        for customer in data["canary_customers"].to_dict(orient="records")
+        for kind, column in CANARY_FIELDS.items()
+    ]
+    _write_json(out / "canaries.json", canaries)
+
+    manifest = {
+        "base": base_name,
+        "config": {**asdict(cfg), "start": cfg.start.isoformat(), "demo_now": cfg.demo_now.isoformat()},
+        "counts": {
+            "transactions": len(everything),
+            "transactions_batch_csv": len(data["batch"]),
+            "transactions_stream_jsonl": len(data["stream"]),
+            "fraud": int(everything["gt_fraud"].sum()),
+            "fraud_share": round(float(everything["gt_fraud"].mean()), 4),
+            "refunds": int((everything["txn_kind"] == "refund").sum()),
+            "customers": int(everything["customer_ref"].nunique()),
+            "merchants": len(data["merchants"]),
+            "rings": {r["ring_id"]: r["transactions"] for r in rings},
+            "canary_values": len(canaries),
+        },
+        "contains_clear_sensitive_data": files + ["canaries.json", "reference/merchants.csv"],
+        "sha256": {
+            str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(out.rglob("*"))
+            if p.is_file() and p.name != "manifest.json"
+        },
+    }
+    _write_json(out / "manifest.json", manifest)
+    return manifest
+
+
+def refund_rates(merchant_rows: pd.DataFrame, cfg: GenConfig) -> dict:
+    """Measured refund rate (refunds / purchases) of one merchant, before and during the last days."""
+    spike_start = (cfg.demo_now - pd.Timedelta(days=cfg.spike_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    in_spike = merchant_rows["timestamp"] >= spike_start
+    rates = {}
+    for name, rows in (("before", merchant_rows[~in_spike]), ("last_days", merchant_rows[in_spike])):
+        purchases = int(((rows["txn_kind"] == "purchase") & (rows["txn_type"] == "payment")).sum())
+        refunds = int((rows["txn_kind"] == "refund").sum())
+        rates[name] = {
+            "purchases": purchases,
+            "refunds": refunds,
+            "rate": round(refunds / max(purchases, 1), 4),
+        }
+    rates["ratio"] = round(rates["last_days"]["rate"] / max(rates["before"]["rate"], 1e-9), 2)
+    return rates
+
+
+def _write_json(path: Path, content) -> None:
+    path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--paysim", type=Path, help="path to the PaySim CSV from Kaggle")
+    source.add_argument("--synthetic-base", action="store_true", help="use a PaySim-shaped stand-in")
+    parser.add_argument("--small", action="store_true", help="small configuration for tests and CI")
+    parser.add_argument("--out", type=Path, default=Path("data/generated"))
+    args = parser.parse_args()
+
+    cfg = GenConfig.small() if args.small else GenConfig()
+    if args.paysim:
+        base, base_name = load_paysim(args.paysim), f"paysim:{args.paysim.name}"
+    else:
+        base, base_name = synthetic_base(cfg.n_transactions * 2, cfg.seed), "synthetic-base"
+    manifest = write(generate(cfg, base), cfg, args.out, base_name)
+    print(json.dumps(manifest["counts"], indent=2))
+
+
+if __name__ == "__main__":
+    main()

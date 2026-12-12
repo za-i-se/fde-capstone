@@ -1,0 +1,173 @@
+"""Synthetic customers, merchants and beneficiary accounts. Nothing here is a real person or card."""
+
+import numpy as np
+import pandas as pd
+from faker import Faker
+
+# Made-up BINs (first six digits of a card number). 459910-459912 are adjacent on purpose:
+# the card-testing ring (R2) draws from that range, and ordinary customers use 459910 too,
+# so the BIN alone does not give the ring away.
+BINS = (
+    "400131", "411872", "422605", "431940", "440218", "459910", "462733", "471506", "486092", "493357",
+    "510284", "521639", "532071", "540915", "553468", "607412", "608830", "652155", "653904", "817209",
+)  # fmt: skip
+RING_BIN_RANGE = ("459910", "459911", "459912")
+UPI_HANDLES = ("upibank", "paywave", "okpay", "quickupi")
+BANK_CODES = ("FDEB", "NIRB", "SAHB", "KAVB", "PRJB")
+MERCHANT_CATEGORIES = (
+    "electronics", "fashion", "groceries", "travel", "food_delivery", "gaming",
+    "money_transfer", "utilities", "education", "pharmacy",
+)  # fmt: skip
+# Invented names that cannot collide with a Faker name, so a leak test can search for them.
+CANARY_FIRST = ("Zephyrine", "Quillon", "Thandiwex", "Oberyx", "Ilvermore", "Caspenna")
+CANARY_LAST = ("Quillfeather", "Vantongeren", "Brackenhollow", "Mossgrave", "Lindqvarn")
+
+
+def luhn_check_digit(first_15: str) -> str:
+    """The 16th digit that makes a card number pass the Luhn check."""
+    total = 0
+    for position, char in enumerate(reversed(first_15)):
+        digit = int(char)
+        if position % 2 == 0:  # these digits are doubled once the check digit is appended
+            digit *= 2
+            if digit > 9:
+                digit -= 9
+        total += digit
+    return str((10 - total % 10) % 10)
+
+
+def is_luhn_valid(card_number: str) -> bool:
+    return card_number.isdigit() and luhn_check_digit(card_number[:-1]) == card_number[-1]
+
+
+def make_pan(rng: np.random.Generator, bin6: str, account: int | None = None) -> str:
+    """A 16-digit card number: BIN + nine account digits + Luhn check digit."""
+    account = int(rng.integers(0, 10**9)) if account is None else account
+    first_15 = f"{bin6}{account:09d}"
+    return first_15 + luhn_check_digit(first_15)
+
+
+def new_device(rng: np.random.Generator) -> str:
+    return rng.bytes(16).hex()
+
+
+def random_subnet(rng: np.random.Generator) -> str:
+    """A /24 inside 100.64.0.0/10, the shared address space carriers use behind NAT.
+
+    These are never an individual's public address, which keeps the synthetic data harmless.
+    """
+    return f"100.{rng.integers(64, 128)}.{rng.integers(0, 256)}"
+
+
+def random_ip(rng: np.random.Generator, subnet: str | None = None) -> str:
+    return f"{subnet or random_subnet(rng)}.{rng.integers(2, 255)}"
+
+
+def _digits(rng: np.random.Generator, n: int) -> str:
+    return "".join(str(d) for d in rng.integers(0, 10, n))
+
+
+def build_customers(
+    rng: np.random.Generator, fake: Faker, n: int, taken: set[str], n_canary: int = 0
+) -> pd.DataFrame:
+    """One row per customer, with every payment instrument they can pay with.
+
+    `taken` holds the references already in use, so customers built in several calls never clash.
+    References are random numbers: an ID must not reveal which group a customer belongs to.
+    """
+    refs: list[str] = []
+    while len(refs) < n:
+        ref = f"CUST-{rng.integers(10_000_000, 100_000_000)}"
+        if ref not in taken:
+            taken.add(ref)
+            refs.append(ref)
+    rows = []
+    for i in range(n):
+        is_canary = i < n_canary
+        if is_canary:
+            first = CANARY_FIRST[i % len(CANARY_FIRST)]
+            last = CANARY_LAST[i // len(CANARY_FIRST) % len(CANARY_LAST)]
+            name = f"{first} {last}"
+        else:
+            name = fake.name()
+        slug = "".join(ch for ch in name.lower().replace(" ", ".") if ch.isalpha() or ch == ".").strip(".")
+        device_a = new_device(rng)
+        rows.append(
+            {
+                "customer_ref": refs[i],
+                "name": name,
+                "email": f"{slug}{rng.integers(10, 100_000)}@mail.example",  # .example is a reserved TLD
+                "phone": f"+91{rng.choice([6, 7, 8, 9])}{_digits(rng, 9)}",
+                "address": fake.address().replace("\n", ", "),
+                "home_subnet": random_subnet(rng),
+                "home_host": int(rng.integers(2, 255)),
+                "device_a": device_a,
+                "device_b": new_device(rng) if rng.random() < 0.3 else device_a,
+                "pan": make_pan(rng, str(rng.choice(BINS))),
+                "card_expiry": f"{rng.integers(1, 13):02d}/{rng.integers(27, 31)}",
+                "cvv": _digits(rng, 3),
+                "upi_id": f"{slug}{rng.integers(10, 1000)}@{rng.choice(UPI_HANDLES)}",
+                "bank_account": _digits(rng, 12),
+                "ifsc": f"{rng.choice(BANK_CODES)}0{_digits(rng, 6)}",
+                "wallet_id": f"WLT{_digits(rng, 10)}",
+                "is_canary": is_canary,
+                "decoy": "",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def build_merchants(
+    rng: np.random.Generator, fake: Faker, n: int, must_include: tuple[str, ...]
+) -> pd.DataFrame:
+    """Merchant profiles M-20000.. with a sales weight: a few merchants take most of the volume."""
+    ids = [f"M-{20000 + i}" for i in range(n)]
+    for merchant_id in must_include:
+        if merchant_id not in ids:
+            replaceable = [i for i, existing in enumerate(ids) if existing not in must_include]
+            ids[int(rng.choice(replaceable))] = merchant_id
+    weight = 1.0 / np.arange(1, n + 1) ** 0.8
+    rng.shuffle(weight)
+    merchants = pd.DataFrame(
+        {
+            "merchant_id": ids,
+            "legal_name": [fake.company() for _ in ids],
+            "category": rng.choice(MERCHANT_CATEGORIES, n),
+            "city": [fake.city() for _ in ids],
+            "onboarded_on": [str(d) for d in np.datetime64("2026-11-01") - rng.integers(60, 2200, n)],
+            "settlement_account": [_digits(rng, 12) for _ in ids],
+            "settlement_ifsc": [f"{rng.choice(BANK_CODES)}0{_digits(rng, 6)}" for _ in ids],
+            "weight": weight,
+        }
+    )
+    # The merchants used in the sample queries need enough volume to show a weekly pattern.
+    top = np.sort(weight)[::-1]
+    for merchant_id, rank in zip(must_include, (0, 30), strict=False):
+        merchants.loc[merchants["merchant_id"] == merchant_id, "weight"] = top[rank]
+    merchants["weight"] /= merchants["weight"].sum()
+    return merchants
+
+
+def build_beneficiaries(rng: np.random.Generator, n: int) -> np.ndarray:
+    """Accounts that receive transfers: a UPI ID, or a bank account with its IFSC."""
+    out = []
+    for _ in range(n):
+        if rng.random() < 0.5:
+            out.append(f"acct{_digits(rng, 6)}@{rng.choice(UPI_HANDLES)}")
+        else:
+            out.append(f"{_digits(rng, 12)}/{rng.choice(BANK_CODES)}0{_digits(rng, 6)}")
+    return np.array(out, dtype=object)
+
+
+def apply_decoys(customers: pd.DataFrame, rng: np.random.Generator, n_nat: int, n_pairs: int) -> None:
+    """Legitimate sharing: an office network used by many customers, and family members on one device."""
+    free = customers.index[~customers["is_canary"]].to_numpy()
+    chosen = rng.choice(free, size=n_nat + 2 * n_pairs, replace=False)
+    nat, pairs = chosen[:n_nat], chosen[n_nat:].reshape(n_pairs, 2)
+
+    customers.loc[nat, "home_subnet"] = random_subnet(rng)
+    customers.loc[nat, "decoy"] = "office_network"
+    for first, second in pairs:
+        for column in ("device_a", "device_b"):
+            customers.loc[second, column] = customers.loc[first, "device_a"]
+        customers.loc[[first, second], "decoy"] = "shared_device"

@@ -18,12 +18,13 @@ packages = ["src/riskcopilot"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-src = ["src", "tests", "scripts"]
+src = [".", "src", "tests", "scripts"]
 
 [tool.ruff.lint]
 # E/F: errors, I: import order, B: likely bugs, UP: modern syntax, S: security (bandit rules)
@@ -32,9 +33,17 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest checks
 
+[tool.uv]
+# `data` holds the dataset generator's libraries. They are installed for development and CI,
+# and left out of the application image (the Dockerfile uses --no-default-groups).
+default-groups = ["dev", "data"]
+
 [dependency-groups]
+data = [
+    "faker>=40.69.0",
+    "pandas>=3.1.2",
+]
 dev = [
-    "httpx>=0.29.0",
     "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

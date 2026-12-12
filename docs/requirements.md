@@ -132,7 +132,7 @@ Every requirement in the assignment brief ([brief.pdf](brief/brief.pdf)) has one
 | LEAK-01 | Masking validation at every sink: automated leakage tests must prove that no clear sensitive values appear in (1) LLM prompts and responses, | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
 | LEAK-02 | (2) embeddings and vector store payloads, and | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
 | LEAK-03 | (3) logs, traces and error messages. | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | Not started | — |
-| LEAK-04 | Seed known sensitive values into the test data and assert they never appear. | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | Not started | — |
+| LEAK-04 | Seed known sensitive values into the test data and assert they never appear. | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py) |
 | LEAK-05 | Target: zero leaks. | 目標は漏えい 0 件 | P0 | Built | Not started | — |
 | UNM-01 | Unmasking is allowed only in the UI for entitled roles, | マスク解除は権限のある役割だけ、画面でだけ | P2 | Built | Not started | — |
 | UNM-02 | and every unmask is an audited security event. | マスク解除はすべて監査イベントに残す | P2 | Built | Not started | — |
@@ -245,18 +245,18 @@ Targets marked `Designed only` are addressed in the architecture document and re
 
 | ID | Requirement (verbatim) | 要点 | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| DATA-01 | Dataset Name: Payments Risk Dataset (public base plus synthetic enrichment) ‖ Start from the public datasets below and enrich them with a script: | 公開データを土台に、スクリプトで合成データを足す | P0 | Built | Not started | — |
-| DATA-02 | map PaySim accounts to synthetic customers, merchants, cards, devices and IPs, | PaySim の口座を、合成の顧客・加盟店・カード・端末・IP に対応づける | P0 | Built | Not started | — |
-| DATA-03 | and inject known sensitive values so masking can be tested. | 既知の機密値を仕込み、マスキングをテストできるようにする | P0 | Built | Not started | — |
-| DATA-04 | Keep the total at about 100,000 records. | 合計は約 10 万件 | P0 | Built | Not started | — |
+| DATA-01 | Dataset Name: Payments Risk Dataset (public base plus synthetic enrichment) ‖ Start from the public datasets below and enrich them with a script: | 公開データを土台に、スクリプトで合成データを足す | P0 | Built | In progress | [datagen/build.py](../datagen/build.py) |
+| DATA-02 | map PaySim accounts to synthetic customers, merchants, cards, devices and IPs, | PaySim の口座を、合成の顧客・加盟店・カード・端末・IP に対応づける | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
+| DATA-03 | and inject known sensitive values so masking can be tested. | 既知の機密値を仕込み、マスキングをテストできるようにする | P0 | Built | In progress | [test_build.py](../tests/datagen/test_build.py) |
+| DATA-04 | Keep the total at about 100,000 records. | 合計は約 10 万件 | P0 | Built | In progress | — |
 | DATA-05 | Design for the full NFR scale regardless of the test volume. | テストの件数にかかわらず、設計は NFR の規模で考える | D | Designed only | Not started | — |
-| DATA-06 | CSV / JSON ‖ About 60,000 (sampled, keeping fraud cases) ‖ Public dataset 1 | 取引: 約 6 万件（PaySim から抽出、不正の行は残す） | P0 | Built | Not started | — |
-| DATA-07 | Fraud ring scenarios ‖ Within transactions ‖ 5 labelled rings with 100+ alerts each ‖ Inject synthetically with shared devices, IPs and card ranges | 不正グループ: ラベルつき 5 つ、各 100 アラート以上を仕込む | P0 | Built | Not started | — |
+| DATA-06 | CSV / JSON ‖ About 60,000 (sampled, keeping fraud cases) ‖ Public dataset 1 | 取引: 約 6 万件（PaySim から抽出、不正の行は残す） | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
+| DATA-07 | Fraud ring scenarios ‖ Within transactions ‖ 5 labelled rings with 100+ alerts each ‖ Inject synthetically with shared devices, IPs and card ranges | 不正グループ: ラベルつき 5 つ、各 100 アラート以上を仕込む | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-08 | Customer complaints ‖ Text / EML ‖ About 10,000 ‖ Public dataset 2 (credit card and money transfer products), rewritten as emails | 苦情: 約 1 万件（CFPB をメールの形に書き直す） | P0 | Built | Not started | — |
 | DATA-09 | Chargebacks and disputes ‖ CSV and XML ‖ About 3,000 with reason codes and deadlines ‖ Generate, linked to transactions | チャージバック: 約 3,000 件（理由コードと期限つき、取引にひもづけて生成） | P0 | Built | Not started | — |
 | DATA-10 | Device and gateway logs ‖ JSON lines ‖ About 20,000 lines ‖ Public dataset 3 plus synthetic device fingerprints | 端末・ゲートウェイのログ: 約 2 万行（Loghub + 合成の端末指紋） | P0 | Built | Not started | — |
 | DATA-11 | Merchant evidence and policies ‖ PDF and images ‖ 200 evidence files and 20 policies ‖ Generate with an LLM; render some as scanned images | 加盟店の証拠 200 件とポリシー 20 件（LLM で生成、一部は画像）。件数は減らすかもしれない | P2 | Partial | Not started | — |
-| DATA-12 | PaySim synthetic financial dataset (Kaggle) ‖ About 6.3 million simulated mobile money transactions over 30 days with type, amount, accounts and fraud labels. ‖ https://www.kaggle.com/datasets/ealaxi/paysim1 | 公開データ1: PaySim（Kaggle） | P0 | Built | Not started | — |
+| DATA-12 | PaySim synthetic financial dataset (Kaggle) ‖ About 6.3 million simulated mobile money transactions over 30 days with type, amount, accounts and fraud labels. ‖ https://www.kaggle.com/datasets/ealaxi/paysim1 | 公開データ1: PaySim（Kaggle） | P0 | Built | Built | [datagen/paysim.py](../datagen/paysim.py) |
 | DATA-13 | CFPB Consumer Complaint Database ‖ Real consumer complaints about financial products, many with de-identified narratives. Free to download as CSV. ‖ https://www.consumerfinance.gov/data-research/consumer-complaints/ | 公開データ2: CFPB の苦情データベース | P0 | Built | Not started | — |
 | DATA-14 | Loghub system logs ‖ Real system and web server logs. Free for research and academic use. ‖ https://github.com/logpai/loghub | 公開データ3: Loghub のシステムログ | P0 | Built | Not started | — |
 
@@ -342,7 +342,7 @@ These rows are the brief's own summary of sections 1–9. They are kept as rows 
 | DOC-21 | and the recovery drill record. | 証拠一式: 復旧訓練の記録 | DOC | Document | Not started | — |
 | DOC-22 | README: setup, | README: セットアップ | DOC | Document | In progress | [README](../README.md) |
 | DOC-23 | how to run the system and the test suites, | README: システムとテストの動かし方 | DOC | Document | Not started | — |
-| DOC-24 | and how to regenerate the dataset. | README: データセットの作り直し方 | DOC | Document | Not started | — |
+| DOC-24 | and how to regenerate the dataset. | README: データセットの作り直し方 | DOC | Document | In progress | [README](../README.md) |
 
 ## 12. Deployment (optional) (brief p.6)
 
