@@ -1,4 +1,7 @@
-"""The dataset generator, run with the small configuration on a PaySim-shaped stand-in."""
+"""The dataset generator, run with the small configuration on a PaySim-shaped stand-in.
+
+データセットの生成器を、小さい設定と PaySim の代用データで動かして確かめる。
+"""
 
 import json
 
@@ -89,7 +92,10 @@ def test_card_testing_ring_fits_the_first_sample_query(out):
 
 
 def test_transaction_ids_do_not_give_a_ring_away(labels):
-    """Ring rows are interleaved with ordinary rows, so their IDs are not one block."""
+    """Ring rows are interleaved with ordinary rows, so their IDs are not one block.
+
+    グループの行は通常の行の間に混ざるので、ID がひとかたまりにならない。
+    """
     number = labels["txn_id"].str[2:].astype(int)
     for ring_id in ("R1", "R3", "R4", "R5"):
         members = number[labels["gt_ring_id"] == ring_id]
@@ -100,7 +106,9 @@ def test_refund_points_to_an_earlier_purchase_of_the_same_customer(batch):
     refunds = batch[batch["txn_kind"] == "refund"]
     original = batch.set_index("txn_id").reindex(refunds["refund_of"])
 
-    found = original["customer_ref"].notna().to_numpy()  # the original may be in the stream file
+    # The original may be in the stream file
+    # 元の購入がストリーム側のファイルにあることもある
+    found = original["customer_ref"].notna().to_numpy()
     assert found.any()
     assert (original["customer_ref"].to_numpy()[found] == refunds["customer_ref"].to_numpy()[found]).all()
     assert (original["timestamp"].to_numpy()[found] < refunds["timestamp"].to_numpy()[found]).all()

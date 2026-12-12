@@ -1,4 +1,7 @@
-"""Every number that shapes the dataset lives here, so it can be declared in the release notes."""
+"""Every number that shapes the dataset lives here, so it can be declared in the release notes.
+
+データセットの形を決める数字はすべてここに置く。リリースノートで宣言できるようにするため。
+"""
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -9,8 +12,11 @@ class GenConfig:
     seed: int = 20261212
 
     # Volumes (brief: about 60,000 transactions, 5 labelled rings with 100+ alerts each)
+    # 件数（課題文: 取引 約 60,000 件、アラート 100 件以上の不正グループを5つ）
     n_transactions: int = 60_000
-    n_stream: int = 10_000  # the last N transactions by time are written as streaming JSON
+    # The last N transactions by time are written as streaming JSON
+    # 時刻が最後の N 件は、streaming JSON として書き出す
+    n_stream: int = 10_000
     n_customers: int = 15_000
     n_merchants: int = 500
     n_beneficiaries: int = 6_000
@@ -19,13 +25,18 @@ class GenConfig:
     )
 
     # Time. PaySim covers 744 hourly steps (31 days). `demo_now` is the fixed "now" of demos and tests.
+    # 時刻。PaySim は1時間刻みで 744 ステップ（31 日）。
+    # `demo_now` はデモとテストで固定する「現在」。
     start: datetime = datetime(2026, 11, 1, tzinfo=UTC)
     hours: int = 744
 
     # Refunds. About 2% of transactions are refunds; one merchant's rate triples in the last week.
+    # 返金。全取引の約 2% が返金。1つの加盟店だけ、最後の1週間に返金率が約3倍になる。
     refund_share: float = 0.02
     spike_merchant: str = "M-20431"
-    spike_factor: float = 3.6  # chance multiplier; the measured rates are written to labels/
+    # Chance multiplier; the measured rates are written to labels/
+    # 発生確率にかける倍率。実測の返金率は labels/ に書き出す
+    spike_factor: float = 3.6
     spike_days: int = 7
     abuse_merchant: str = "M-20077"
     abuse_customers: int = 5
@@ -34,16 +45,25 @@ class GenConfig:
     # Planted fraud signals. PaySim has no device or network data, so these are OUR assumptions:
     # how often a transaction comes from a device or subnet the customer has not used before.
     # A model trained on this data learns these numbers. They must be declared, not hidden.
+    # 仕込んだ不正の手がかり。PaySim には端末やネットワークの情報がないので、
+    # 以下は「自分たちの仮定」: 顧客が使ったことのない端末やサブネットから取引が来る割合。
+    # このデータで学習したモデルはこの数字を学ぶ。隠さず、宣言しなければならない。
     p_new_device_fraud: float = 0.55
     p_new_device_legit: float = 0.04
     p_foreign_ip_fraud: float = 0.60
     p_foreign_ip_legit: float = 0.08
 
     # Decoys: legitimate sharing that must NOT be reported as a ring.
-    decoy_nat_customers: int = 200  # one office network shared by many unrelated customers
-    decoy_shared_device_pairs: int = 40  # two family members using one device
+    # おとり: 正当な共有。不正グループとして報告しては「いけない」もの。
+    # One office network shared by many unrelated customers
+    # 関係のない多数の顧客が共有する、1つのオフィスのネットワーク
+    decoy_nat_customers: int = 200
+    # Two family members using one device
+    # 1台の端末を使う家族2人
+    decoy_shared_device_pairs: int = 40
 
     # Canary customers: their sensitive values are listed in canaries.json for the leakage tests.
+    # 機密値を仕込む顧客: その機密の値を canaries.json に載せ、漏えいテストで使う。
     n_canary_customers: int = 30
 
     @property
@@ -52,7 +72,10 @@ class GenConfig:
 
     @classmethod
     def small(cls) -> "GenConfig":
-        """A fast configuration for tests and CI (same code paths, fewer rows)."""
+        """A fast configuration for tests and CI (same code paths, fewer rows).
+
+        テストと CI 用の速い設定（通るコードは同じで、行数だけ少ない）。
+        """
         return cls(
             n_transactions=6_000,
             n_stream=1_000,

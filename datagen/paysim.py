@@ -3,6 +3,11 @@
 Only five PaySim columns are used. The balance columns are deliberately dropped: a payment
 gateway does not know the payer's account balance, and in PaySim the balances give the fraud
 label away almost perfectly.
+
+土台にする公開データ: PaySim（Kaggle の ealaxi/paysim1）、または同じ列を持つ代用データ。
+
+PaySim の列は5つだけ使う。残高の列はわざと捨てている。決済ゲートウェイは支払う人の
+口座残高を知らないうえ、PaySim では残高を見ると不正かどうかがほぼ完全に分かってしまうため。
 """
 
 from pathlib import Path
@@ -15,7 +20,10 @@ TYPE_SHARE = {"CASH_OUT": 0.35, "PAYMENT": 0.34, "CASH_IN": 0.22, "TRANSFER": 0.
 
 
 def load_paysim(path: Path) -> pd.DataFrame:
-    """Read the real PaySim file (6.3 million rows, about 470 MB)."""
+    """Read the real PaySim file (6.3 million rows, about 470 MB).
+
+    本物の PaySim のファイルを読む（636 万行、約 470 MB）。
+    """
     return pd.read_csv(path, usecols=COLUMNS, dtype={"step": "int32", "isFraud": "int8"})
 
 
@@ -24,6 +32,11 @@ def synthetic_base(n_rows: int, seed: int, fraud_rate: float = 0.03) -> pd.DataF
 
     It mimics the structure that matters: hourly steps, the five types, and fraud that appears
     only as a TRANSFER followed by a CASH_OUT of the same amount in the same step.
+
+    テストと CI 用の、PaySim と同じ形の土台。Kaggle のファイルがない場所で使う。
+
+    大事な構造だけをまねる: 1時間刻みのステップ、5つの種類、そして不正は
+    「TRANSFER のあと、同じステップに同じ金額の CASH_OUT」という形でだけ現れること。
     """
     rng = np.random.default_rng(seed)
     n_pairs = int(n_rows * fraud_rate / 2)

@@ -3,6 +3,11 @@
 
 It never overwrites an existing .env and never prints the password.
 Usage: python3 scripts/make_env.py   (run by `make setup`)
+
+.env.example から、新しく生成した DB パスワード入りのローカルの .env を作る。
+
+既にある .env は上書きせず、パスワードは表示しない。
+使い方: python3 scripts/make_env.py（`make setup` が実行する）
 """
 
 import secrets

@@ -28,14 +28,17 @@ src = [".", "src", "tests", "scripts"]
 
 [tool.ruff.lint]
 # E/F: errors, I: import order, B: likely bugs, UP: modern syntax, S: security (bandit rules)
+# E/F: エラー、I: import の順序、B: バグになりやすい書き方、UP: 新しい構文、S: セキュリティ（bandit のルール）
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert is how pytest checks
+"tests/**" = ["S101"]  # assert is how pytest checks / pytest は assert で検査する
 
 [tool.uv]
 # `data` holds the dataset generator's libraries. They are installed for development and CI,
 # and left out of the application image (the Dockerfile uses --no-default-groups).
+# `data` はデータセット生成器のライブラリ。開発と CI では入れ、
+# アプリのイメージには入れない（Dockerfile が --no-default-groups を使う）。
 default-groups = ["dev", "data"]
 
 [dependency-groups]

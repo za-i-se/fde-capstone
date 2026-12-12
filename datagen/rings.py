@@ -3,6 +3,12 @@
 A ring is a set of transactions that look unrelated one by one, and are connected only through
 something they share: devices, a subnet, a card range, a receiving account, a merchant.
 Detection that relies on a single kind of link will miss some of them. That is the point.
+
+正解ラベルつきの不正グループ5つ。それぞれ、つながり方が違う。
+
+不正グループとは、1件ずつ見ると無関係に見え、共有しているもの（端末、サブネット、
+カード番号の範囲、受け取り口座、加盟店）だけでつながっている取引の集まり。
+1種類のつながりだけに頼る検出は、どれかを見逃す。それがねらい。
 """
 
 import numpy as np
@@ -34,7 +40,10 @@ def _pick_merchants(merchants: pd.DataFrame, cfg: GenConfig, rng: np.random.Gene
 
 
 def _spread(values: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray:
-    """Use every value at least once (when n allows), in random order."""
+    """Use every value at least once (when n allows), in random order.
+
+    値をそれぞれ最低1回は使い（n が足りれば）、順番はランダムにする。
+    """
     return rng.permutation(np.resize(values, n))
 
 
@@ -45,7 +54,7 @@ def ring_r1(cfg, rng, fake, merchants, taken):
     subnets = [random_subnet(rng) for _ in range(3)]
     rows = proto_frame(
         n,
-        sec=rng.integers(216 * 3600, 288 * 3600, n),  # three days
+        sec=rng.integers(216 * 3600, 288 * 3600, n),  # three days / 3日間
         amount=np.round(rng.uniform(2_000, 40_000, n), 2),
         method="card",
         customer_ref=_spread(cards["customer_ref"].to_numpy(), n, rng),
@@ -57,12 +66,19 @@ def ring_r1(cfg, rng, fake, merchants, taken):
 
 
 def ring_r2(cfg, rng, fake, merchants, taken):
-    """The ring behind the first sample query: 340 alerts, 18 merchants, the last 30 minutes."""
+    """The ring behind the first sample query: 340 alerts, 18 merchants, the last 30 minutes.
+
+    質問例1の題材になるグループ: アラート 340 件、加盟店 18、直近 30 分。
+    """
     n = cfg.ring_sizes["R2"]
-    cards = build_customers(rng, fake, taken=taken, n=n // 2)  # each stolen card is tried twice
+    # Each stolen card is tried twice
+    # 盗んだカードを2回ずつ試す
+    cards = build_customers(rng, fake, taken=taken, n=n // 2)
     first_account = int(rng.integers(10**8, 9 * 10**8))
     cards["pan"] = [make_pan(rng, RING_BIN_RANGE[i % 3], first_account + i * 7) for i in range(len(cards))]
-    family = new_device(rng)[:24]  # fingerprints that differ only in the last 8 characters
+    # Fingerprints that differ only in the last 8 characters
+    # 末尾8文字だけが違う指紋
+    family = new_device(rng)[:24]
     devices = np.array([family + new_device(rng)[:8] for _ in range(12)], dtype=object)
     subnet = random_subnet(rng)
     end = cfg.hours * 3600
@@ -88,7 +104,7 @@ def ring_r3(cfg, rng, fake, merchants, taken, beneficiaries):
     taken_over_ip = rng.random(n) < 0.6
     rows = proto_frame(
         n,
-        sec=rng.integers(400 * 3600, 520 * 3600, n),  # five days
+        sec=rng.integers(400 * 3600, 520 * 3600, n),  # five days / 5日間
         amount=np.round(rng.uniform(20_000, 200_000, n), 2),
         txn_type="transfer",
         method=rng.choice(["upi", "netbanking"], n),
@@ -109,7 +125,7 @@ def ring_r4(cfg, rng, fake, merchants, taken):
     small_merchants = merchants.sort_values("weight").head(max(5, len(merchants) // 4))
     rows = proto_frame(
         n,
-        sec=rng.integers(580 * 3600, 628 * 3600, n),  # two days
+        sec=rng.integers(580 * 3600, 628 * 3600, n),  # two days / 2日間
         amount=np.round(rng.uniform(30_000, 150_000, n), 2),
         method="card",
         customer_ref=_spread(cards["customer_ref"].to_numpy(), n, rng),
@@ -124,6 +140,7 @@ def ring_r5(cfg, rng, fake, merchants, taken):
     n = cfg.ring_sizes["R5"]
     accounts = build_customers(rng, fake, taken=taken, n=max(6, n // 3))
     # Look-alike contact details and one shared subnet; every account keeps its own device.
+    # よく似た連絡先と、1つの共有サブネット。端末は口座ごとに別。
     phone_block = f"+91{rng.integers(6, 10)}{rng.integers(10**5, 10**6)}"
     mailbox = f"{fake.last_name().lower()}.trading"
     accounts["phone"] = [f"{phone_block}{i:03d}" for i in range(len(accounts))]
@@ -132,7 +149,7 @@ def ring_r5(cfg, rng, fake, merchants, taken):
     who = accounts.iloc[_spread(np.arange(len(accounts)), n, rng)]
     rows = proto_frame(
         n,
-        sec=rng.integers(120 * 3600, 600 * 3600, n),  # twenty days
+        sec=rng.integers(120 * 3600, 600 * 3600, n),  # twenty days / 20 日間
         amount=np.round(rng.uniform(5_000, 30_000, n), 2),
         method=rng.choice(["card", "upi"], n),
         customer_ref=who["customer_ref"].to_numpy(),
@@ -151,7 +168,10 @@ def make_rings(
     beneficiaries: np.ndarray,
     taken: set[str],
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """All ring transactions, and the customers (cards, accounts) they use."""
+    """All ring transactions, and the customers (cards, accounts) they use.
+
+    全グループの取引と、それが使う顧客（カード、口座）。
+    """
     built = {
         "R1": ring_r1(cfg, rng, fake, merchants, taken),
         "R2": ring_r2(cfg, rng, fake, merchants, taken),

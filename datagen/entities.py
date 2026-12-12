@@ -1,4 +1,7 @@
-"""Synthetic customers, merchants and beneficiary accounts. Nothing here is a real person or card."""
+"""Synthetic customers, merchants and beneficiary accounts. Nothing here is a real person or card.
+
+合成の顧客、加盟店、受け取り口座。実在の人物やカードは1つも含まない。
+"""
 
 import numpy as np
 import pandas as pd
@@ -7,6 +10,9 @@ from faker import Faker
 # Made-up BINs (first six digits of a card number). 459910-459912 are adjacent on purpose:
 # the card-testing ring (R2) draws from that range, and ordinary customers use 459910 too,
 # so the BIN alone does not give the ring away.
+# 架空の BIN（カード番号の先頭6桁）。459910〜459912 はわざと隣り合わせにしてある。
+# カードテストのグループ（R2）はこの範囲から引き、普通の顧客も 459910 を使うので、
+# BIN だけではグループだと分からない。
 BINS = (
     "400131", "411872", "422605", "431940", "440218", "459910", "462733", "471506", "486092", "493357",
     "510284", "521639", "532071", "540915", "553468", "607412", "608830", "652155", "653904", "817209",
@@ -19,16 +25,22 @@ MERCHANT_CATEGORIES = (
     "money_transfer", "utilities", "education", "pharmacy",
 )  # fmt: skip
 # Invented names that cannot collide with a Faker name, so a leak test can search for them.
+# Faker の名前と重ならない架空の名前。漏えいテストがこの名前で検索できる。
 CANARY_FIRST = ("Zephyrine", "Quillon", "Thandiwex", "Oberyx", "Ilvermore", "Caspenna")
 CANARY_LAST = ("Quillfeather", "Vantongeren", "Brackenhollow", "Mossgrave", "Lindqvarn")
 
 
 def luhn_check_digit(first_15: str) -> str:
-    """The 16th digit that makes a card number pass the Luhn check."""
+    """The 16th digit that makes a card number pass the Luhn check.
+
+    カード番号が Luhn 検査を通るようにする 16 桁目の数字。
+    """
     total = 0
     for position, char in enumerate(reversed(first_15)):
         digit = int(char)
-        if position % 2 == 0:  # these digits are doubled once the check digit is appended
+        # These digits are doubled once the check digit is appended
+        # 検査数字を足したあとに2倍される桁
+        if position % 2 == 0:
             digit *= 2
             if digit > 9:
                 digit -= 9
@@ -41,7 +53,10 @@ def is_luhn_valid(card_number: str) -> bool:
 
 
 def make_pan(rng: np.random.Generator, bin6: str, account: int | None = None) -> str:
-    """A 16-digit card number: BIN + nine account digits + Luhn check digit."""
+    """A 16-digit card number: BIN + nine account digits + Luhn check digit.
+
+    16 桁のカード番号: BIN + 口座の9桁 + Luhn の検査数字。
+    """
     account = int(rng.integers(0, 10**9)) if account is None else account
     first_15 = f"{bin6}{account:09d}"
     return first_15 + luhn_check_digit(first_15)
@@ -55,6 +70,10 @@ def random_subnet(rng: np.random.Generator) -> str:
     """A /24 inside 100.64.0.0/10, the shared address space carriers use behind NAT.
 
     These are never an individual's public address, which keeps the synthetic data harmless.
+
+    100.64.0.0/10 の中の /24。通信事業者が NAT の内側で使う共用のアドレス帯。
+
+    個人のグローバルアドレスになることがないので、合成データが実害を生まない。
     """
     return f"100.{rng.integers(64, 128)}.{rng.integers(0, 256)}"
 
@@ -74,6 +93,11 @@ def build_customers(
 
     `taken` holds the references already in use, so customers built in several calls never clash.
     References are random numbers: an ID must not reveal which group a customer belongs to.
+
+    顧客1人につき1行。その顧客が支払いに使える手段をすべて持たせる。
+
+    `taken` は使用済みの番号の集合。何回かに分けて顧客を作っても番号が重ならない。
+    番号は乱数にする。ID から、顧客がどのグループに属するかが分かってはいけない。
     """
     refs: list[str] = []
     while len(refs) < n:
@@ -96,7 +120,9 @@ def build_customers(
             {
                 "customer_ref": refs[i],
                 "name": name,
-                "email": f"{slug}{rng.integers(10, 100_000)}@mail.example",  # .example is a reserved TLD
+                # .example is a reserved TLD, so no mail can reach a real mailbox
+                # .example は予約済みの TLD なので、実在のメールボックスには届かない
+                "email": f"{slug}{rng.integers(10, 100_000)}@mail.example",
                 "phone": f"+91{rng.choice([6, 7, 8, 9])}{_digits(rng, 9)}",
                 "address": fake.address().replace("\n", ", "),
                 "home_subnet": random_subnet(rng),
@@ -120,7 +146,10 @@ def build_customers(
 def build_merchants(
     rng: np.random.Generator, fake: Faker, n: int, must_include: tuple[str, ...]
 ) -> pd.DataFrame:
-    """Merchant profiles M-20000.. with a sales weight: a few merchants take most of the volume."""
+    """Merchant profiles M-20000.. with a sales weight: a few merchants take most of the volume.
+
+    加盟店のプロフィール（M-20000〜）。売上の重みつきで、少数の加盟店が取引の大半を占める。
+    """
     ids = [f"M-{20000 + i}" for i in range(n)]
     for merchant_id in must_include:
         if merchant_id not in ids:
@@ -141,6 +170,7 @@ def build_merchants(
         }
     )
     # The merchants used in the sample queries need enough volume to show a weekly pattern.
+    # 質問例に出てくる加盟店は、週ごとの傾向が見えるだけの取引量が必要。
     top = np.sort(weight)[::-1]
     for merchant_id, rank in zip(must_include, (0, 30), strict=False):
         merchants.loc[merchants["merchant_id"] == merchant_id, "weight"] = top[rank]
@@ -149,7 +179,10 @@ def build_merchants(
 
 
 def build_beneficiaries(rng: np.random.Generator, n: int) -> np.ndarray:
-    """Accounts that receive transfers: a UPI ID, or a bank account with its IFSC."""
+    """Accounts that receive transfers: a UPI ID, or a bank account with its IFSC.
+
+    送金を受け取る口座: UPI ID、または銀行口座と IFSC。
+    """
     out = []
     for _ in range(n):
         if rng.random() < 0.5:
@@ -160,7 +193,10 @@ def build_beneficiaries(rng: np.random.Generator, n: int) -> np.ndarray:
 
 
 def apply_decoys(customers: pd.DataFrame, rng: np.random.Generator, n_nat: int, n_pairs: int) -> None:
-    """Legitimate sharing: an office network used by many customers, and family members on one device."""
+    """Legitimate sharing: an office network used by many customers, and family members on one device.
+
+    正当な共有: 多くの顧客が使うオフィスのネットワークと、1台の端末を使う家族。
+    """
     free = customers.index[~customers["is_canary"]].to_numpy()
     chosen = rng.choice(free, size=n_nat + 2 * n_pairs, replace=False)
     nat, pairs = chosen[:n_nat], chosen[n_nat:].reshape(n_pairs, 2)

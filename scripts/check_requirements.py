@@ -18,6 +18,23 @@ Usage:  python3 scripts/check_requirements.py            (exit code 1 on any fai
                                                           Evidence from the English file
                                                           into the Japanese one, then check)
 The brief text was produced with:  pdftotext docs/brief/brief.pdf docs/brief/brief.txt
+
+docs/requirements.md を課題文と突き合わせて検査する。
+
+証明すること:
+  1. 「Requirement (verbatim)」列の引用が、すべて課題文に実在する。
+  2. 課題文のどの部分も、少なくとも1つの要件の行に引用されている
+     （または下の BOILERPLATE にある: 見出し、表の列名、ページ番号）。
+  3. ID が重複せず、Tier / Target / Status が決められた語だけを使っている。
+  4. 日本語訳（docs/requirements.ja.md）が、同じ ID を同じ順で持ち、
+     Tier / Target / Status / Evidence が一致している。
+
+照合では空白と箇条書きの記号を無視するので、PDF の改行位置は影響しない。
+ID の接頭辞が NON_BRIEF_PREFIXES にある行は、PDF ではなく講師の口頭説明に
+由来するので、検査 1 と 2 の対象から外す。
+
+実行のしかたは上の Usage を参照。--sync-ja は、英語版の Tier / Target / Status /
+Evidence を日本語版に写してから検査する。失敗が1つでもあれば終了コードは 1。
 """
 
 from __future__ import annotations
@@ -51,6 +68,8 @@ STATUSES = {
 
 # Lines of the brief that are not requirements: titles, section headings,
 # table column headers, row numbers and page markers. Matched as whole lines only.
+# 課題文のうち要件ではない行: タイトル、章の見出し、表の列名、行番号、ページの印。
+# 行全体が一致した場合だけ対象にする。
 BOILERPLATE = {
     "AI-Powered Payment Fraud and Dispute Operations",
     "Copilot",
@@ -75,7 +94,9 @@ BOILERPLATE = {
     "Expected Behaviour",
     "Operational incident and recovery drill",
     "Load testing and scalability",
-    "Observability",  # section heading; the NFR row label is quoted via its own fragment
+    # Section heading; the NFR row label is quoted via its own fragment
+    # 章の見出し。非機能要件の表の行ラベルは、別の断片として引用している
+    "Observability",
     "Non-Functional Requirements",
     "NFR Dimension",
     "Target / Requirement",
@@ -116,16 +137,25 @@ ROW = re.compile(r"^\|\s*([A-Z]+)-(\d+)\s*\|")
 
 
 def squash(text: str) -> str:
-    """Remove whitespace and bullets so line wraps in the PDF do not matter."""
+    """Remove whitespace and bullets so line wraps in the PDF do not matter.
+
+    空白と箇条書きの記号を取り除く。PDF の改行位置に左右されないようにするため。
+    """
     return re.sub(r"[\s•\x0c]", "", text)
 
 
 def load_brief() -> tuple[str, list[str]]:
-    """Return the squashed brief text and, per squashed char, nothing else needed."""
+    """Return the squashed brief text and, per squashed char, nothing else needed.
+
+    課題文から要件ではない行を除き、読める形のテキストと、残した行の一覧を返す。
+    """
     kept: list[str] = []
     # A heading that is also a table label (e.g. "Transactions") appears several times.
     # Only whole-line matches are dropped, and each BOILERPLATE entry may drop any number
     # of lines; labels that are requirements are longer strings and are quoted in rows.
+    # 表のラベルでもある見出し（例: "Transactions"）は何回も現れる。
+    # 行全体が一致したものだけを落とし、BOILERPLATE の1項目で何行でも落とせる。
+    # 要件であるラベルはもっと長い文字列で、行の中で引用されている。
     for line in BRIEF.read_text(encoding="utf-8").replace("\x0c", "\n").splitlines():
         s = line.strip()
         if not s or PAGE_MARKER.match(s) or s in BOILERPLATE:
@@ -140,7 +170,10 @@ def split_cells(line: str) -> list[str]:
 
 
 def sync_ja(rows: list[dict]) -> None:
-    """Copy the last four cells of every row from the English file into the Japanese file."""
+    """Copy the last four cells of every row from the English file into the Japanese file.
+
+    英語版の各行の末尾4セルを、日本語版に写す。
+    """
     by_id = {r["id"]: r for r in rows}
     out = []
     for line in REQS_JA.read_text(encoding="utf-8").splitlines():
@@ -159,7 +192,9 @@ def parse_rows(path: Path = REQS) -> list[dict]:
     rows = []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         m = ROW.match(line)
-        if not m or m.group(1) == "A":  # A-nn rows are assumptions, a different table
+        # A-nn rows are assumptions, a different table
+        # A-nn の行は仮定で、別の表
+        if not m or m.group(1) == "A":
             continue
         cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
         cells = [c.replace("\\|", "|") for c in cells]
@@ -185,6 +220,7 @@ def parse_rows(path: Path = REQS) -> list[dict]:
 def main() -> int:
     readable, _ = load_brief()
     # Map each squashed char back to its position in the readable text.
+    # 空白を詰めた各文字を、読める形のテキスト上の位置に対応づける。
     idx = [i for i, ch in enumerate(readable) if not re.match(r"[\s•]", ch)]
     flat = "".join(readable[i] for i in idx)
     covered = [False] * len(flat)
@@ -228,6 +264,7 @@ def main() -> int:
                 fragments.append((squash(frag), frag.strip(), r))
 
     # Longest first, so short labels ("string") cannot steal part of a longer quote.
+    # 長い引用から先に当てる。短いラベル（"string"）が長い引用の一部を奪わないようにするため。
     shared = 0
     for flat_frag, frag, r in sorted(fragments, key=lambda f: -len(f[0])):
         starts = [m.start() for m in re.finditer(re.escape(flat_frag), flat)]
@@ -239,11 +276,14 @@ def main() -> int:
         partly = [s for s in starts if not all(covered[s : s + span])]
         start = (fresh or partly or starts)[0]
         if not fresh and not partly:
-            shared += 1  # a second row quoting the same text (a compound bullet split into rows)
+            # A second row quoting the same text (a compound bullet split into rows)
+            # 同じ文を引用する2つ目の行（複合的な箇条書きを複数の行に分けたもの）
+            shared += 1
         for i in range(start, start + span):
             covered[i] = True
 
     # Uncovered text, reported in readable form.
+    # どの行にも引用されていない文。読める形で報告する。
     gaps = []
     i = 0
     while i < len(flat):

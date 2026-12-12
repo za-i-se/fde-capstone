@@ -1,4 +1,7 @@
-"""The requirements matrix must stay in step with the brief (see docs/requirements.md)."""
+"""The requirements matrix must stay in step with the brief (see docs/requirements.md).
+
+要件の対応表は課題文と食い違ってはいけない（docs/requirements.md を参照）。
+"""
 
 import subprocess
 import sys

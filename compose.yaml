@@ -1,4 +1,5 @@
 # Local stack. Start with `make up`. Ports are bound to 127.0.0.1 only.
+# ローカルの環境。`make up` で起動する。ポートは 127.0.0.1 にだけ公開する。
 name: riskcopilot
 
 services:

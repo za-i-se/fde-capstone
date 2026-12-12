@@ -11,6 +11,17 @@ Output (default: data/generated/, git-ignored because it contains clear sensitiv
     labels/                     ground truth for evaluation only; the application never ingests it
     canaries.json               known sensitive values that the leakage tests search for
     manifest.json               configuration, row counts and file hashes (same seed, same hashes)
+
+データセットを組み立てる（実行のしかたは上のコマンド）。
+
+出力先は既定で data/generated/。機密の値が平文で入るので git 対象外。
+
+    transactions.csv            生のバッチ取引（カード番号、CVV、氏名などが平文）
+    transactions_stream.jsonl   時刻が最後のほうの取引。CSV と違う形の streaming JSON
+    reference/merchants.csv     加盟店のプロフィール
+    labels/                     評価専用の正解ラベル。アプリは取り込まない
+    canaries.json               漏えいテストが検索する、既知の機密値
+    manifest.json               設定、件数、ファイルのハッシュ（同じ seed なら同じハッシュ）
 """
 
 import argparse
@@ -38,6 +49,8 @@ RAW_COLUMNS = [
 LABEL_COLUMNS = ["txn_id", "gt_fraud", "gt_ring_id", "decoy", "scenario"]
 # Which customer fields count as sensitive values a leak test can search for by exact match.
 # CVV and expiry are left out: three or four digits appear by chance everywhere.
+# 顧客のどの項目を、漏えいテストが完全一致で検索できる機密値として扱うか。
+# CVV と有効期限は除く。3〜4桁の数字は偶然どこにでも現れるため。
 CANARY_FIELDS = {
     "name": "name", "email": "email", "phone": "phone", "address": "address", "pan": "pan",
     "upi_id": "upi_id", "bank_account": "bank_account", "wallet_id": "wallet_id",
@@ -46,7 +59,10 @@ CANARY_FIELDS = {
 
 
 def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Pure function: configuration and base rows in, data frames out. Nothing is written here."""
+    """Pure function: configuration and base rows in, data frames out. Nothing is written here.
+
+    純粋な関数: 設定と元データを受け取り、表を返す。ここではファイルを書かない。
+    """
     rng = np.random.default_rng(cfg.seed)
     fake = Faker("en_IN")
     fake.seed_instance(cfg.seed)
@@ -58,7 +74,10 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
     apply_decoys(customers, rng, cfg.decoy_nat_customers, cfg.decoy_shared_device_pairs)
 
     # How many rows of each kind, so that the total is exactly n_transactions.
-    fraud = base[base["isFraud"] == 1]  # the brief says to keep the fraud cases, so all of them stay
+    # 種類ごとの行数を決める。合計がちょうど n_transactions になるようにする。
+    # The brief says to keep the fraud cases, so all of them stay
+    # 課題文が「不正の事例は残す」と言っているので、全件を残す
+    fraud = base[base["isFraud"] == 1]
     n_refunds = int(cfg.n_transactions * cfg.refund_share)
     n_abuse = 2 * cfg.abuse_customers * cfg.abuse_refunds_per_customer
     n_legit = cfg.n_transactions - len(fraud) - n_refunds - n_abuse - sum(cfg.ring_sizes.values())
@@ -76,6 +95,7 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
     customers["home_ip"] = customers["home_subnet"] + "." + customers["home_host"].astype(str)
 
     # Sort by time, and only now hand out transaction IDs: an ID says nothing about where a row came from.
+    # 時刻順に並べてから、はじめて取引 ID を振る。ID からは行の由来が分からない。
     rows = pd.concat([txns, refunds, abuse, rings], ignore_index=True)
     rows = rows.sort_values(["sec", "uid"]).reset_index(drop=True)
     rows["txn_id"] = [f"T-{i:07d}" for i in range(1, len(rows) + 1)]
@@ -88,6 +108,7 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
     _place_canaries(rows, customers, is_stream, rng)
 
     # Attach the customer's details and the one instrument that matches the payment method.
+    # 顧客の情報と、決済手段に合う支払い手段1つだけを付ける。
     rows = rows.merge(customers, on="customer_ref", how="left", validate="many_to_one")
     method = rows["method"]
     raw = pd.DataFrame(
@@ -129,7 +150,10 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 def _place_canaries(rows: pd.DataFrame, customers: pd.DataFrame, is_stream: np.ndarray, rng) -> None:
-    """Make sure every canary customer pays by card in the batch file and by UPI in the stream."""
+    """Make sure every canary customer pays by card in the batch file and by UPI in the stream.
+
+    機密値を仕込んだ顧客が全員、バッチではカード、ストリームでは UPI で支払うようにする。
+    """
     refunded = set(rows.loc[rows["parent_uid"] >= 0, "parent_uid"])
     plain = (
         (rows["kind"] == "purchase")
@@ -148,7 +172,10 @@ def _place_canaries(rows: pd.DataFrame, customers: pd.DataFrame, is_stream: np.n
 
 
 def stream_event(row: dict) -> dict:
-    """The streaming shape differs from the CSV on purpose: ingestion must normalise both."""
+    """The streaming shape differs from the CSV on purpose: ingestion must normalise both.
+
+    ストリームの形はわざと CSV と変えてある。取り込みで両方を同じ形にそろえる必要がある。
+    """
     instrument = {
         "card": {
             "card": {"number": row["card_number"], "expiry": row["card_expiry"], "cvv": row["card_cvv"]}
@@ -181,7 +208,10 @@ def stream_event(row: dict) -> dict:
 
 
 def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: str) -> dict:
-    """Write every file, then the canary list and a manifest with counts and hashes."""
+    """Write every file, then the canary list and a manifest with counts and hashes.
+
+    全ファイルを書き、そのあと機密値の一覧と、件数・ハッシュ入りの manifest を書く。
+    """
     (out / "labels").mkdir(parents=True, exist_ok=True)
     (out / "reference").mkdir(exist_ok=True)
     data["batch"].to_csv(out / "transactions.csv", index=False)
@@ -222,6 +252,7 @@ def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: s
     )
 
     # Canaries: record each value together with the files it really appears in.
+    # 機密値: 値ごとに、実際にその値が現れるファイルを記録する。
     files = ["transactions.csv", "transactions_stream.jsonl"]
     text = {name: (out / name).read_text(encoding="utf-8") for name in files}
     canaries = [
@@ -263,7 +294,10 @@ def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: s
 
 
 def refund_rates(merchant_rows: pd.DataFrame, cfg: GenConfig) -> dict:
-    """Measured refund rate (refunds / purchases) of one merchant, before and during the last days."""
+    """Measured refund rate (refunds / purchases) of one merchant, before and during the last days.
+
+    1つの加盟店の返金率（返金 ÷ 購入）の実測値。最後の数日とそれ以前に分けて出す。
+    """
     spike_start = (cfg.demo_now - pd.Timedelta(days=cfg.spike_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     in_spike = merchant_rows["timestamp"] >= spike_start
     rates = {}
