@@ -25,18 +25,32 @@ make down    # stop the stack
 The dataset is generated, not stored: `data/` is git-ignored because the raw files contain clear (synthetic) card numbers, CVVs, names and IP addresses, exactly as they would arrive at a payment gateway.
 
 1. Download PaySim from Kaggle ([ealaxi/paysim1](https://www.kaggle.com/datasets/ealaxi/paysim1), login required) and unzip it to `data/raw/paysim/`.
-2. Run `make data`. It takes a few seconds and writes `data/generated/`. The same seed always gives the same files (`manifest.json` lists row counts and SHA-256 hashes).
+2. Run `make fetch-loghub`. It downloads three sample logs (about 0.6 MB) from [Loghub](https://github.com/logpai/loghub) to `data/raw/loghub/`.
+3. Run `make data`. It takes a few seconds and writes `data/generated/`. The same seed always gives the same files (`manifest.json` lists row counts and SHA-256 hashes).
 
-Without the download, `make data-small` builds a small dataset from a PaySim-shaped stand-in; tests and CI use that.
+Without the downloads, `make data-small` builds a small dataset from stand-ins shaped like PaySim and Loghub; tests and CI use that.
 
 | File | Content |
 |---|---|
 | `transactions.csv`, `transactions_stream.jsonl` | 60,000 raw transactions: 50,000 as CSV and the latest 10,000 as streaming JSON in a different shape |
-| `reference/merchants.csv` | 500 merchant profiles |
-| `labels/` | Ground truth (fraud flag, ring ID, decoys, merchant scenarios). For evaluation only; the application never ingests it |
-| `canaries.json` | Known sensitive values planted in the data, which the leakage tests search for |
+| `chargebacks_network_a.csv`, `chargebacks_network_b.xml` | 3,000 disputes linked to transactions, from two card networks: 2,400 as CSV (UTC, rupees, plus 15 rows the network sent twice) and 600 as XML (other field names and reason codes, India time, paise) |
+| `device_gateway_logs.jsonl` | 20,000 log lines: device events and gateway events (14,000, synthetic) and web server and system logs (6,000, from Loghub). 40 error lines leak a secret on purpose |
+| `reference/merchants.csv`, `reference/reason_codes.csv` | 500 merchant profiles; the reason codes of both networks with the days to answer and the evidence each one requires |
+| `labels/` | Ground truth (fraud flag, ring ID, decoys, merchant scenarios, the true category of each dispute, ring and secret marks of log events). For evaluation only; the application never ingests it |
+| `canaries.json` | Known sensitive values planted in the data (customer details and leaked secrets), which the leakage tests search for |
 
-What is synthetic, what comes from PaySim and which fraud signals were planted (and how strongly) is declared in [`datagen/config.py`](datagen/config.py) and in the [dataset design](docs/plan/dataset-design.ja.md) (Japanese). Chargebacks, complaints, device logs, evidence files and policies are added in the next steps.
+What is synthetic, what comes from the public datasets and which fraud signals were planted (and how strongly) is declared in [`datagen/config.py`](datagen/config.py) and in the [dataset design](docs/plan/dataset-design.ja.md) (Japanese). Complaints, evidence files and policies are added in the next steps.
+
+The reason codes are a small invented set, not a real network's code table. The Loghub lines are real logs that their authors did not anonymise: they contain real IP addresses and user names in free text, which is one more reason why `data/` is never committed.
+
+### Public datasets used
+
+| Dataset | Used for | Terms |
+|---|---|---|
+| PaySim ([Kaggle, ealaxi/paysim1](https://www.kaggle.com/datasets/ealaxi/paysim1)) | Transaction types, amounts and fraud labels | See the Kaggle page |
+| Loghub (<https://github.com/logpai/loghub>): Apache, OpenSSH and Linux 2k samples | System log lines in the device and gateway logs | Free for research and academic work; refer to the repository URL and cite the paper below |
+
+Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics.* IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.
 
 ## Tests and checks
 

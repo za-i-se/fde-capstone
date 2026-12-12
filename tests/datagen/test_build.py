@@ -6,7 +6,6 @@
 import json
 
 import pandas as pd
-import pytest
 
 from datagen.build import LABEL_COLUMNS, generate, write
 from datagen.config import GenConfig
@@ -14,44 +13,6 @@ from datagen.entities import CANARY_FIRST, is_luhn_valid
 from datagen.paysim import synthetic_base
 
 CFG = GenConfig.small()
-
-
-@pytest.fixture(scope="module")
-def out(tmp_path_factory):
-    """Generate the small dataset once per test module and return its folder.
-
-    小さいデータセットをテストモジュールにつき1回だけ生成し、そのフォルダを返す。
-    """
-    folder = tmp_path_factory.mktemp("generated")
-    write(generate(CFG, synthetic_base(CFG.n_transactions * 2, CFG.seed)), CFG, folder, "synthetic-base")
-    return folder
-
-
-@pytest.fixture(scope="module")
-def batch(out):
-    """The batch CSV as a frame of strings (empty cells stay empty strings).
-
-    バッチの CSV を、文字列の表として読む（空のセルは空文字のまま）。
-    """
-    return pd.read_csv(out / "transactions.csv", dtype=str, keep_default_na=False)
-
-
-@pytest.fixture(scope="module")
-def stream(out):
-    """The stream file as a list of JSON events.
-
-    ストリームのファイルを、JSON イベントのリストとして読む。
-    """
-    return [json.loads(line) for line in (out / "transactions_stream.jsonl").read_text().splitlines()]
-
-
-@pytest.fixture(scope="module")
-def labels(out):
-    """The ground-truth labels as a frame of strings.
-
-    正解ラベルを、文字列の表として読む。
-    """
-    return pd.read_csv(out / "labels" / "transactions_labels.csv", dtype=str, keep_default_na=False)
 
 
 def test_luhn_check_accepts_a_valid_number_and_rejects_a_changed_digit():
@@ -187,7 +148,7 @@ def test_every_canary_customer_is_planted_and_listed(out, batch, stream):
     canaries = pd.DataFrame(json.loads((out / "canaries.json").read_text()))
     planted = canaries[canaries["planted_in"].map(len) > 0]
 
-    assert canaries["customer_ref"].nunique() == CFG.n_canary_customers
+    assert canaries.loc[canaries["customer_ref"] != "", "customer_ref"].nunique() == CFG.n_canary_customers
     for kind in ("name", "email", "phone", "pan", "upi_id", "device_fingerprint", "ip_address"):
         assert (planted["type"] == kind).sum() == CFG.n_canary_customers, kind
     assert batch["customer_name"].str.startswith(CANARY_FIRST).sum() >= CFG.n_canary_customers

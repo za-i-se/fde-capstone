@@ -253,12 +253,12 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | DATA-06 | CSV / JSON ‖ 約 60,000 件（抽出。不正のケースは残す）‖ 公開データセット 1 | 取引: 約 6 万件（PaySim から抽出、不正の行は残す） | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-07 | 不正グループのシナリオ ‖ 取引の中 ‖ ラベルつきの不正グループ 5 つ、それぞれ 100 件以上のアラート ‖ 端末、IP、カードの範囲を共有させて合成で仕込む | 不正グループ: ラベルつき 5 つ、各 100 アラート以上を仕込む | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-08 | 顧客の苦情 ‖ テキスト / EML ‖ 約 10,000 件 ‖ 公開データセット 2（クレジットカードと送金の商品）をメールの形に書き直す | 苦情: 約 1 万件（CFPB をメールの形に書き直す） | P0 | Built | Not started | — |
-| DATA-09 | チャージバックと異議 ‖ CSV と XML ‖ 約 3,000 件、理由コードと期限つき ‖ 取引にひもづけて生成する | チャージバック: 約 3,000 件（理由コードと期限つき、取引にひもづけて生成） | P0 | Built | Not started | — |
-| DATA-10 | 端末とゲートウェイのログ ‖ JSON lines ‖ 約 20,000 行 ‖ 公開データセット 3 と、合成の端末の指紋 | 端末・ゲートウェイのログ: 約 2 万行（Loghub + 合成の端末指紋） | P0 | Built | Not started | — |
+| DATA-09 | チャージバックと異議 ‖ CSV と XML ‖ 約 3,000 件、理由コードと期限つき ‖ 取引にひもづけて生成する | チャージバック: 約 3,000 件（理由コードと期限つき、取引にひもづけて生成） | P0 | Built | Built | [disputes.py](../datagen/disputes.py), [test](../tests/datagen/test_disputes_and_logs.py) |
+| DATA-10 | 端末とゲートウェイのログ ‖ JSON lines ‖ 約 20,000 行 ‖ 公開データセット 3 と、合成の端末の指紋 | 端末・ゲートウェイのログ: 約 2 万行（Loghub + 合成の端末指紋） | P0 | Built | Built | [logs.py](../datagen/logs.py), [test](../tests/datagen/test_disputes_and_logs.py) |
 | DATA-11 | 加盟店の証拠とポリシー ‖ PDF と画像 ‖ 証拠ファイル 200 件とポリシー 20 件 ‖ LLM で生成し、一部はスキャンした画像として描画する | 加盟店の証拠 200 件とポリシー 20 件（LLM で生成、一部は画像）。件数は減らすかもしれない | P2 | Partial | Not started | — |
 | DATA-12 | PaySim の合成金融データセット（Kaggle）‖ 30 日間の約 630 万件のモバイルマネー取引のシミュレーション。種類、金額、口座、不正ラベルつき ‖ https://www.kaggle.com/datasets/ealaxi/paysim1 | 公開データ1: PaySim（Kaggle） | P0 | Built | Built | [datagen/paysim.py](../datagen/paysim.py) |
 | DATA-13 | CFPB の消費者苦情データベース ‖ 金融商品についての実際の消費者の苦情。多くは匿名化された本文つき。CSV で無料ダウンロードできる ‖ https://www.consumerfinance.gov/data-research/consumer-complaints/ | 公開データ2: CFPB の苦情データベース | P0 | Built | Not started | — |
-| DATA-14 | Loghub のシステムログ ‖ 実際のシステムと Web サーバーのログ。研究・学術目的なら無料 ‖ https://github.com/logpai/loghub | 公開データ3: Loghub のシステムログ | P0 | Built | Not started | — |
+| DATA-14 | Loghub のシステムログ ‖ 実際のシステムと Web サーバーのログ。研究・学術目的なら無料 ‖ https://github.com/logpai/loghub | 公開データ3: Loghub のシステムログ | P0 | Built | Built | [README](../README.md) |
 
 ## 9. 主なフィールド: 最低限必要なスキーマ（課題文 p.5）
 

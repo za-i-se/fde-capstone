@@ -35,7 +35,15 @@ import pandas as pd
 from faker import Faker
 
 from datagen.config import GenConfig
+from datagen.disputes import (
+    dispute_labels,
+    make_disputes,
+    reason_code_table,
+    write_network_a_csv,
+    write_network_b_xml,
+)
 from datagen.entities import apply_decoys, build_beneficiaries, build_customers, build_merchants
+from datagen.logs import load_system_logs, make_log_events, synthetic_system_logs
 from datagen.paysim import load_paysim, synthetic_base
 from datagen.rings import PATTERNS, make_rings
 from datagen.transactions import enrich_base, make_refund_abuse, make_refunds
@@ -58,17 +66,26 @@ CANARY_FIELDS = {
 }  # fmt: skip
 
 
-def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
+def generate(cfg: GenConfig, base: pd.DataFrame, system_logs: dict[str, list[str]] | None = None) -> dict:
     """Pure function: configuration and base rows in, data frames out. Nothing is written here.
 
-    In: the configuration and the base rows (PaySim, or the stand-in).
-    Out: a dict of frames: `batch` and `stream` (raw transactions), `labels`, `merchants` and
-    `canary_customers`.
+    In: the configuration, the base rows (PaySim, or the stand-in) and the system log lines
+    (Loghub; a stand-in is made when none are given).
+    Out: a dict: `batch` and `stream` (raw transactions), `labels`, `merchants`, `canary_customers`,
+    `disputes`, `log_events`, `log_labels` and `log_secrets`.
+
+    Each source after the transactions draws from a random stream of its own. Adding or changing
+    one source therefore never changes the files of another.
 
     純粋な関数: 設定と元データを受け取り、表を返す。ここではファイルを書かない。
 
-    入力: 設定と、土台の行（PaySim または代用データ）。
-    出力: 表の辞書。`batch` と `stream`（生の取引）、`labels`、`merchants`、`canary_customers`。
+    入力: 設定、土台の行（PaySim または代用データ）、システムログの行
+    （Loghub。渡さなければ代用データを作る）。
+    出力: 辞書。`batch` と `stream`（生の取引）、`labels`、`merchants`、`canary_customers`、
+    `disputes`、`log_events`、`log_labels`、`log_secrets`。
+
+    取引よりあとのソースは、それぞれ専用の乱数の列を使う。
+    そのため、あるソースを足したり変えたりしても、ほかのソースのファイルは変わらない。
     """
     rng = np.random.default_rng(cfg.seed)
     fake = Faker("en_IN")
@@ -147,12 +164,27 @@ def generate(cfg: GenConfig, base: pd.DataFrame) -> dict[str, pd.DataFrame]:
     )[RAW_COLUMNS]
     labels = rows[["txn_id", "gt_fraud", "gt_ring_id", "decoy", "scenario"]][LABEL_COLUMNS]
     canary_customers = customers[customers["is_canary"]]
+
+    # Sources linked to the transactions. They see the labels (to plant scenarios), the app does not.
+    # 取引にひもづくソース。シナリオを仕込むために正解ラベルを見るが、アプリは見ない。
+    with_labels = raw.merge(labels, on="txn_id", validate="one_to_one")
+    disputes = make_disputes(
+        with_labels, set(canary_customers["customer_ref"]), cfg, np.random.default_rng([cfg.seed, 2])
+    )
+    log_rng = np.random.default_rng([cfg.seed, 3])
+    if system_logs is None:
+        system_logs = synthetic_system_logs(cfg.n_system_log_lines // 3, log_rng)
+    log_events, log_labels, log_secrets = make_log_events(with_labels, customers, system_logs, cfg, log_rng)
     return {
         "batch": raw[~is_stream].reset_index(drop=True),
         "stream": raw[is_stream].reset_index(drop=True),
         "labels": labels,
         "merchants": merchants.drop(columns="weight"),
         "canary_customers": canary_customers,
+        "disputes": disputes,
+        "log_events": log_events,
+        "log_labels": log_labels,
+        "log_secrets": log_secrets,
     }
 
 
@@ -224,7 +256,7 @@ def stream_event(row: dict) -> dict:
     }
 
 
-def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: str) -> dict:
+def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
     """Write every file, then the canary list and a manifest with counts and hashes.
 
     In: the frames from `generate`, the configuration, the output folder and the name of the base.
@@ -274,19 +306,44 @@ def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: s
         },
     )
 
+    # Disputes: one file per card network, the reason code table, and the labels.
+    # 異議: カードネットワークごとのファイル、理由コードの表、正解ラベル。
+    disputes = data["disputes"]
+    n_csv_rows = write_network_a_csv(
+        disputes,
+        out / "chargebacks_network_a.csv",
+        cfg.n_dispute_duplicate_rows,
+        np.random.default_rng([cfg.seed, 4]),
+    )
+    write_network_b_xml(disputes, out / "chargebacks_network_b.xml", cfg)
+    reason_code_table().to_csv(out / "reference" / "reason_codes.csv", index=False)
+    dispute_labels(disputes).to_csv(out / "labels" / "disputes_labels.csv", index=False)
+
+    # Device and gateway logs, and the labels of their events.
+    # 端末とゲートウェイのログと、そのイベントの正解ラベル。
+    with open(out / "device_gateway_logs.jsonl", "w", encoding="utf-8") as f:
+        for event in data["log_events"]:
+            f.write(json.dumps(event, ensure_ascii=False) + "\n")
+    data["log_labels"].to_csv(out / "labels" / "log_events_labels.csv", index=False)
+
     # Canaries: record each value together with the files it really appears in.
     # 機密値: 値ごとに、実際にその値が現れるファイルを記録する。
-    files = ["transactions.csv", "transactions_stream.jsonl"]
+    files = [
+        "transactions.csv",
+        "transactions_stream.jsonl",
+        "chargebacks_network_a.csv",
+        "chargebacks_network_b.xml",
+        "device_gateway_logs.jsonl",
+    ]
     text = {name: (out / name).read_text(encoding="utf-8") for name in files}
-    canaries = [
-        {
-            "type": kind,
-            "value": customer[column],
-            "customer_ref": customer["customer_ref"],
-            "planted_in": [name for name in files if str(customer[column]) in text[name]],
-        }
+    known_values = [
+        {"type": kind, "value": str(customer[column]), "customer_ref": customer["customer_ref"]}
         for customer in data["canary_customers"].to_dict(orient="records")
         for kind, column in CANARY_FIELDS.items()
+    ] + [{**secret, "customer_ref": ""} for secret in data["log_secrets"]]
+    canaries = [
+        {**known, "planted_in": [name for name in files if known["value"] in text[name]]}
+        for known in known_values
     ]
     _write_json(out / "canaries.json", canaries)
 
@@ -304,6 +361,18 @@ def write(data: dict[str, pd.DataFrame], cfg: GenConfig, out: Path, base_name: s
             "merchants": len(data["merchants"]),
             "rings": {r["ring_id"]: r["transactions"] for r in rings},
             "canary_values": len(canaries),
+            "disputes": len(disputes),
+            "disputes_network_a_csv_rows": n_csv_rows,
+            "disputes_network_b_xml": int((disputes["network"] == "B").sum()),
+            "disputes_by_status": disputes["status"].value_counts().sort_index().to_dict(),
+            "disputes_open_overdue": int((disputes["due_bucket"] == "overdue").sum()),
+            "disputes_open_due_within_48h": int((disputes["due_bucket"] == "within_48h").sum()),
+            "log_lines": len(data["log_events"]),
+            "log_lines_by_source": pd.Series([e["source"] for e in data["log_events"]])
+            .value_counts()
+            .sort_index()
+            .to_dict(),
+            "planted_log_secrets": len(data["log_secrets"]),
         },
         "contains_clear_sensitive_data": files + ["canaries.json", "reference/merchants.csv"],
         "sha256": {
@@ -361,6 +430,7 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--paysim", type=Path, help="path to the PaySim CSV from Kaggle")
     source.add_argument("--synthetic-base", action="store_true", help="use a PaySim-shaped stand-in")
+    parser.add_argument("--loghub", type=Path, help="folder with the Loghub sample files (system logs)")
     parser.add_argument("--small", action="store_true", help="small configuration for tests and CI")
     parser.add_argument("--out", type=Path, default=Path("data/generated"))
     args = parser.parse_args()
@@ -370,7 +440,11 @@ def main() -> None:
         base, base_name = load_paysim(args.paysim), f"paysim:{args.paysim.name}"
     else:
         base, base_name = synthetic_base(cfg.n_transactions * 2, cfg.seed), "synthetic-base"
-    manifest = write(generate(cfg, base), cfg, args.out, base_name)
+    system_logs = None
+    if args.loghub:
+        system_logs = load_system_logs(args.loghub, cfg.n_system_log_lines // 3)
+        base_name += " + loghub"
+    manifest = write(generate(cfg, base, system_logs), cfg, args.out, base_name)
     print(json.dumps(manifest["counts"], indent=2))
 
 
