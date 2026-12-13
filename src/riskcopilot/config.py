@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     app_db_user: str = "riskcopilot_app"
     app_db_password: SecretStr | None = None
 
+    # The event stream (Redpanda locally): "host:port" of a Kafka-protocol broker.
+    # The address is numeric on purpose: "localhost" is tried over IPv6 first, where nothing listens.
+    # イベントストリーム（手元では Redpanda）: Kafka のプロトコルを話すブローカーの "ホスト:ポート"。
+    # わざと数字のアドレスにしてある。"localhost" だと、何も待ち受けていない IPv6 が先に試される。
+    kafka_bootstrap: str = "127.0.0.1:19092"
+
 
 @lru_cache
 def get_settings() -> Settings:

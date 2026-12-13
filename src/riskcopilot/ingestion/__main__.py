@@ -4,6 +4,10 @@
     uv run python -m riskcopilot.ingestion --sources chargebacks_network_a device_gateway_logs
     uv run python -m riskcopilot.ingestion --no-name-model      # rules only, no Presidio
 
+Transactions are published to the event stream; run the worker to store them:
+
+    uv run python -m riskcopilot.worker --until-idle 5
+
 It connects as the owner role, installs the log safety net, ingests the chosen sources in order
 and prints one line of counts per source. It ends with a non-zero status if a file was stopped.
 
@@ -11,6 +15,8 @@ and prints one line of counts per source. It ends with a non-zero status if a fi
 
 持ち主の役割でつなぎ、ログの安全網を有効にし、選んだソースを順に取り込み、ソースごとに件数を1行
 表示する。ファイルを止めたものがあれば、0 以外の終了コードで終わる。
+
+取引はイベントストリームに出す。保存するには、ワーカーを動かす（上のコマンド）。
 """
 
 import argparse
@@ -26,6 +32,7 @@ from riskcopilot.db.connection import owner_conninfo
 from riskcopilot.ingestion.runner import SOURCES, IngestionAborted, ingest_source
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.protection import Tokenizer
+from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, TRANSACTIONS_TOPIC
 
 logger = logging.getLogger("riskcopilot.ingestion")
 
@@ -60,13 +67,22 @@ def main() -> int:
 
         detector = PresidioDetector(DEFAULT_MODEL)
 
+    producer = None
+    if any(source.sink == "stream" and source.name in args.sources for source in SOURCES):
+        from riskcopilot.stream.kafka import KafkaProducer, ensure_topics
+
+        ensure_topics(settings.kafka_bootstrap, [TRANSACTIONS_TOPIC, TRANSACTIONS_DEAD_LETTERS])
+        producer = KafkaProducer(settings.kafka_bootstrap)
+
     failed = False
     with psycopg.connect(owner_conninfo(settings)) as connection:
         for source in SOURCES:
             if source.name not in args.sources:
                 continue
             try:
-                report = ingest_source(connection, source, args.data, tokenizer, vault_key, detector)
+                report = ingest_source(
+                    connection, source, args.data, tokenizer, vault_key, detector, producer
+                )
             except IngestionAborted as error:
                 failed = True
                 logger.error("%-24s stopped: %s", source.name, error)

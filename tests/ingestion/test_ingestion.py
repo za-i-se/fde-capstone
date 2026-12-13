@@ -19,15 +19,20 @@ from riskcopilot.protection import Tokenizer
 TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
 VAULT_KEY = bytes(range(32))
 BY_NAME = {source.name: source for source in SOURCES}
+# The sources that are written straight to the database. Transactions go through the stream and
+# are tested in test_transactions.py.
+# データベースに直接書くソース。取引はストリームを通るので、test_transactions.py で確かめる。
+DATABASE_SOURCES = [source for source in SOURCES if source.sink == "database"]
 
 
 def ingest(connection, data, names=None):
-    """Ingest the named sources (all by default) without a name model and return the reports by name.
+    """Ingest the named database sources (all by default) without a name model; reports by name.
 
-    名前で指定したソース（指定がなければ全部）を、氏名のモデルなしで取り込み、名前ごとの結果を返す。
+    名前で指定した、データベースに書くソース（指定がなければ全部）を、氏名のモデルなしで取り込む。
+    名前ごとの結果を返す。
     """
     tokenizer = Tokenizer(TOKEN_KEY)
-    chosen = [source for source in SOURCES if names is None or source.name in names]
+    chosen = [source for source in DATABASE_SOURCES if names is None or source.name in names]
     return {s.name: ingest_source(connection, s, data, tokenizer, VAULT_KEY, None) for s in chosen}
 
 
@@ -99,7 +104,7 @@ def test_every_source_arrives_with_the_counts_of_the_manifest(connection, out):
         counts["disputes_network_a_csv_rows"] + counts["disputes_network_b_xml"] - counts["disputes"]
     )
     assert all(report.rejected == 0 for report in reports.values())
-    assert rows("ingestion_runs") == len(SOURCES)
+    assert rows("ingestion_runs") == len(DATABASE_SOURCES)
     assert connection.execute("SELECT DISTINCT status FROM ingestion_runs").fetchall() == [("completed",)]
 
 
@@ -118,7 +123,7 @@ def test_ingesting_the_same_files_again_adds_nothing(connection, out):
     for table in tables.split(", "):
         count = connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
         assert count > 0
-    assert everything_stored(connection).count("\n") == before + len(SOURCES)
+    assert everything_stored(connection).count("\n") == before + len(DATABASE_SOURCES)
 
 
 def test_nothing_planted_is_in_the_database_or_the_logs(connection, out, canaries, redacting, caplog):

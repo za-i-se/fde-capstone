@@ -14,7 +14,7 @@ so they only ever see tokens, masks' companions (BIN, last four, subnet token) a
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from riskcopilot.models import Dispute, Document, LogEvent, Merchant, ReasonCode
+from riskcopilot.models import Dispute, Document, LogEvent, Merchant, ReasonCode, TransactionEvent
 
 # Network B reports a state of its own; this is how it maps to our four statuses.
 # ネットワーク B は独自の状態名で報告する。こちらの4つの状態との対応。
@@ -47,6 +47,84 @@ def blank_to_none(value):
     空の文字列は None に、それ以外はそのまま返す。
     """
     return None if value == "" else value
+
+
+def to_transaction_from_csv(fields: dict) -> TransactionEvent:
+    """A row of the batch CSV (flat columns) as a transaction event.
+
+    The receiving account is an account token or, for a UPI transfer, a UPI token.
+
+    バッチの CSV の行（平らな列）を、取引のイベントにする。
+
+    受け取り口座は、口座のトークン。UPI の送金なら、UPI のトークン。
+    """
+    return TransactionEvent(
+        txn_id=fields["txn_id"],
+        occurred_at=utc(fields["timestamp"]),
+        amount=Decimal(str(fields["amount"])),
+        currency=fields["currency"],
+        payment_method=fields["payment_method"],
+        txn_type=fields["txn_type"],
+        txn_kind=fields["txn_kind"],
+        refund_of=blank_to_none(fields.get("refund_of")),
+        card_token=blank_to_none(fields.get("card_number")),
+        card_bin=fields.get("card_number_bin"),
+        card_last4=fields.get("card_number_last4"),
+        upi_token=blank_to_none(fields.get("upi_id")),
+        wallet_token=blank_to_none(fields.get("wallet_id")),
+        account_token=blank_to_none(fields.get("bank_account")),
+        ifsc_token=blank_to_none(fields.get("ifsc")),
+        bank_code=fields.get("ifsc_bank"),
+        customer_ref=fields["customer_ref"],
+        name_token=blank_to_none(fields.get("customer_name")),
+        email_token=blank_to_none(fields.get("customer_email")),
+        phone_token=blank_to_none(fields.get("customer_phone")),
+        merchant_id=fields["merchant_id"],
+        device_token=blank_to_none(fields.get("device_fingerprint")),
+        ip_token=blank_to_none(fields.get("ip_address")),
+        subnet_token=fields.get("ip_address_subnet"),
+        beneficiary_token=blank_to_none(fields.get("beneficiary_account")),
+        beneficiary_ifsc_token=fields.get("beneficiary_account_ifsc"),
+        beneficiary_bank_code=fields.get("beneficiary_account_ifsc_bank"),
+        channel="batch",
+    )
+
+
+def to_transaction_from_stream(fields: dict) -> TransactionEvent:
+    """A streaming JSON event (nested, other field names) as the same transaction event.
+
+    ストリーミングの JSON のイベント（入れ子で、項目名も違う）を、同じ取引のイベントにする。
+    """
+    return TransactionEvent(
+        txn_id=fields["event_id"],
+        occurred_at=utc(fields["occurred_at"]),
+        amount=Decimal(str(fields["amount.value"])),
+        currency=fields["amount.currency"],
+        payment_method=fields["payment.method"],
+        txn_type=fields["type"],
+        txn_kind=fields["kind"],
+        refund_of=blank_to_none(fields.get("refund_of")),
+        card_token=fields.get("payment.card.number"),
+        card_bin=fields.get("payment.card.number_bin"),
+        card_last4=fields.get("payment.card.number_last4"),
+        upi_token=fields.get("payment.upi_id"),
+        wallet_token=fields.get("payment.wallet_id"),
+        account_token=fields.get("payment.bank.account"),
+        ifsc_token=fields.get("payment.bank.ifsc"),
+        bank_code=fields.get("payment.bank.ifsc_bank"),
+        customer_ref=fields["customer.ref"],
+        name_token=fields.get("customer.name"),
+        email_token=fields.get("customer.email"),
+        phone_token=fields.get("customer.phone"),
+        merchant_id=fields["merchant_id"],
+        device_token=fields.get("device.fingerprint"),
+        ip_token=fields.get("device.ip"),
+        subnet_token=fields.get("device.ip_subnet"),
+        beneficiary_token=fields.get("payment.beneficiary"),
+        beneficiary_ifsc_token=fields.get("payment.beneficiary_ifsc"),
+        beneficiary_bank_code=fields.get("payment.beneficiary_ifsc_bank"),
+        channel="stream",
+    )
 
 
 def to_dispute_a(fields: dict) -> Dispute:

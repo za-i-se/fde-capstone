@@ -13,7 +13,11 @@ For one file the steps are:
 
 Running the same file again is safe: every record is found by its ID and counted as a duplicate.
 
-Transactions are not handled here. They go through the event stream (step 3b).
+Transactions take another road. They are not written to the database here: the protected events
+are published to the event stream, and the worker stores them (design principle: one writer per
+stage). Their vault entries and masks are committed first and the events are published after, so
+an event on the stream never refers to a token the database does not know. Publishing a file again
+puts its events on the stream again; the worker recognises them by their ID.
 
 取り込みを実行する: ソースのファイルごとに、読み、保護し、型に詰め、保存し、実行の記録を残す。
 
@@ -28,7 +32,11 @@ Transactions are not handled here. They go through the event stream (step 3b).
 
 同じファイルをもう一度流しても安全: どのレコードも ID で見つかり、重複として数えられる。
 
-取引はここでは扱わない。取引はイベントストリームを通る（ステップ 3b）。
+取引は別の道を通る。ここではデータベースに書かず、保護したイベントをイベントストリームに出し、
+ワーカーがそれを保存する（設計の原則: 段ごとに書く場所は1つ）。先に保管庫のエントリとマスクを確定し、
+そのあとでイベントを出す。だから、ストリーム上のイベントが、データベースの知らないトークンを指す
+ことはない。同じファイルをもう一度出すと、イベントはもう一度ストリームに載る。
+ワーカーは、それを ID で見分ける。
 """
 
 import hashlib
@@ -52,11 +60,14 @@ from riskcopilot.ingestion.mapping import (
     to_log_event,
     to_merchant,
     to_reason_code,
+    to_transaction_from_csv,
+    to_transaction_from_stream,
 )
 from riskcopilot.ingestion.readers import CsvReader, EmlFolderReader, JsonLinesReader, XmlReader
 from riskcopilot.models import Model
 from riskcopilot.protection import Detector, Protector, TextProtector, Tokenizer, UnprotectedFieldError
 from riskcopilot.protection.records import sensitive_values
+from riskcopilot.stream import TRANSACTIONS_TOPIC, Producer
 
 logger = logging.getLogger(__name__)
 # Events that are kept one by one. All others (a CVV removed from every card payment) are counted.
@@ -76,6 +87,9 @@ class Source:
     reader: object
     rules: str
     to_model: Callable[[dict], Model]
+    # Where the models go: straight to the database, or to the event stream (transactions).
+    # 型の行き先: データベースに直接か、イベントストリーム（取引）か。
+    sink: str = "database"
 
 
 SOURCES = [
@@ -110,6 +124,22 @@ SOURCES = [
         to_complaint,
     ),
     Source("complaints_eml", "complaints/eml", EmlFolderReader(), "complaints_text", to_complaint),
+    Source(
+        "transactions_csv",
+        "transactions.csv",
+        CsvReader(),
+        "transactions_csv",
+        to_transaction_from_csv,
+        "stream",
+    ),
+    Source(
+        "transactions_stream",
+        "transactions_stream.jsonl",
+        JsonLinesReader(),
+        "transactions_stream",
+        to_transaction_from_stream,
+        "stream",
+    ),
 ]
 
 
@@ -155,19 +185,26 @@ def ingest_source(
     tokenizer: Tokenizer,
     vault_key: bytes,
     detector: Detector | None,
+    producer: Producer | None = None,
 ) -> RunReport:
     """Ingest one source file and return its counts.
 
-    In: an owner-role connection, the source, the data folder, the tokenizer, the vault key and an
-    optional name detector. Out: a `RunReport`. Raises `IngestionAborted` when the file had to be
-    stopped; its run row is then marked "failed" and none of its records is kept.
+    In: an owner-role connection, the source, the data folder, the tokenizer, the vault key, an
+    optional name detector and, for a source whose sink is the stream, a producer.
+    Out: a `RunReport` (for a stream source, `inserted` counts the events published). Raises
+    `IngestionAborted` when the file had to be stopped; its run row is then marked "failed" and
+    none of its records is kept or published.
 
     ソースのファイル1つを取り込み、件数を返す。
 
     入力: 持ち主の役割の接続、ソース、データのフォルダ、トークンを作る部品、保管庫の鍵、
-    氏名の検出の部品（省略できる）。出力: `RunReport`。ファイルを止めなければならなかったときは
-    `IngestionAborted` を出す。そのとき実行の行は "failed" になり、そのファイルのレコードは1件も残らない。
+    氏名の検出の部品（省略できる）。行き先がストリームのソースでは、producer も渡す。
+    出力: `RunReport`（ストリームのソースでは、`inserted` は出したイベントの数）。ファイルを止めなければ
+    ならなかったときは `IngestionAborted` を出す。そのとき実行の行は "failed" になり、
+    そのファイルのレコードは1件も残らず、1件も出されない。
     """
+    if source.sink == "stream" and producer is None:
+        raise IngestionAborted(f"{source.name} needs the event stream")
     path = data / source.path
     report = RunReport(source.name, uuid.uuid4())
     connection.execute(
@@ -184,6 +221,7 @@ def ingest_source(
     merchants = [row[0] for row in connection.execute("SELECT legal_name FROM merchants")]
     protector = Protector(tokenizer, vault, TextProtector(tokenizer, vault, detector, merchants))
     events: Counter[str] = Counter()
+    outbox: list[tuple[str, bytes]] = []
     try:
         for position, item in _items(source, path):
             report.read += 1
@@ -191,8 +229,12 @@ def ingest_source(
                 model, protected = in_clear_zone(
                     source.name, position, lambda hidden, item=item: _protect(source, protector, item, hidden)
                 )
-                with connection.transaction():
-                    outcome = store(connection, model)
+                if source.sink == "stream":
+                    outbox.append((model.customer_ref, model.model_dump_json().encode()))
+                    outcome = "inserted"
+                else:
+                    with connection.transaction():
+                        outcome = store(connection, model)
             except IngestionError as error:
                 report.rejected += 1
                 _reject(connection, report.run_id, position, error.kind)
@@ -208,6 +250,11 @@ def ingest_source(
                 _keep_events(connection, report.run_id, protected.events, _reference(model))
         vault.flush()
         masks.flush()
+        if outbox:
+            # First make the tokens known to the database, then let the events out.
+            # 先にトークンをデータベースに覚えさせ、そのあとでイベントを外に出す。
+            connection.commit()
+            _publish(producer, outbox, source)
     except (UnprotectedFieldError, IngestionAborted) as error:
         connection.rollback()
         vault.discard()
@@ -234,6 +281,26 @@ def _items(source: Source, path: Path):
         kind = type(error).__name__
     if kind:
         raise IngestionAborted(f"{kind} while reading {source.path}")
+
+
+def _publish(producer: Producer, outbox: list[tuple[str, bytes]], source: Source) -> None:
+    """Publish the protected events of one file and wait until the broker has them all.
+
+    A failure stops the run without details; the file can simply be run again.
+
+    ファイル1つぶんの保護したイベントを出し、ブローカーが全部を受け取るまで待つ。
+
+    失敗したら、詳細なしで実行を止める。そのファイルは、もう一度流せばよい。
+    """
+    kind = None
+    try:
+        for key, value in outbox:
+            producer.publish(TRANSACTIONS_TOPIC, key, value)
+        producer.flush()
+    except Exception as error:  # noqa: BLE001 - a broker error must stop the run, whatever its type
+        kind = type(error).__name__
+    if kind:
+        raise IngestionAborted(f"{kind} while publishing {source.name} to the event stream")
 
 
 def _protect(source: Source, protector: Protector, item, hidden: list[str]):

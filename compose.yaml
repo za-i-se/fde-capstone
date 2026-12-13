@@ -19,6 +19,34 @@ services:
       timeout: 3s
       retries: 10
 
+  # The event stream. Redpanda speaks the Kafka protocol; one broker is enough for the prototype.
+  # Clients on this machine use 127.0.0.1:19092, containers use redpanda:9092.
+  # There is no authentication here: the port is bound to 127.0.0.1 and holds tokenised data only.
+  # イベントストリーム。Redpanda は Kafka のプロトコルを話す。試作にはブローカー1台で足りる。
+  # このマシンのクライアントは 127.0.0.1:19092、コンテナは redpanda:9092 を使う。
+  # ここでは認証をかけていない。ポートは 127.0.0.1 だけに公開し、流れるのはトークン化済みのデータだけ。
+  redpanda:
+    image: redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://127.0.0.1:19092
+      - --rpc-addr redpanda:33145
+      - --advertise-rpc-addr redpanda:33145
+      - --mode dev-container
+      - --smp 1
+      - --default-log-level=warn
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - redpanda:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
   api:
     build: .
     environment:
@@ -31,5 +59,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # The worker: reads transaction events from the stream and stores them. It connects as the
+  # application role, so it has no access to the vault, and it gets no protection keys at all.
+  # ワーカー: ストリームから取引のイベントを読み、保存する。アプリ用の役割でつなぐので保管庫には
+  # 触れない。保護の鍵は、そもそも渡さない。
+  worker:
+    build: .
+    command: ["python", "-m", "riskcopilot.worker"]
+    environment:
+      APP_ENV: local
+      POSTGRES_HOST: postgres
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run 'make setup' first to create .env}
+      KAFKA_BOOTSTRAP: redpanda:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  redpanda:

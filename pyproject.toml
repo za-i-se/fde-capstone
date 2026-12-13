@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "AI copilot prototype for payment fraud and dispute operations (FDE capstone)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "confluent-kafka>=2.16.2",
     "cryptography>=51.0.1",
     "defusedxml>=0.7.1",
     "en-core-web-sm",

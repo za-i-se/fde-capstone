@@ -1,0 +1,287 @@
+"""Transactions end to end: ingestion publishes protected events, the worker stores them.
+
+The stream is the in-memory stand-in and the database is a real PostgreSQL. The worker connects
+as the application role, as it does in the running system.
+
+取引を最初から最後まで確かめる: 取り込みが保護したイベントを出し、ワーカーがそれを保存する。
+
+ストリームはメモリ上の代役、データベースは本物の PostgreSQL。ワーカーは、実際に動くときと同じく、
+アプリ用の役割でつなぐ。
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+
+import pandas as pd
+import psycopg
+import pytest
+
+from datagen.build import stream_event
+from riskcopilot.ingestion.mapping import to_transaction_from_csv, to_transaction_from_stream
+from riskcopilot.ingestion.runner import SOURCES, IngestionAborted, ingest_source
+from riskcopilot.models import TransactionEvent
+from riskcopilot.protection import InMemoryVault, Protector, Tokenizer, withhold_text
+from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, TRANSACTIONS_TOPIC
+from riskcopilot.stream.memory import InMemoryBroker
+from riskcopilot.worker import GROUP, run
+
+TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
+VAULT_KEY = bytes(range(32))
+TRANSACTION_SOURCES = [source for source in SOURCES if source.sink == "stream"]
+
+
+def publish(connection, data, broker) -> dict:
+    """Ingest both transaction files into the broker and return the reports by source name.
+
+    取引のファイル2つをブローカーに取り込み、ソース名ごとの結果を返す。
+    """
+    producer = broker.producer()
+    tokenizer = Tokenizer(TOKEN_KEY)
+    return {
+        source.name: ingest_source(connection, source, data, tokenizer, VAULT_KEY, None, producer)
+        for source in TRANSACTION_SOURCES
+    }
+
+
+def work(database, broker, group: str = GROUP, consumer=None):
+    """Run the worker as the application role until the topic is empty, and return its report.
+
+    アプリ用の役割でワーカーを動かし、トピックが空になるまで処理して、その結果を返す。
+    """
+    with psycopg.connect(database["app"]) as app:
+        return run(
+            consumer or broker.consumer(TRANSACTIONS_TOPIC, group),
+            broker.producer(),
+            app,
+            until_idle=0,
+            batch=250,
+            poll_seconds=0,
+        )
+
+
+def test_csv_row_and_stream_event_of_one_transaction_become_the_same_event(batch):
+    """The two shapes of the same transaction give identical events, apart from the channel (ING-11).
+
+    同じ取引の2つの形は、channel を除いて、まったく同じイベントになる（ING-11）。
+    """
+    protector = Protector(Tokenizer(TOKEN_KEY), InMemoryVault(VAULT_KEY), withhold_text)
+    for method in ("card", "upi", "wallet", "netbanking"):
+        row = batch[batch["payment_method"] == method].iloc[0].to_dict()
+        as_stream = stream_event(row | {"amount": float(row["amount"])})
+        from_csv = to_transaction_from_csv(protector.protect("transactions_csv", row).fields)
+        from_stream = to_transaction_from_stream(protector.protect("transactions_stream", as_stream).fields)
+
+        assert from_csv.model_dump(exclude={"channel"}) == from_stream.model_dump(exclude={"channel"})
+        assert (from_csv.channel, from_stream.channel) == ("batch", "stream")
+
+
+def test_every_transaction_is_published_once_and_stored_once(connection, database, out):
+    """All transactions of both files reach the table, with the counts of the manifest.
+
+    2つのファイルの取引がすべて表に届き、件数が manifest と合う。
+    """
+    counts = json.loads((out / "manifest.json").read_text())["counts"]
+    broker = InMemoryBroker()
+    reports = publish(connection, out, broker)
+    report = work(database, broker)
+    by_channel = dict(connection.execute("SELECT channel, count(*) FROM transactions GROUP BY 1").fetchall())
+
+    assert reports["transactions_csv"].inserted == counts["transactions_batch_csv"]
+    assert reports["transactions_stream"].inserted == counts["transactions_stream_jsonl"]
+    assert len(broker.topics[TRANSACTIONS_TOPIC]) == counts["transactions"]
+    assert (report.received, report.stored, report.duplicates) == (
+        counts["transactions"],
+        counts["transactions"],
+        0,
+    )
+    assert by_channel == {
+        "batch": counts["transactions_batch_csv"],
+        "stream": counts["transactions_stream_jsonl"],
+    }
+
+
+def test_nothing_planted_is_on_the_stream_or_in_the_transactions_table(connection, database, out):
+    """The sink check for the stream: no planted value in any message, nor in what the worker stored.
+
+    Every message is also a valid event of tokens (the model would reject a clear value).
+
+    ストリームという出口の検査: 仕込んだ値は、どのメッセージにも、ワーカーが保存したものにもない。
+
+    どのメッセージも、トークンだけの正しいイベントになっている（平文の値なら、型が拒否する）。
+    """
+    canaries = [c["value"] for c in json.loads((out / "canaries.json").read_text())]
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+    work(database, broker)
+    on_stream = b"\n".join(message.value for message in broker.topics[TRANSACTIONS_TOPIC]).decode()
+    stored = "\n".join(row[0] for row in connection.execute("SELECT t::text FROM transactions t"))
+    events = [TransactionEvent.model_validate_json(m.value) for m in broker.topics[TRANSACTIONS_TOPIC]]
+
+    assert [value for value in canaries if value in on_stream] == []
+    assert [value for value in canaries if value in stored] == []
+    assert all(e.card_token is None or e.card_token.startswith("PAN_") for e in events)
+    assert not {"card_number", "card_cvv", "cvv", "card_expiry"} & set(json.loads(on_stream.split("\n")[0]))
+
+
+def test_tokens_on_the_stream_are_known_to_the_database_first(connection, out):
+    """The mask of every token in a published event is already committed when the event is published.
+
+    出したイベントに入っているトークンのマスクは、イベントを出した時点で、すでに確定している。
+    """
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+    event = json.loads(broker.topics[TRANSACTIONS_TOPIC][0].value)
+    tokens = [v for k, v in event.items() if k.endswith("_token") and v and not v.startswith("NET_")]
+    known = {row[0] for row in connection.execute("SELECT token FROM token_masks")}
+
+    assert tokens
+    assert set(tokens) <= known
+
+
+def test_events_delivered_again_do_not_become_second_rows(connection, database, out):
+    """Publishing the files again, and replaying the whole topic as a new group, add no row (RES-06).
+
+    ファイルをもう一度出しても、新しいグループとしてトピック全体を再生しても、行は増えない（RES-06）。
+    """
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+    first = work(database, broker)
+    publish(connection, out, broker)
+    second = work(database, broker)
+    replay = work(database, broker, group="replay-from-the-start")
+    rows = connection.execute("SELECT count(*), count(DISTINCT txn_id) FROM transactions").fetchone()
+
+    assert (second.stored, second.duplicates) == (0, first.stored)
+    assert (replay.received, replay.stored) == (2 * first.stored, 0)
+    assert rows == (first.stored, first.stored)
+
+
+class CrashingConsumer:
+    """A consumer whose first offset commit fails, as if the worker died right after the database commit.
+
+    最初の offset の確定が失敗する consumer。データベースを確定した直後にワーカーが落ちた場合の再現。
+    """
+
+    def __init__(self, inner) -> None:
+        """Wrap a real consumer.
+
+        本物の consumer を包む。
+        """
+        self._inner = inner
+
+    def poll(self, timeout):
+        """Pass through.
+
+        そのまま渡す。
+        """
+        return self._inner.poll(timeout)
+
+    def commit(self, message) -> None:
+        """Fail instead of committing.
+
+        確定せずに失敗する。
+        """
+        raise ConnectionError("the worker lost its connection to the broker")
+
+    def close(self) -> None:
+        """Pass through.
+
+        そのまま渡す。
+        """
+        self._inner.close()
+
+
+def test_crash_between_the_two_commits_loses_nothing_and_duplicates_nothing(connection, database, out):
+    """The worker dies after committing 250 rows but before committing the offset; the restart finishes.
+
+    Afterwards every transaction is stored exactly once (NFR-16, NFR-17).
+
+    ワーカーが、250 行を確定したあと、offset を確定する前に落ちる。再起動したワーカーが最後までやり遂げる。
+
+    そのあと、すべての取引が、ちょうど1回ずつ保存されている（NFR-16、NFR-17）。
+    """
+    total = json.loads((out / "manifest.json").read_text())["counts"]["transactions"]
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+
+    with pytest.raises(ConnectionError):
+        work(database, broker, consumer=CrashingConsumer(broker.consumer(TRANSACTIONS_TOPIC, GROUP)))
+    after_crash = connection.execute("SELECT count(*) FROM transactions").fetchone()[0]
+    restarted = work(database, broker)
+    rows = connection.execute("SELECT count(*), count(DISTINCT txn_id) FROM transactions").fetchone()
+
+    assert after_crash == 250
+    assert (restarted.received, restarted.stored, restarted.duplicates) == (total, total - 250, 250)
+    assert rows == (total, total)
+
+
+def test_message_that_is_not_an_event_goes_to_the_dead_letters_and_the_rest_is_stored(connection, database):
+    """A broken message and one with a clear card number are set aside; the valid event is stored.
+
+    壊れたメッセージと、平文のカード番号が入ったメッセージは脇に置かれ、正しいイベントは保存される。
+    """
+    valid = TransactionEvent(
+        txn_id="T-0000001",
+        occurred_at="2026-11-12T22:42:24Z",
+        amount="17900.01",
+        currency="INR",
+        payment_method="card",
+        txn_type="payment",
+        txn_kind="purchase",
+        card_token="PAN_aaaaaaaaaaaaaaaa",
+        customer_ref="CUST-12345678",
+        merchant_id="M-20025",
+        channel="stream",
+    )
+    with_clear_card = valid.model_dump(mode="json") | {
+        "txn_id": "T-0000002",
+        "card_token": "4226059266691076",
+    }
+    broker = InMemoryBroker()
+    producer = broker.producer()
+    producer.publish(TRANSACTIONS_TOPIC, "CUST-1", b"{not json")
+    producer.publish(TRANSACTIONS_TOPIC, "CUST-1", json.dumps(with_clear_card).encode())
+    producer.publish(TRANSACTIONS_TOPIC, "CUST-12345678", valid.model_dump_json().encode())
+
+    report = work(database, broker)
+
+    assert (report.received, report.stored, report.dead_letters) == (3, 1, 2)
+    assert len(broker.topics[TRANSACTIONS_DEAD_LETTERS]) == 2
+    assert connection.execute("SELECT txn_id FROM transactions").fetchall() == [("T-0000001",)]
+    assert broker.committed[(TRANSACTIONS_TOPIC, GROUP)] == 3
+
+
+def test_file_with_an_unknown_column_publishes_nothing(connection, out, tmp_path):
+    """A transaction file that must be stopped puts no event on the stream.
+
+    止めなければならない取引のファイルは、ストリームにイベントを1件も出さない。
+    """
+    data = tmp_path / "data"
+    shutil.copytree(out, data)
+    rows = pd.read_csv(data / "transactions.csv", dtype=str, keep_default_na=False)
+    rows["loyalty_number"] = "12345"
+    rows.to_csv(data / "transactions.csv", index=False)
+    broker = InMemoryBroker()
+
+    with pytest.raises(IngestionAborted, match="loyalty_number"):
+        publish(connection, data, broker)
+
+    assert broker.topics.get(TRANSACTIONS_TOPIC, []) == []
+    assert connection.execute("SELECT count(*) FROM vault.entries").fetchone() == (0,)
+
+
+def test_worker_does_not_load_ingestion_or_a_language_model():
+    """The worker's process never contains the code that reads clear data (design principle 2).
+
+    ワーカーのプロセスには、平文のデータを読むコードが入らない（設計の原則2）。
+    """
+    code = (
+        "import sys, riskcopilot.worker; "
+        "print(sorted(m for m in sys.modules if m.split('.')[0] in ('presidio_analyzer', 'spacy') "
+        "or m.startswith('riskcopilot.ingestion')))"
+    )
+    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)  # noqa: S603
+
+    assert loaded.stdout.strip() == "[]"

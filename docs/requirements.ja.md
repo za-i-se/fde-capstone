@@ -56,8 +56,8 @@
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| ING-01 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の CSV | P0 | Built | Not started | — |
-| ING-02 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の streaming JSON（障害テスト RES-06 でも使う） | P2 | Built | Not started | — |
+| ING-01 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の CSV | P0 | Built | Built | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
+| ING-02 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の streaming JSON（障害テスト RES-06 でも使う） | P2 | Built | Built | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py); [ADR 0010](adr/0010-stream-first-transactions-idempotent-worker.md) |
 | ING-03 | 端末・IP ログ（JSON lines） | 取り込み: 端末・IP ログ（JSON lines） | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | ING-04 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの CSV | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | ING-05 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの XML | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); XML read with defusedxml |
@@ -66,7 +66,7 @@
 | ING-08 | 顧客の苦情とメール（テキストと EML） | 取り込み: 苦情のテキスト | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | ING-09 | 顧客の苦情とメール（テキストと EML） | 取り込み: EML 形式のメール | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); [readers.py](../src/riskcopilot/ingestion/readers.py) decodes the mail first |
 | ING-10 | リスクポリシーの文書（PDF） | 取り込み: リスクポリシーの PDF | P2 | Built | Not started | — |
-| ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | In progress | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py); transactions in step 3b, evidence in 3c |
+| ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | In progress | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py); evidence and policy documents in step 3c |
 | FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Not started | — |
 | FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Not started | — |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Not started | — |
@@ -119,12 +119,12 @@
 | SEC-01 | 決済データは規制の対象である。カードデータの扱いは PCI DSS の原則に従わなければならない。 | カードデータは PCI DSS の原則に従う | D | Designed only | Not started | — |
 | SEC-02 | 個人データはデータ保護法に従わなければならない。 | 個人データはデータ保護法に従う | D | Designed only | Not started | — |
 | SEC-03 | マスキングとトークン化は、アーキテクチャの中心となる構成要素である。 | マスキングとトークン化は設計の中心 | P0 | Built | In progress | [ADR 0007](adr/0007-keyed-hash-tokens-and-vault.md), [protection design](plan/protection-design.ja.md) |
-| SEC-10 | カードデータ ‖ カード番号（PAN）、有効期限、CVV ‖ PAN は取り込み時にトークン化する（分析用に BIN と下4桁だけ残す）。 | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
-| SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-10 | カードデータ ‖ カード番号（PAN）、有効期限、CVV ‖ PAN は取り込み時にトークン化する（分析用に BIN と下4桁だけ残す）。 | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | Built | [tokens.py](../src/riskcopilot/protection/tokens.py), [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
+| SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | Built | [records.py](../src/riskcopilot/protection/records.py), [test_database.py](../tests/db/test_database.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
 | SEC-12 | PAN の全桁はコパイロットに決して表示しない。 | コパイロットに PAN の全桁を出さない | P0 | Built | Not started | — |
-| SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | Built | [tokens.py](../src/riskcopilot/protection/tokens.py), [test_records.py](../tests/protection/test_records.py), [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
 | SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [text.py](../src/riskcopilot/protection/text.py), [tests](../tests/protection/); leak rate measured in [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); applied at ingestion in step 3 |
-| SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | Built | [tokens.py](../src/riskcopilot/protection/tokens.py), [test_records.py](../tests/protection/test_records.py), [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
 | SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | Built | [text.py](../src/riskcopilot/protection/text.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | SEC-17 | 決して索引に入れない。 | シークレットを索引に入れない | P2 | Built | Not started | — |
 | SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Built | security_events table, [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
@@ -192,7 +192,7 @@
 | RES-03 | LLM のせいで遅れる取引はない。 | LLM 障害: LLM のせいで取引が遅れない | P1 | Built | Not started | — |
 | RES-04 | ベクトルデータベースが使えない ‖ キーワード検索に切り替える。 | ベクトル DB 障害: キーワード検索に切り替える | P1 | Built | Not started | — |
 | RES-05 | 回復したら索引を作り直す。 | ベクトル DB 障害: 回復したら索引を作り直す | P1 | Built | Not started | — |
-| RES-06 | イベントストリームの滞留、またはブローカーのクラッシュ ‖ イベントは、欠落もケースの重複もなく再生される。 | ストリーム障害: 欠落もケースの重複もなく再生する | P1 | Built | Not started | — |
+| RES-06 | イベントストリームの滞留、またはブローカーのクラッシュ ‖ イベントは、欠落もケースの重複もなく再生される。 | ストリーム障害: 欠落もケースの重複もなく再生する | P1 | Built | In progress | Replay without duplicates: [test_transactions.py](../tests/ingestion/test_transactions.py); broker crash test in the P1 block |
 | RES-07 | 採点は追いつき、その遅れを測る。 | ストリーム障害: 採点が追いつくまでの遅れを測る | P1 | Built | Not started | — |
 | DRILL-01 | 悪いリリースが本番に出た状況をシミュレートする。たとえば、誤検知を2倍にして正常な取引を止めはじめる不正モデルやルールの更新、あるいはマスキングの退行。 | 悪いリリースが本番に出た状況を再現する | P1 | Built | Not started | — |
 | DRILL-02 | 検知を示す（ゲート、監視、アラート）。 | 検知を見せる（ゲート、監視、アラート） | P1 | Built | Not started | — |
@@ -233,8 +233,8 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-13 | インドの決済データについての RBI のデータ保管ルール | 準拠: RBI のデータ保管ルール（インド国内） | D | Designed only | Not started | — |
 | NFR-14 | DPDP Act 2023 | 準拠: DPDP Act 2023 | D | Designed only | Not started | — |
 | NFR-15 | 完全な監査証跡 | 完全な監査証跡 | P0 | Built | Not started | — |
-| NFR-16 | 信頼性 ‖ イベントを失わない。 | イベントを失わない | P1 | Built | Not started | — |
-| NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | In progress | Idempotent ingestion: [repository.py](../src/riskcopilot/db/repository.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); cases and refunds in later steps |
+| NFR-16 | 信頼性 ‖ イベントを失わない。 | イベントを失わない | P1 | Built | In progress | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py); broker failure tests in the P1 block |
+| NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | In progress | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py), [repository.py](../src/riskcopilot/db/repository.py); cases and refunds in later steps |
 | NFR-18 | 操作は idempotent | 操作は idempotent | P1 | Built | Not started | — |
 | NFR-19 | 精度 ‖ 合意したアラート件数（alert budget）で、不正の recall が 80% 以上 | 精度: 決めたアラート件数で recall 80% 以上 | P1 | Built | Not started | — |
 | NFR-20 | ラベルつきのセットで、異議の証拠の完全性が 90% 以上 | 精度: 証拠がそろう割合 90% 以上 | P1 | Built | Not started | — |
@@ -264,13 +264,13 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| SCH-01 | txn_id ‖ string ‖ 取引の一意な識別子 | 取引: 取引 ID | P0 | Built | Not started | — |
-| SCH-02 | timestamp ‖ datetime ‖ 取引の時刻（UTC） | 取引: 時刻（UTC） | P0 | Built | Not started | — |
-| SCH-03 | amount / currency ‖ decimal / string ‖ 金額と通貨 | 取引: 金額と通貨 | P0 | Built | Not started | — |
-| SCH-04 | payment_method ‖ enum ‖ card \| upi \| wallet \| netbanking | 取引: 決済手段 | P0 | Built | Not started | — |
-| SCH-05 | card_token / bin / last4 ‖ string ‖ トークン化したカード（PAN の全桁は決して持たない） | 取引: トークン化したカード（PAN の全桁は持たない） | P0 | Built | Not started | — |
-| SCH-06 | customer_id / merchant_id ‖ string ‖ 仮名化した当事者 | 取引: 仮名化した顧客と加盟店 | P0 | Built | Not started | — |
-| SCH-07 | device_id / ip ‖ string ‖ 端末とネットワークの識別子（機密） | 取引: 端末と IP（機密） | P0 | Built | Not started | — |
+| SCH-01 | txn_id ‖ string ‖ 取引の一意な識別子 | 取引: 取引 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
+| SCH-02 | timestamp ‖ datetime ‖ 取引の時刻（UTC） | 取引: 時刻（UTC） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
+| SCH-03 | amount / currency ‖ decimal / string ‖ 金額と通貨 | 取引: 金額と通貨 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
+| SCH-04 | payment_method ‖ enum ‖ card \| upi \| wallet \| netbanking | 取引: 決済手段 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
+| SCH-05 | card_token / bin / last4 ‖ string ‖ トークン化したカード（PAN の全桁は決して持たない） | 取引: トークン化したカード（PAN の全桁は持たない） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py); [test_database.py](../tests/db/test_database.py) |
+| SCH-06 | customer_id / merchant_id ‖ string ‖ 仮名化した当事者 | 取引: 仮名化した顧客と加盟店 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
+| SCH-07 | device_id / ip ‖ string ‖ 端末とネットワークの識別子（機密） | 取引: 端末と IP（機密） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
 | SCH-08 | fraud_score / reason_codes ‖ float / list ‖ スコアと説明 | 取引: スコアと理由コード | P0 | Built | Not started | — |
 | SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | Not started | — |
 | SCH-10 | dispute_id ‖ string ‖ 異議の一意な識別子 | 異議: 異議 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
