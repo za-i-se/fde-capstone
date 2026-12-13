@@ -44,7 +44,7 @@ class Services:
     """
 
     settings: Settings
-    conninfo: str
+    database: str | None = None
     retriever: Retriever | None = None
     gateway: LlmGateway | None = None
     finds_names: Callable[[str], bool] | None = None
@@ -53,11 +53,24 @@ class Services:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "Services":
-        """The services that the settings describe. Nothing is contacted yet.
+        """The services that the settings describe. Nothing is contacted or even looked up yet.
 
-        設定どおりの部品。まだどこにもつながない。
+        The application must start without database settings (the health check, a build that only
+        imports it), so the connection string is worked out when it is first needed.
+
+        設定どおりの部品。まだどこにもつながず、設定も調べない。
+        アプリは、データベースの設定がなくても起動できなければならない（ヘルスチェック、読み込むだけのビルド）。
+        だから、接続の文字列は、最初に必要になったときに組み立てる。
         """
-        return cls(settings, app_conninfo(settings))
+        return cls(settings)
+
+    @cached_property
+    def conninfo(self) -> str:
+        """The connection string of the application role: the one passed in, or the one of the settings.
+
+        アプリ用の役割の接続の文字列: 渡されたもの。なければ、設定から組み立てたもの。
+        """
+        return self.database or app_conninfo(self.settings)
 
     @cached_property
     def access(self) -> Access:
