@@ -178,11 +178,15 @@ class Detector(Protocol):
 class TextEvent:
     """Something found in a text that security staff should be able to count.
 
-    Kinds: "secret_removed" (detail: which kind of secret), "card_number_in_text", "cvv_removed".
+    Kinds: "secret_removed" (detail: which kind of secret), "card_number_in_text", "cvv_removed",
+    and "unreadable_values_removed" (detail: how many; one event per text). The last one marks a
+    document that a person should compare with its original image.
 
     文章の中で見つかったもののうち、セキュリティの担当者が数えられるべきもの。
 
-    種類: "secret_removed"（detail にシークレットの種類）、"card_number_in_text"、"cvv_removed"。
+    種類: "secret_removed"（detail にシークレットの種類）、"card_number_in_text"、"cvv_removed"、
+    "unreadable_values_removed"（detail に個数。文章1つにつきイベント1件）。最後のものは、
+    人が元の画像と見比べるべき文書の印になる。
     """
 
     kind: str
@@ -414,6 +418,13 @@ class TextProtector:
             result.found[label] = result.found.get(label, 0) + 1
             position = finding.end
         result.text = "".join([*pieces, text[position:]])
+        unreadable = result.found.get(f"{LEFTOVER}:removed", 0)
+        if unreadable:
+            # One event per text, with the count and never the values: the list of these events is
+            # the list of documents to check against their original.
+            # 文章1つにつきイベント1件。個数だけを持ち、値は持たない。このイベントの一覧が、
+            # 元の画像と見比べるべき文書の一覧になる。
+            result.events.append(TextEvent("unreadable_values_removed", str(unreadable)))
         return result
 
 

@@ -81,7 +81,12 @@ from riskcopilot.stream import TRANSACTIONS_TOPIC, Producer
 logger = logging.getLogger(__name__)
 # Events that are kept one by one. All others (a CVV removed from every card payment) are counted.
 # 1件ずつ残すイベント。それ以外（カードの支払いのたびに取り除く CVV など）は、件数だけを残す。
-KEPT_EVENTS = {"secret_removed", "card_number_in_text", "unknown_instrument_removed"}
+KEPT_EVENTS = {
+    "secret_removed",
+    "card_number_in_text",
+    "unknown_instrument_removed",
+    "unreadable_values_removed",
+}
 
 
 @dataclass(frozen=True)

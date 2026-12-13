@@ -164,11 +164,14 @@ def test_damaged_values_are_removed_from_ocr_text(tokenizer_and_vault, damaged, 
     壊れた値は、もうどのパターンにも合わない。しかし、そのまま残すと元の値が分かってしまう。
     """
     tokenizer, vault = tokenizer_and_vault
-    strict = TextProtector(tokenizer, vault)(damaged, strict=True).text
+    result = TextProtector(tokenizer, vault)(damaged, strict=True)
+    strict = result.text
 
     assert strict.startswith(kept)
     assert "[unreadable value removed]" in strict
     assert not any(piece in strict for piece in ("509eff", "kohli", "1 77", "101.66", "5049c9"))
+    assert [e.kind for e in result.events] == ["unreadable_values_removed"]
+    assert int(result.events[0].detail) == strict.count("[unreadable value removed]")
 
 
 def test_strict_mode_keeps_dates_amounts_and_our_own_record_ids(tokenizer_and_vault):
@@ -262,7 +265,16 @@ def test_evidence_and_policies_arrive_linked_and_without_any_customer_value(conn
     ).fetchone()[0]
     expected_images = "ocr" if ocr_available() else "unreadable"
 
+    marked = connection.execute(
+        "SELECT count(*) FROM documents WHERE body LIKE '%[unreadable value removed]%'"
+    ).fetchone()[0]
+    to_review = connection.execute(
+        "SELECT record_ref, detail FROM security_events WHERE kind = 'unreadable_values_removed'"
+    ).fetchall()
+
     assert reports["evidence"].inserted == counts["evidence_files"] == len(evidence)
+    assert len(to_review) == marked
+    assert all(ref.startswith("evidence:EV-") and int(detail) > 0 for ref, detail in to_review)
     assert reports["policies"].inserted == counts["policies"]
     assert reports["evidence"].rejected == 0
     assert unlinked == 0
