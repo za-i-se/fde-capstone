@@ -58,12 +58,35 @@ Share of questions whose right answer is among the first three hits (first hit i
 - Outage drill with the real container: Qdrant stopped, the same search answered from keyword search and said "degraded mode"; started again, `status` reported the indexes in step and search was hybrid again.
 - Building: 16 minutes for the first full build (28,574 chunks, laptop CPU); removing 20 chunks afterwards took seconds and embedded nothing.
 
+## Compared before settling (2026-12-13)
+
+After the first measurements, the choices above were put against alternatives. The list of candidates, the rule for choosing and the condition for adopting were written down before the first run; 40 further questions were written and committed before any candidate was run, and kept unseen while choosing. Script and result: [training/retrieval_comparison.py](../../training/retrieval_comparison.py), [retrieval-comparison.json](../evidence/retrieval-comparison.json).
+
+Share of questions with the right section among the first five hits (first hit in brackets). Development: 41 questions; held out: 40.
+
+| Way of searching | Development, among policies | Development, among everything | Held out, among policies | Held out, among everything |
+|---|---|---|---|---|
+| Keyword: PostgreSQL's own ranking | 0.85 (0.32) | 0.51 (0.22) | 0.83 (0.45) | 0.63 (0.45) |
+| Keyword: ranking x inverse document frequency (in use) | 0.93 (0.61) | 0.76 (0.56) | 0.93 (0.65) | 0.93 (0.63) |
+| Keyword: BM25 | 0.90 (0.63) | 0.73 (0.63) | 0.85 (0.60) | 0.78 (0.53) |
+| Vector only | 0.93 (0.78) | 0.73 (0.71) | 0.98 (0.75) | 0.88 (0.68) |
+| **In use: keyword (IDF) and vector, reciprocal rank fusion** | 0.93 (0.73) | 0.83 (0.63) | 0.95 (0.68) | 0.93 (0.73) |
+| The same, vector ranking counted double | 0.93 (0.83) | 0.78 (0.76) | 0.95 (0.65) | 0.90 (0.73) |
+| Vector hits first, keyword hits fill up | 0.93 (0.78) | 0.73 (0.71) | 0.98 (0.75) | 0.88 (0.68) |
+
+- **Weighting rare words is what matters in keyword ranking.** Against PostgreSQL's own ranking it is worth 10 to 30 points. BM25 was slightly ahead of the SQL in use on the development questions and clearly behind it on the held-out ones, so there is no ground to replace it.
+- **Which way of merging is better depends on what is searched.** Among the policies alone, vector search by itself is ahead by one question in forty. Where complaints compete for the places, the fusion in use is ahead by 5 to 10 points, on both sets of questions.
+- **Diversity (maximal marginal relevance) did not help** on either set.
+- **The rule was not followed to the end, on purpose.** Applied mechanically, it chose BM25 with "vector hits first", and that combination met the condition for adoption, which looked at the policies only. It was not adopted: it is in effect vector search alone, it loses where complaints compete, and its BM25 half was not confirmed by the held-out questions. The fusion in use is never the worst of the four measurements and the best where the corpus is mixed, which is what the copilot's chat will search.
+- The held-out questions were looked at twice: once for the chosen and the in-use combination, as planned, and once to fill this table. Nothing was chosen from the second look.
+- Not compared: other embedding models, a reranking model, other chunk sizes.
+
 ## Trade-offs
 
 - **Two stores to keep in step.** The reconcile command and `status` exist because of it; a chunk written to PostgreSQL is not searchable by meaning until the next index run.
 - **One extra read per search**, from PostgreSQL by chunk ID, because the text is not in Qdrant. It is a primary-key lookup of at most 60 rows.
 - **A small embedding model.** It reads English and at most 512 word pieces, and is weaker than large hosted models. The numbers below say what it achieves here.
-- **The keyword ranking is our own SQL on top of PostgreSQL full-text**, not a tested BM25 implementation. It has no length saturation, and its two weights were chosen once and not searched.
+- **The keyword ranking is our own SQL on top of PostgreSQL full-text**, not BM25. Its two weights were chosen once and not searched. BM25 was compared and did not do better here (see above).
 - **Equal weights in the fusion** let a weaker ranking pull a right answer down a place or two, as the section numbers among the policies show.
 - **The policies were written for this prototype** and do not contradict each other, and the test questions were written by the same person. Real internal documents are messier.
 - **The first full build takes about 16 minutes** on a laptop CPU; a repair embeds only what is missing.
@@ -80,6 +103,8 @@ Share of questions whose right answer is among the first three hits (first hit i
 - [src/riskcopilot/db/migrations/0008_chunks.sql](../../src/riskcopilot/db/migrations/0008_chunks.sql): the `chunks` table, its full-text index and the audience constraint
 - [compose.yaml](../../compose.yaml): the `qdrant` service
 - [training/retrieval_quality.py](../../training/retrieval_quality.py) and [training/retrieval_questions.json](../../training/retrieval_questions.json): the evaluation and its questions
+- [training/retrieval_comparison.py](../../training/retrieval_comparison.py) and [training/retrieval_questions_heldout.json](../../training/retrieval_questions_heldout.json): the comparison of methods, its rule, and the held-out questions
+- [tests/retrieval/test_comparison.py](../../tests/retrieval/test_comparison.py): the BM25 and diversity functions used in the comparison
 - [scripts/check_search_index_leaks.py](../../scripts/check_search_index_leaks.py): the leak check of both indexes on the full dataset
 - [tests/retrieval/test_chunking.py](../../tests/retrieval/test_chunking.py): sections match the manuscripts of all 20 policies; cutting loses nothing
 - [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py): fusion, audiences, fallback, repair, the leak tests, and the same on a real Qdrant with the real model
