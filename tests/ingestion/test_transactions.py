@@ -285,3 +285,101 @@ def test_worker_does_not_load_ingestion_or_a_language_model():
     loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)  # noqa: S603
 
     assert loaded.stdout.strip() == "[]"
+
+
+class OwnTopics:
+    """A producer that sends to topics with a prefix of its own, so that a test has the broker to itself.
+
+    自分専用の接頭辞を付けたトピックに送る producer。テストが、ブローカーをほかと分けて使えるようにする。
+    """
+
+    def __init__(self, inner, prefix: str) -> None:
+        """Wrap a real producer.
+
+        本物の producer を包む。
+        """
+        self._inner = inner
+        self._prefix = prefix
+
+    def publish(self, topic: str, key: str, value: bytes) -> None:
+        """Publish to the prefixed topic.
+
+        接頭辞を付けたトピックに送る。
+        """
+        self._inner.publish(self._prefix + topic, key, value)
+
+    def flush(self) -> None:
+        """Pass through.
+
+        そのまま渡す。
+        """
+        self._inner.flush()
+
+
+def test_whole_path_on_the_real_broker_stores_and_scores_once(connection, database, out, bootstrap):
+    """Ingestion publishes to Redpanda, the worker consumes, scores and stores; a replay adds nothing.
+
+    The same path as the tests above, on the real broker instead of the in-memory stand-in:
+    protected events only, every transaction stored and scored once, the group's offset kept by
+    the broker, and a new group that reads everything again without creating a second row.
+
+    取り込みが Redpanda に出し、ワーカーが受け取って採点し、保存する。再生しても何も増えない。
+
+    上のテストと同じ流れを、メモリ上の代役ではなく本物のブローカーで確かめる: 流れるのは保護した
+    イベントだけ、すべての取引が1回ずつ保存・採点され、グループの位置はブローカーが覚えていて、
+    新しいグループが全部を読み直しても2つ目の行はできない。
+    """
+    import uuid
+
+    from riskcopilot.scoring.history import rebuild_state
+    from riskcopilot.scoring.model import LinearModel
+    from riskcopilot.scoring.scorer import Scorer
+    from riskcopilot.stream.kafka import KafkaConsumer, KafkaProducer, ensure_topics
+
+    prefix = f"test-{uuid.uuid4().hex[:8]}."
+    topic = prefix + TRANSACTIONS_TOPIC
+    ensure_topics(bootstrap, [topic, prefix + TRANSACTIONS_DEAD_LETTERS])
+    total = json.loads((out / "manifest.json").read_text())["counts"]["transactions"]
+    canaries = [c["value"] for c in json.loads((out / "canaries.json").read_text())]
+    producer = OwnTopics(KafkaProducer(bootstrap), prefix)
+    tokenizer = Tokenizer(TOKEN_KEY)
+    for source in TRANSACTION_SOURCES:
+        ingest_source(connection, source, out, tokenizer, VAULT_KEY, None, producer)
+
+    def worker(group: str):
+        """Run one worker on the real broker until it has been idle for a while; return its report.
+
+        本物のブローカーに対してワーカーを1つ動かし、しばらく何も来なくなったら、その結果を返す。
+        """
+        consumer = KafkaConsumer(bootstrap, topic, group)
+        try:
+            with psycopg.connect(database["app"]) as app:
+                state, _ = rebuild_state(app)
+                app.rollback()
+                scorer = Scorer(LinearModel.load(), state)
+                return run(
+                    consumer, OwnTopics(KafkaProducer(bootstrap), prefix), app, until_idle=8, scorer=scorer
+                )
+        finally:
+            consumer.close()
+
+    first = worker("workers")
+    again = worker("workers")
+    replay = worker("replay-from-the-start")
+    rows = connection.execute(
+        "SELECT count(*), count(DISTINCT t.txn_id), count(s.txn_id) "
+        "FROM transactions t LEFT JOIN scores s USING (txn_id)"
+    ).fetchone()
+    reader = KafkaConsumer(bootstrap, topic, "leak-check")
+    on_stream = []
+    while (message := reader.poll(8.0 if not on_stream else 1.0)) is not None:
+        on_stream.append(message.value)
+    reader.close()
+    text = b"\n".join(on_stream).decode()
+
+    assert (first.received, first.stored, first.dead_letters) == (total, total, 0)
+    assert again.received == 0
+    assert (replay.received, replay.stored, replay.duplicates) == (total, 0, total)
+    assert rows == (total, total, total)
+    assert len(on_stream) == total
+    assert [value for value in canaries if value in text] == []

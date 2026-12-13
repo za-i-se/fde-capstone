@@ -132,3 +132,22 @@ def app_connection(database):
     """
     with psycopg.connect(database["app"]) as conn:
         yield conn
+
+
+@pytest.fixture
+def bootstrap():
+    """The address of a reachable Kafka-protocol broker, or skip (fail when REQUIRE_STREAM=1, as in CI).
+
+    つながる Kafka プロトコルのブローカーのアドレス。つながらなければ飛ばす
+    （CI のように REQUIRE_STREAM=1 なら、失敗にする）。
+    """
+    from confluent_kafka.admin import AdminClient
+
+    address = Settings().kafka_bootstrap
+    try:
+        AdminClient({"bootstrap.servers": address, "log_level": 0}).list_topics(timeout=5)
+    except Exception:
+        if os.environ.get("REQUIRE_STREAM") == "1":
+            raise
+        pytest.skip("no broker reachable (start it with `make stream`)")
+    return address

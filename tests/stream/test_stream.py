@@ -3,12 +3,8 @@
 イベントストリーム: メモリ上の代役と、本物のブローカーでの同じ動き。
 """
 
-import os
 import uuid
 
-import pytest
-
-from riskcopilot.config import Settings
 from riskcopilot.stream.memory import InMemoryBroker
 
 
@@ -56,24 +52,6 @@ def test_uncommitted_messages_are_delivered_again():
     again = drain(broker.consumer("t", "g"))
 
     assert [m.value for m in again] == [b"2", b"3", b"4"]
-
-
-@pytest.fixture
-def bootstrap():
-    """The address of a reachable Kafka-protocol broker, or skip (fail when REQUIRE_STREAM=1).
-
-    つながる Kafka プロトコルのブローカーのアドレス。つながらなければ飛ばす（REQUIRE_STREAM=1 なら失敗）。
-    """
-    from confluent_kafka.admin import AdminClient
-
-    address = Settings().kafka_bootstrap
-    try:
-        AdminClient({"bootstrap.servers": address, "log_level": 0}).list_topics(timeout=3)
-    except Exception:
-        if os.environ.get("REQUIRE_STREAM") == "1":
-            raise
-        pytest.skip("no broker reachable (start it with `make stream`)")
-    return address
 
 
 def test_real_broker_resumes_after_the_commit_and_replays_for_a_new_group(bootstrap):

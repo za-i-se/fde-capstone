@@ -38,7 +38,7 @@ Option 3.
 - **A transaction is not in the database until the worker has run.** A dispute or a log line can therefore refer to a transaction that is not stored yet; no foreign key links them.
 - **Re-publishing a file doubles its events on the stream.** That is harmless for the table but costs worker time. Production would deduplicate at the producer with a file-level check.
 - **The local broker has no authentication and one replica.** The port is bound to 127.0.0.1 and the stream carries tokenised data only. Production needs TLS, SASL and a replication factor of three.
-- **CI does not run a broker.** The real-broker test runs locally and is skipped in CI; adding Redpanda to CI is planned with the failure tests (P1).
+- ~~CI does not run a broker.~~ Closed on 2026-12-13: CI starts Redpanda from the same Compose definition and the real-broker tests must run there (`REQUIRE_STREAM=1`); nothing is skipped. Broker failure tests (crash, backlog) are still planned for the P1 block.
 - The in-memory stream never fails to publish and has one partition, so tests with it cannot show producer errors or rebalancing.
 
 ## Where in the code
@@ -48,3 +48,5 @@ Option 3.
 - [src/riskcopilot/worker.py](../../src/riskcopilot/worker.py): `run`: store, commit the database, then commit the offset; dead letters
 - [src/riskcopilot/stream](../../src/riskcopilot/stream): the stream interfaces and implementations
 - [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py): replay, crash between the two commits, dead letters, nothing planted on the stream
+- [tests/stream/test_stream.py](../../tests/stream/test_stream.py): resume after a commit and replay for a new group, on the real broker
+- [.github/workflows/ci.yml](../../.github/workflows/ci.yml): Redpanda is started in CI and the real-broker tests are required there

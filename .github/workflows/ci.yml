@@ -20,6 +20,9 @@ jobs:
       # Password of the throwaway database below. It exists only for the minutes of this job.
       # 下の使い捨てのデータベースのパスワード。このジョブが動いている数分間しか存在しない。
       POSTGRES_PASSWORD: ci-only-throwaway
+      # The tests on the real event stream must run here too: without a broker they fail.
+      # 本物のイベントストリームを使うテストも、ここでは必ず動かす。ブローカーがなければ失敗させる。
+      REQUIRE_STREAM: "1"
     services:
       postgres:
         image: postgres:17-alpine
@@ -45,6 +48,16 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
       - name: Install dependencies (exact versions from uv.lock)
         run: uv sync --frozen
+      # The event stream, started from the same Compose definition that is used locally.
+      # (A GitHub "service" cannot pass the start command that Redpanda needs.)
+      # イベントストリーム。手元で使うのと同じ Compose の定義から起動する。
+      # （GitHub の "service" では、Redpanda に必要な起動コマンドを渡せない。）
+      - name: Start Redpanda
+        run: docker compose up -d redpanda --wait
+        env:
+          # Compose reads the whole file; this value belongs to a service that is not started here.
+          # Compose はファイル全体を読む。この値は、ここでは起動しないサービスのもの。
+          APP_DB_PASSWORD: not-used-in-ci
       - name: Lint
         run: |
           uv run ruff check .
