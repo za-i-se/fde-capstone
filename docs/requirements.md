@@ -118,13 +118,13 @@ Every requirement in the assignment brief ([brief.pdf](brief/brief.pdf)) has one
 |---|---|---|---|---|---|---|
 | SEC-01 | Payment data is regulated. Card data handling must follow PCI DSS principles, | カードデータは PCI DSS の原則に従う | D | Designed only | Not started | — |
 | SEC-02 | and personal data must follow data protection law. | 個人データはデータ保護法に従う | D | Designed only | Not started | — |
-| SEC-03 | Masking and tokenisation are core architectural components. | マスキングとトークン化は設計の中心 | P0 | Built | Not started | — |
-| SEC-10 | Card data ‖ Card numbers (PAN), expiry, CVV ‖ PAN tokenised at ingestion (keep only BIN and last 4 for analysis); | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | Not started | — |
-| SEC-11 | CVV never stored or processed; | CVV は保存も処理もしない | P0 | Built | Not started | — |
+| SEC-03 | Masking and tokenisation are core architectural components. | マスキングとトークン化は設計の中心 | P0 | Built | In progress | [ADR 0007](adr/0007-keyed-hash-tokens-and-vault.md), [protection design](plan/protection-design.ja.md) |
+| SEC-10 | Card data ‖ Card numbers (PAN), expiry, CVV ‖ PAN tokenised at ingestion (keep only BIN and last 4 for analysis); | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-11 | CVV never stored or processed; | CVV は保存も処理もしない | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-12 | full PAN never shown in the copilot. | コパイロットに PAN の全桁を出さない | P0 | Built | Not started | — |
-| SEC-13 | Bank and wallet IDs ‖ Bank account numbers, IFSC, UPI IDs, wallet IDs ‖ Consistent tokens so the same account links across transactions without being exposed. | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | Not started | — |
-| SEC-14 | Personal data ‖ Customer names, emails, phone numbers, addresses ‖ Consistent pseudonymisation across all sources. | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | Not started | — |
-| SEC-15 | Device and network identifiers ‖ Device fingerprints, IP addresses, subnets ‖ Subnet-aware tokenisation (addresses in the same subnet share a subnet token) so ring detection still works. | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | Not started | — |
+| SEC-13 | Bank and wallet IDs ‖ Bank account numbers, IFSC, UPI IDs, wallet IDs ‖ Consistent tokens so the same account links across transactions without being exposed. | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-14 | Personal data ‖ Customer names, emails, phone numbers, addresses ‖ Consistent pseudonymisation across all sources. | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3; free text in step 2b |
+| SEC-15 | Device and network identifiers ‖ Device fingerprints, IP addresses, subnets ‖ Subnet-aware tokenisation (addresses in the same subnet share a subnet token) so ring detection still works. | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-16 | Secrets ‖ API keys, merchant credentials in logs or emails ‖ Detected and removed at ingestion; | シークレットは取り込み時に見つけて取り除く | P2 | Built | Not started | — |
 | SEC-17 | never indexed; | シークレットを索引に入れない | P2 | Built | Not started | — |
 | SEC-18 | security event raised. | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Not started | — |
@@ -132,7 +132,7 @@ Every requirement in the assignment brief ([brief.pdf](brief/brief.pdf)) has one
 | LEAK-01 | Masking validation at every sink: automated leakage tests must prove that no clear sensitive values appear in (1) LLM prompts and responses, | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
 | LEAK-02 | (2) embeddings and vector store payloads, and | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
 | LEAK-03 | (3) logs, traces and error messages. | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | Not started | — |
-| LEAK-04 | Seed known sensitive values into the test data and assert they never appear. | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py) |
+| LEAK-04 | Seed known sensitive values into the test data and assert they never appear. | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py), [test_records.py](../tests/protection/test_records.py) |
 | LEAK-05 | Target: zero leaks. | 目標は漏えい 0 件 | P0 | Built | Not started | — |
 | UNM-01 | Unmasking is allowed only in the UI for entitled roles, | マスク解除は権限のある役割だけ、画面でだけ | P2 | Built | Not started | — |
 | UNM-02 | and every unmask is an audited security event. | マスク解除はすべて監査イベントに残す | P2 | Built | Not started | — |

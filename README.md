@@ -3,7 +3,7 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** project skeleton (step 0 of the [build order](docs/plan/slice-plan.ja.md)). No business feature is implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer for structured fields (step 2a) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
@@ -13,7 +13,7 @@ An AI copilot prototype for payment fraud detection and chargeback dispute opera
 Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`.
 
 ```bash
-make setup   # install dependencies, create .env with a generated database password
+make setup   # install dependencies, create .env with generated secrets (database password, token key, vault key)
 make test    # lint, then run the test suite
 make up      # build the image and start the local stack (PostgreSQL, API)
 curl http://127.0.0.1:8000/health
@@ -77,6 +77,8 @@ The same checks run in GitHub Actions on every push ([ci.yml](.github/workflows/
 | [docs/requirements.md](docs/requirements.md) | Requirements traceability matrix: every requirement, its target, status and evidence ([Japanese](docs/requirements.ja.md)) |
 | [docs/adr/](docs/adr/README.md) | Architecture Decision Records |
 | [docs/plan/slice-plan.ja.md](docs/plan/slice-plan.ja.md) | Design of the thin end-to-end slice and the build order (Japanese) |
+| [docs/plan/dataset-design.ja.md](docs/plan/dataset-design.ja.md) | Design of the dataset and what was decided while building it (Japanese) |
+| [docs/plan/protection-design.ja.md](docs/plan/protection-design.ja.md) | Design of tokenisation, the vault and free-text protection (Japanese) |
 | [docs/brief/](docs/brief/) | The assignment brief |
 
 Architecture, release notes, the risk register, the evidence pack and dataset regeneration steps are added as the work proceeds.

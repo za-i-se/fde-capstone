@@ -7,7 +7,7 @@ CFPB_ARCHIVE ?= data/raw/cfpb/archive
 CFPB ?= data/raw/cfpb/complaints_sample.csv
 CFPB_URL = https://files.consumerfinance.gov/f/documents
 
-setup: ## Install dependencies and create a local .env with a generated database password / 依存ライブラリを入れ、生成した DB パスワード入りの .env を作る
+setup: ## Install dependencies and create (or complete) a local .env with generated secrets / 依存ライブラリを入れ、生成したシークレット入りの .env を作る（足りないものは足す）
 	uv sync
 	uv run python scripts/make_env.py
 

@@ -118,13 +118,13 @@
 |---|---|---|---|---|---|---|
 | SEC-01 | 決済データは規制の対象である。カードデータの扱いは PCI DSS の原則に従わなければならない。 | カードデータは PCI DSS の原則に従う | D | Designed only | Not started | — |
 | SEC-02 | 個人データはデータ保護法に従わなければならない。 | 個人データはデータ保護法に従う | D | Designed only | Not started | — |
-| SEC-03 | マスキングとトークン化は、アーキテクチャの中心となる構成要素である。 | マスキングとトークン化は設計の中心 | P0 | Built | Not started | — |
-| SEC-10 | カードデータ ‖ カード番号（PAN）、有効期限、CVV ‖ PAN は取り込み時にトークン化する（分析用に BIN と下4桁だけ残す）。 | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | Not started | — |
-| SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | Not started | — |
+| SEC-03 | マスキングとトークン化は、アーキテクチャの中心となる構成要素である。 | マスキングとトークン化は設計の中心 | P0 | Built | In progress | [ADR 0007](adr/0007-keyed-hash-tokens-and-vault.md), [protection design](plan/protection-design.ja.md) |
+| SEC-10 | カードデータ ‖ カード番号（PAN）、有効期限、CVV ‖ PAN は取り込み時にトークン化する（分析用に BIN と下4桁だけ残す）。 | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-12 | PAN の全桁はコパイロットに決して表示しない。 | コパイロットに PAN の全桁を出さない | P0 | Built | Not started | — |
-| SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | Not started | — |
-| SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | Not started | — |
-| SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | Not started | — |
+| SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
+| SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3; free text in step 2b |
+| SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | Not started | — |
 | SEC-17 | 決して索引に入れない。 | シークレットを索引に入れない | P2 | Built | Not started | — |
 | SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Not started | — |
@@ -132,7 +132,7 @@
 | LEAK-01 | すべての出口でのマスキングの検証: 自動の漏えいテストで、平文の機密値が次の場所に現れないことを証明する。(1) LLM のプロンプトと応答 | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
 | LEAK-02 | (2) embedding とベクトルストアのペイロード | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
 | LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | Not started | — |
-| LEAK-04 | 既知の機密値をテストデータに仕込み、それが決して現れないことをアサートする。 | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py) |
+| LEAK-04 | 既知の機密値をテストデータに仕込み、それが決して現れないことをアサートする。 | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py), [test_records.py](../tests/protection/test_records.py) |
 | LEAK-05 | 目標: 漏えい 0 件 | 目標は漏えい 0 件 | P0 | Built | Not started | — |
 | UNM-01 | マスクの解除は、権限のある役割に対して、UI の中でだけ許される。 | マスク解除は権限のある役割だけ、画面でだけ | P2 | Built | Not started | — |
 | UNM-02 | マスクの解除はすべて、監査されるセキュリティイベントである。 | マスク解除はすべて監査イベントに残す | P2 | Built | Not started | — |

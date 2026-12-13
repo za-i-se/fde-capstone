@@ -13,6 +13,7 @@ Secrets are never given a default value here.
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +26,15 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = "local"  # local | ci | staging
+
+    # Keys of the protection layer. `SecretStr` keeps them out of logs and error messages.
+    # They are optional here so that parts which do not protect data (the health check) start
+    # without them; `build_protector` refuses to work when they are missing.
+    # 保護の層の鍵。`SecretStr` にしておくと、ログやエラーメッセージに出ない。
+    # ここでは省略できるようにしてある。データを保護しない部分（ヘルスチェック）が、鍵なしで
+    # 起動できるようにするため。鍵がなければ `build_protector` が動作を拒否する。
+    token_hmac_key: SecretStr | None = None
+    vault_enc_key: SecretStr | None = None
 
 
 @lru_cache
