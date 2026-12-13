@@ -1,0 +1,11 @@
+{
+  "transactions": 60000,
+  "alerts": 7296,
+  "high": 7156,
+  "model_version": "placeholder-0",
+  "latency_ms": {
+    "p50": 0.019,
+    "p99": 0.034,
+    "max": 0.2299
+  }
+}

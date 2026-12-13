@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker
+.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -59,7 +59,7 @@ stream: ## Start only Redpanda (the event stream) and wait until it is healthy /
 ingest: migrate stream ## Ingest the generated dataset; transactions are published to the stream (about four minutes) / 生成したデータセットを取り込む。取引はストリームに出す（約4分）
 	uv run python -m riskcopilot.ingestion
 
-worker: migrate stream ## Store the transactions waiting on the stream, then stop after 5 idle seconds / ストリームで待っている取引を保存し、5秒何も来なければ止まる
+worker: migrate stream ## Score and store the transactions waiting on the stream, then stop after 5 idle seconds / ストリームで待っている取引を採点して保存し、5秒何も来なければ止まる
 	uv run python -m riskcopilot.worker --until-idle 5
 
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
@@ -70,3 +70,6 @@ down: ## Stop the local stack (data is kept in the pgdata volume) / ローカル
 
 logs:
 	docker compose logs -f --tail=100
+
+rescore: migrate ## Score every stored transaction again (after the model or the rules changed) / 保存されている取引をすべて採点し直す（モデルやルールを変えたあと）
+	uv run python -m riskcopilot.scoring.rescore

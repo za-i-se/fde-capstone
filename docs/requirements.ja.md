@@ -67,8 +67,8 @@
 | ING-09 | 顧客の苦情とメール（テキストと EML） | 取り込み: EML 形式のメール | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); [readers.py](../src/riskcopilot/ingestion/readers.py) decodes the mail first |
 | ING-10 | リスクポリシーの文書（PDF） | 取り込み: リスクポリシーの PDF | P2 | Built | Built | [readers.py](../src/riskcopilot/ingestion/readers.py), [documents.py](../src/riskcopilot/ingestion/documents.py), [test_documents.py](../tests/ingestion/test_documents.py) |
 | ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | Built | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py), [test_transactions.py](../tests/ingestion/test_transactions.py), [test_documents.py](../tests/ingestion/test_documents.py) |
-| FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Not started | — |
-| FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Not started | — |
+| FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | In progress | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); scored in the worker ([test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)); trained model and evaluation in step 4b |
+| FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); the database refuses a score without a reason code ([0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql), [test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)) |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Not started | — |
 | COR-02 | 口座、カード、端末、IP、加盟店をグラフでつなぎ、不正グループを検出する。 | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | Not started | — |
 | DSP-01 | 異議コパイロット: チャージバックの理由コードを分類する。 | チャージバックの理由コードを分類 | P2 | Built | Not started | — |
@@ -219,12 +219,12 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 |---|---|---|---|---|---|---|
 | NFR-00 | これらは本番の設計目標である。すべてを設計で扱い、テストできるものはテストし、結果を正直に報告する。 | 本番の設計目標。すべて設計で扱い、測れるものは測り、正直に報告する | RUB | Document | Not started | — |
 | NFR-01 | スループット ‖ 1日 2,500 万件の取引。セール時のピークは 10,000 TPS | 処理量: 1日 2,500 万件、ピーク 10,000 TPS | D | Designed only | Not started | — |
-| NFR-02 | 遅延 ‖ 不正スコアは 100 ms 以内（P99） | 遅延: 不正スコアは 100 ms 以内（P99） | D | Partial | Not started | — |
+| NFR-02 | 遅延 ‖ 不正スコアは 100 ms 以内（P99） | 遅延: 不正スコアは 100 ms 以内（P99） | D | Partial | In progress | Computing one score: P50 0.019 ms, P99 0.034 ms on a laptop, without the database ([scoring-latency.json](evidence/scoring-latency.json)); end-to-end latency under load in the P1 block |
 | NFR-03 | 最初のアラートから 30 秒以内にケースを作成 | 遅延: 最初のアラートから 30 秒以内にケース作成 | D | Partial | Not started | — |
 | NFR-04 | コパイロットの回答は 8 秒以内（P95） | 遅延: コパイロットの回答は 8 秒以内（P95） | D | Partial | Not started | — |
 | NFR-05 | 規模 ‖ 加盟店 40,000、アラートの種類 120 以上、異議 週 6,000 件、同時に使うアナリスト 300 人 | 規模: 加盟店 4 万、アラート 120 種以上、異議 週 6,000 件、同時 300 人 | D | Designed only | Not started | — |
 | NFR-06 | 可用性 ‖ 採点は 99.99%、コパイロットは 99.9% | 可用性: 採点 99.99%、コパイロット 99.9% | D | Designed only | Not started | — |
-| NFR-07 | 採点は決して LLM に依存しない。 | 採点は LLM に依存しない | P1 | Built | Not started | — |
+| NFR-07 | 採点は決して LLM に依存しない。 | 採点は LLM に依存しない | P1 | Built | In progress | The scoring path loads no LLM, language-model or ingestion code: [test_scoring.py](../tests/scoring/test_scoring.py); LLM outage test in the P1 block |
 | NFR-08 | セキュリティ ‖ プロンプト、embedding、ログに、平文のカードデータや口座データがない。 | プロンプト・embedding・ログに平文のカード・口座データなし | P0 | Built | Not started | — |
 | NFR-09 | RBAC（役割ベースのアクセス制御） | 役割ベースのアクセス制御 | P1 | Built | Not started | — |
 | NFR-10 | 特権操作は承認され、監査される。 | 特権操作は承認され、監査される | P0 | Built | Not started | — |
@@ -271,8 +271,8 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | SCH-05 | card_token / bin / last4 ‖ string ‖ トークン化したカード（PAN の全桁は決して持たない） | 取引: トークン化したカード（PAN の全桁は持たない） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py); [test_database.py](../tests/db/test_database.py) |
 | SCH-06 | customer_id / merchant_id ‖ string ‖ 仮名化した当事者 | 取引: 仮名化した顧客と加盟店 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
 | SCH-07 | device_id / ip ‖ string ‖ 端末とネットワークの識別子（機密） | 取引: 端末と IP（機密） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
-| SCH-08 | fraud_score / reason_codes ‖ float / list ‖ スコアと説明 | 取引: スコアと理由コード | P0 | Built | Not started | — |
-| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | Not started | — |
+| SCH-08 | fraud_score / reason_codes ‖ float / list ‖ スコアと説明 | 取引: スコアと理由コード | P0 | Built | Built | [0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql) |
+| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | In progress | Labels stay in files outside the database; used by training and evaluation only (step 4b) |
 | SCH-10 | dispute_id ‖ string ‖ 異議の一意な識別子 | 異議: 異議 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-11 | txn_id ‖ string ‖ 異議の対象の取引 | 異議: 対象の取引 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-12 | reason_code ‖ string ‖ ネットワークの理由コード（例: 商品が届いていない） | 異議: ネットワークの理由コード | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |

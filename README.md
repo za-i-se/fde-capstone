@@ -3,7 +3,7 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built. The worker scores every transaction with rules and a model and attaches reason codes (step 4a; the trained model and its evaluation follow in 4b); see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
@@ -16,7 +16,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compos
 make setup   # install dependencies, create .env with generated secrets (two database passwords, token key, vault key)
 make migrate # start PostgreSQL and create the tables, the vault schema and the application role
 make ingest  # after `make data`: protect everything; store disputes, logs and complaints; publish transactions to Redpanda (about four minutes)
-make worker  # store the transactions waiting on the stream
+make worker  # score and store the transactions waiting on the stream; raise alerts
 make test    # lint, then run the test suite
 make up      # build the image and start the local stack (PostgreSQL, Redpanda, worker, API)
 curl http://127.0.0.1:8000/health

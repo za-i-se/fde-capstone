@@ -67,8 +67,8 @@ Every requirement in the assignment brief ([brief.pdf](brief/brief.pdf)) has one
 | ING-09 | customer complaints and emails (text and EML), | 取り込み: EML 形式のメール | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); [readers.py](../src/riskcopilot/ingestion/readers.py) decodes the mail first |
 | ING-10 | and risk policy documents (PDF), | 取り込み: リスクポリシーの PDF | P2 | Built | Built | [readers.py](../src/riskcopilot/ingestion/readers.py), [documents.py](../src/riskcopilot/ingestion/documents.py), [test_documents.py](../tests/ingestion/test_documents.py) |
 | ING-11 | normalised into common event and document models. | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | Built | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py), [test_transactions.py](../tests/ingestion/test_transactions.py), [test_documents.py](../tests/ingestion/test_documents.py) |
-| FRD-01 | Real-time fraud scoring combining rules and a classical ML model, | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Not started | — |
-| FRD-02 | with reason codes for every score. | すべてのスコアに理由コード | P0 | Built | Not started | — |
+| FRD-01 | Real-time fraud scoring combining rules and a classical ML model, | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | In progress | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); scored in the worker ([test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)); trained model and evaluation in step 4b |
+| FRD-02 | with reason codes for every score. | すべてのスコアに理由コード | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); the database refuses a score without a reason code ([0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql), [test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)) |
 | COR-01 | Alert correlation: group alerts into cases | アラートをケースにまとめる | P0 | Built | Not started | — |
 | COR-02 | and link accounts, cards, devices, IPs and merchants into a graph to detect fraud rings. | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | Not started | — |
 | DSP-01 | Dispute copilot: classify chargeback reason codes, | チャージバックの理由コードを分類 | P2 | Built | Not started | — |
@@ -219,12 +219,12 @@ Targets marked `Designed only` are addressed in the architecture document and re
 |---|---|---|---|---|---|---|
 | NFR-00 | These are production design targets. Address all of them in the design; test what you can and report results honestly. | 本番の設計目標。すべて設計で扱い、測れるものは測り、正直に報告する | RUB | Document | Not started | — |
 | NFR-01 | Throughput ‖ 25 million transactions/day; 10,000 TPS peak during sale events | 処理量: 1日 2,500 万件、ピーク 10,000 TPS | D | Designed only | Not started | — |
-| NFR-02 | Latency ‖ Fraud score within 100 ms (P99); | 遅延: 不正スコアは 100 ms 以内（P99） | D | Partial | Not started | — |
+| NFR-02 | Latency ‖ Fraud score within 100 ms (P99); | 遅延: 不正スコアは 100 ms 以内（P99） | D | Partial | In progress | Computing one score: P50 0.019 ms, P99 0.034 ms on a laptop, without the database ([scoring-latency.json](evidence/scoring-latency.json)); end-to-end latency under load in the P1 block |
 | NFR-03 | case creation within 30 seconds of the first alert; | 遅延: 最初のアラートから 30 秒以内にケース作成 | D | Partial | Not started | — |
 | NFR-04 | copilot answer within 8 seconds (P95) | 遅延: コパイロットの回答は 8 秒以内（P95） | D | Partial | Not started | — |
 | NFR-05 | Scale ‖ 40,000 merchants; 120+ alert types; 6,000 disputes/week; 300 concurrent analysts | 規模: 加盟店 4 万、アラート 120 種以上、異議 週 6,000 件、同時 300 人 | D | Designed only | Not started | — |
 | NFR-06 | Availability ‖ 99.99% for scoring; copilot 99.9%; | 可用性: 採点 99.99%、コパイロット 99.9% | D | Designed only | Not started | — |
-| NFR-07 | scoring never depends on the LLM | 採点は LLM に依存しない | P1 | Built | Not started | — |
+| NFR-07 | scoring never depends on the LLM | 採点は LLM に依存しない | P1 | Built | In progress | The scoring path loads no LLM, language-model or ingestion code: [test_scoring.py](../tests/scoring/test_scoring.py); LLM outage test in the P1 block |
 | NFR-08 | Security ‖ No clear card or account data in prompts, embeddings or logs; | プロンプト・embedding・ログに平文のカード・口座データなし | P0 | Built | Not started | — |
 | NFR-09 | RBAC; | 役割ベースのアクセス制御 | P1 | Built | Not started | — |
 | NFR-10 | approved and audited privileged actions; | 特権操作は承認され、監査される | P0 | Built | Not started | — |
@@ -271,8 +271,8 @@ Targets marked `Designed only` are addressed in the architecture document and re
 | SCH-05 | card_token / bin / last4 ‖ string ‖ Tokenised card (never the full PAN) | 取引: トークン化したカード（PAN の全桁は持たない） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py); [test_database.py](../tests/db/test_database.py) |
 | SCH-06 | customer_id / merchant_id ‖ string ‖ Pseudonymised parties | 取引: 仮名化した顧客と加盟店 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
 | SCH-07 | device_id / ip ‖ string ‖ Device and network identifiers (sensitive) | 取引: 端末と IP（機密） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
-| SCH-08 | fraud_score / reason_codes ‖ float / list ‖ Score and explanation | 取引: スコアと理由コード | P0 | Built | Not started | — |
-| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ Ground-truth labels (evaluation only) | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | Not started | — |
+| SCH-08 | fraud_score / reason_codes ‖ float / list ‖ Score and explanation | 取引: スコアと理由コード | P0 | Built | Built | [0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql) |
+| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ Ground-truth labels (evaluation only) | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | In progress | Labels stay in files outside the database; used by training and evaluation only (step 4b) |
 | SCH-10 | dispute_id ‖ string ‖ Unique dispute identifier | 異議: 異議 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-11 | txn_id ‖ string ‖ Disputed transaction | 異議: 対象の取引 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-12 | reason_code ‖ string ‖ Network reason code (e.g. goods not received) | 異議: ネットワークの理由コード | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
