@@ -10,7 +10,7 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0002](0002-modular-monolith-two-processes.md) | One codebase, two processes: scoring worker and API | Accepted |
 | [0003](0003-postgresql-system-of-record.md) | PostgreSQL as the system of record; managed service on Azure | Accepted |
 | [0004](0004-redpanda-event-stream.md) | Redpanda (Kafka API) as the event stream | Accepted |
-| [0005](0005-single-llm-gateway-module.md) | Every LLM and embedding call goes through one gateway module | Accepted (library to be confirmed) |
+| [0005](0005-single-llm-gateway-module.md) | Every LLM and embedding call goes through one gateway module | Superseded by 0015 (embeddings: 0014) |
 | [0006](0006-docker-compose-local-stack.md) | Docker Compose is the local stack and the unit of failure testing | Accepted |
 | [0007](0007-keyed-hash-tokens-and-vault.md) | Tokens are keyed hashes; a vault holds only what must be unmasked; card numbers are not stored | Accepted |
 | [0008](0008-presidio-for-names-rules-for-the-rest.md) | Free text is protected by rules first; Presidio finds names; replacement is our own | Accepted |
@@ -20,5 +20,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0012](0012-logistic-regression-with-rules-and-alert-threshold.md) | Fraud score = rules plus a logistic regression kept as JSON; threshold from an agreed alert budget | Accepted |
 | [0013](0013-cases-and-rings-through-conspicuous-links.md) | One open case per customer; rings through conspicuous links; family tokens keep look-alike links | Accepted |
 | [0014](0014-hybrid-search-local-embeddings-vectors-without-text.md) | Hybrid search (full-text and vectors merged by rank) with a local embedding model; the vector database holds no text | Accepted |
+| [0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md) | One LLM gateway on the provider's SDK; the model writes claims, code checks them against their sources and writes the letter | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

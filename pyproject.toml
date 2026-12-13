@@ -10,6 +10,7 @@ dependencies = [
     "en-core-web-sm",
     "fastapi>=0.168.0",
     "fastembed>=0.9.1",
+    "openai>=3.68.0",
     "pdfplumber>=0.11.11",
     "phonenumbers>=9.0.45",
     "presidio-analyzer>=2.2.366",

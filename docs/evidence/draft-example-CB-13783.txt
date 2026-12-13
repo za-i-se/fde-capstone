@@ -1,0 +1,21 @@
+Representment for dispute CB-13783
+Card network A, reason code F10 (Fraud: card-absent transaction not authorised by the cardholder); category: fraud_unauthorised
+Disputed amount: 1217.57 INR. Response due: 2026-12-09.
+
+On behalf of Taneja-Swamy (M-20343) we contest this chargeback on the following grounds.
+
+1. The support log records that order ORD-6760996 was placed through the customer's registered account. [evidence:EV-69328]
+2. The support log records no password reset in the 30 days before the order was placed. [evidence:EV-69328]
+3. The disputed order was recorded at checkout on device DEV_xxf2vvsbqtqz7sjk, which had been seen on the customer account before. [evidence:EV-25041; evidence:EV-44179]
+4. The account record shows an earlier order on 22 Nov 2026 10:41 UTC, payment reference T-0040761, for Rs. 149,771.07, made on the same device DEV_xxf2vvsbqtqz7sjk. [evidence:EV-44179]
+5. The customer history records 10 earlier purchases by this customer, including 1 earlier purchase at this merchant. [record:customer_history]
+6. The customer history records 0 earlier refunds to this customer. [record:customer_history]
+7. The order confirmation identifies order ORD-6760996, payment reference T-0044285, dated 24 Nov 2026 08:32 UTC, for Rs. 1,217.57. [evidence:EV-25041]
+
+Sources cited:
+- evidence:EV-69328: merchant evidence, merchant notes, read by pdf
+- evidence:EV-25041: merchant evidence, order confirmation, read by pdf
+- evidence:EV-44179: merchant evidence, customer history, read by pdf
+- record:customer_history: our record of the customer's earlier payments
+
+DRAFT for review by a dispute analyst. Not sent.

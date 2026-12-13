@@ -1,0 +1,21 @@
+Representment for dispute CB-77812
+Card network A, reason code C20 (Goods or services not received); category: goods_not_received
+Disputed amount: 17900.01 INR. Response due: 2026-12-05.
+
+On behalf of Chaudhry Inc (M-20025) we contest this chargeback on the following grounds.
+
+1. Kestrel Couriers recorded the parcel as delivered on 16 Nov 2026 18:56 to NAM_jviwysfy2aosuff2 at ADR_25b37ikbmt6buiec, with a signature captured on the courier's device. [evidence:EV-83449]
+2. The courier's record says the parcel was handed over at the delivery address to NAM_jviwysfy2aosuff2, whose phone number matches the recipient phone on the order confirmation. [evidence:EV-83449; evidence:EV-95392]
+3. The order confirmation ties order ORD-1950417 to payment reference T-0023071, dated 12 Nov 2026 22:42 UTC, for Rs. 17,900.01 and lists the items purchased. [evidence:EV-95392]
+4. The customer reported that the order had not arrived at 16 Nov 2026 04:16 UTC, before the courier's recorded delivery time of 16 Nov 2026 18:56. [evidence:EV-35591; evidence:EV-83449]
+5. On 18 Nov 2026 18:07 UTC, the merchant offered to open a trace with the courier and the customer said they had already contacted their bank. [evidence:EV-35591]
+6. The customer account record says the device used for the disputed order had been seen on the account before, and the transaction record lists a fraud score of 0.072203 (band: none). [evidence:EV-51892; record:transaction]
+
+Sources cited:
+- evidence:EV-83449: merchant evidence, delivery proof, read by pdf
+- evidence:EV-95392: merchant evidence, order confirmation, read by pdf
+- evidence:EV-35591: merchant evidence, merchant notes, read by pdf
+- evidence:EV-51892: merchant evidence, customer history, read by pdf
+- record:transaction: our record of the disputed transaction
+
+DRAFT for review by a dispute analyst. Not sent.

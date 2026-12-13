@@ -24,7 +24,8 @@ from riskcopilot.stream.memory import InMemoryBroker
 TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
 VAULT_KEY = bytes(range(32))
 TABLES = (
-    "chunks, ring_transactions, ring_members, ring_links, rings, alerts, scores, cases, security_events, "
+    "drafts, llm_calls, chunks, ring_transactions, ring_members, ring_links, rings, alerts, scores, cases, "
+    "security_events, "
     "rejected_records, ingestion_runs, token_masks, documents, log_events, disputes, transactions, "
     "reason_codes, merchants, vault.entries"
 )

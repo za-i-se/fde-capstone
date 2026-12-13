@@ -3,6 +3,8 @@
     uv run python -m riskcopilot.disputes queue            # at risk: overdue or due within 48 hours
     uv run python -m riskcopilot.disputes queue --all      # the whole queue
     uv run python -m riskcopilot.disputes evidence CB-77812
+    uv run python -m riskcopilot.disputes draft CB-77812        # with the configured model
+    uv run python -m riskcopilot.disputes draft CB-77812 --fake # with the stand-in model
 
 異議のコマンドラインの入口: 作業キューと、異議1件の証拠の一式。
 """
@@ -17,8 +19,12 @@ import psycopg
 from riskcopilot.config import get_settings
 from riskcopilot.db.connection import app_conninfo
 from riskcopilot.disputes.deadlines import at_risk, now_for, work_queue
+from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.disputes.evidence import assemble
+from riskcopilot.llm.gateway import build_gateway
 from riskcopilot.log_safety import install_log_redaction
+from riskcopilot.retrieval.__main__ import build
+from riskcopilot.retrieval.search import Retriever
 
 logger = logging.getLogger("riskcopilot.disputes")
 
@@ -35,10 +41,15 @@ def main() -> None:
     queue.add_argument("--limit", type=int, default=25)
     evidence = commands.add_parser("evidence", help="the evidence pack of one dispute")
     evidence.add_argument("dispute_id")
+    draft = commands.add_parser("draft", help="draft the representment of one dispute, with cited sources")
+    draft.add_argument("dispute_id")
+    draft.add_argument("--fake", action="store_true", help="use the stand-in model (no network, no cost)")
     args = parser.parse_args()
 
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     settings = get_settings()
     now = now_for(settings)
     with psycopg.connect(app_conninfo(settings)) as connection:
@@ -60,6 +71,17 @@ def main() -> None:
                     if item.evidence_complete
                     else "missing: " + ", ".join(item.missing_evidence),
                 )
+            return
+        if args.command == "draft":
+            index, embedder = build(settings)
+            gateway = build_gateway(settings, fake=args.fake)
+            result = draft_representment(connection, args.dispute_id, gateway, Retriever(index, embedder))
+            connection.commit()
+            logger.info("status: %s%s", result.status, f" (model: {result.model})" if result.model else "")
+            for line in [result.message, *result.notes, "", result.letter]:
+                logger.info("%s", line)
+            for claim in result.dropped:
+                logger.info("dropped: %s -> %s %s", claim.text, claim.reason, list(claim.unsupported))
             return
         pack = assemble(connection, args.dispute_id)
     summary = {

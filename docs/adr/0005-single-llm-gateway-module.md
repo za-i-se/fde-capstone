@@ -1,6 +1,6 @@
 # ADR 0005: Every LLM and embedding call goes through one gateway module
 
-- Status: Accepted in principle (2026-12-12). The library inside the module is confirmed at step 6, before the first real LLM call.
+- Status: Superseded (2026-12-13) by [ADR 0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md), which keeps the single gateway and replaces the LiteLLM SDK by the provider's SDK; embeddings are computed locally ([ADR 0014](0014-hybrid-search-local-embeddings-vectors-without-text.md)). Originally: accepted in principle (2026-12-12), the library to be confirmed at step 6.
 - Requirements: LEAK-01, LEAK-02, RES-01, RES-02, OBS-01, OBS-02, OBS-04, TOK-01
 
 ## Context
@@ -27,4 +27,4 @@ Option 3. No other module may import an LLM or embedding client. The in-house la
 
 ## Where in the code
 
-Not built yet. The gateway module is added in step 6, before the first LLM call; this section is filled in then.
+See [ADR 0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md): the gateway is [src/riskcopilot/llm/gateway.py](../../src/riskcopilot/llm/gateway.py).

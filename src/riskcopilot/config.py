@@ -72,6 +72,14 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_cache_dir: Path = Path(".cache/embedding-models")
 
+    # The language model. The key is read from the environment or `.env` and never written anywhere
+    # else. Without a key the copilot still answers, in degraded mode. Tests and CI use a stand-in.
+    # 言語モデル。鍵は、環境変数か `.env` から読み、ほかのどこにも書かない。鍵がなくても、コパイロットは
+    # 劣化モードで答える。テストと CI は、代役を使う。
+    openai_api_key: SecretStr | None = None
+    llm_model: str = "gpt-6-luna"
+    llm_timeout_seconds: float = 30.0
+
 
 @lru_cache
 def get_settings() -> Settings:

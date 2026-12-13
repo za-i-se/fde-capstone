@@ -76,7 +76,8 @@ def labels(out):
 
 
 TABLES = [
-    "chunks", "ring_transactions", "ring_members", "ring_links", "rings", "alerts", "scores", "cases",
+    "drafts", "llm_calls", "chunks", "ring_transactions", "ring_members", "ring_links", "rings", "alerts",
+    "scores", "cases",
     "security_events", "rejected_records", "ingestion_runs", "token_masks", "documents", "log_events",
     "disputes", "transactions", "reason_codes", "merchants", "vault.entries",
 ]  # fmt: skip
