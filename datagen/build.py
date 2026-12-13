@@ -13,7 +13,8 @@ Output (default: data/generated/, git-ignored because it contains clear sensitiv
     manifest.json               configuration, row counts and file hashes (same seed, same hashes)
 
 and, linked to the transactions: chargebacks_network_a.csv and chargebacks_network_b.xml (disputes),
-device_gateway_logs.jsonl (logs), complaints/complaints_text.jsonl and complaints/eml/ (complaints).
+device_gateway_logs.jsonl (logs), complaints/complaints_text.jsonl and complaints/eml/ (complaints),
+evidence/ (merchant evidence as PDFs and scanned images, with uploads.csv) and policies/ (PDFs).
 
 データセットを組み立てる（実行のしかたは上のコマンド）。
 
@@ -27,7 +28,8 @@ device_gateway_logs.jsonl (logs), complaints/complaints_text.jsonl and complaint
     manifest.json               設定、件数、ファイルのハッシュ（同じ seed なら同じハッシュ）
 
 取引にひもづくものとして、chargebacks_network_a.csv と chargebacks_network_b.xml（異議）、
-device_gateway_logs.jsonl（ログ）、complaints/complaints_text.jsonl と complaints/eml/（苦情）も書く。
+device_gateway_logs.jsonl（ログ）、complaints/complaints_text.jsonl と complaints/eml/（苦情）、
+evidence/（加盟店の証拠。PDF とスキャン画像、uploads.csv つき）、policies/（PDF）も書く。
 """
 
 import argparse
@@ -55,8 +57,10 @@ from datagen.disputes import (
     write_network_b_xml,
 )
 from datagen.entities import apply_decoys, build_beneficiaries, build_customers, build_merchants
+from datagen.evidence import evidence_file_labels, make_evidence, write_evidence
 from datagen.logs import load_system_logs, make_log_events, synthetic_system_logs
 from datagen.paysim import load_paysim, synthetic_base
+from datagen.policies import make_policies, write_policies
 from datagen.rings import PATTERNS, make_rings
 from datagen.transactions import enrich_base, make_refund_abuse, make_refunds
 
@@ -89,8 +93,8 @@ def generate(
     In: the configuration, the base rows (PaySim, or the stand-in), the system log lines (Loghub)
     and the source complaints (CFPB). A stand-in is made for the last two when none are given.
     Out: a dict: `batch` and `stream` (raw transactions), `labels`, `merchants`, `canary_customers`,
-    `disputes`, `log_events`, `log_labels`, `log_secrets`, `complaints`, `complaint_labels` and
-    `complaint_secrets`.
+    `disputes`, `log_events`, `log_labels`, `log_secrets`, `complaints`, `complaint_labels`,
+    `complaint_secrets`, `evidence` (rendered documents), `dispute_evidence` and `policies`.
 
     Each source after the transactions draws from a random stream of its own. Adding or changing
     one source therefore never changes the files of another.
@@ -101,7 +105,7 @@ def generate(
     元になる苦情（CFPB）。あとの2つは、渡さなければ代用データを作る。
     出力: 辞書。`batch` と `stream`（生の取引）、`labels`、`merchants`、`canary_customers`、
     `disputes`、`log_events`、`log_labels`、`log_secrets`、`complaints`、`complaint_labels`、
-    `complaint_secrets`。
+    `complaint_secrets`、`evidence`（描画ずみの文書）、`dispute_evidence`、`policies`。
 
     取引よりあとのソースは、それぞれ専用の乱数の列を使う。
     そのため、あるソースを足したり変えたりしても、ほかのソースのファイルは変わらない。
@@ -200,6 +204,9 @@ def generate(
     complaints, complaint_labels, complaint_secrets = make_complaints(
         complaint_sources, with_labels, disputes, customers, merchants, cfg, complaint_rng
     )
+    evidence, dispute_evidence = make_evidence(
+        disputes, with_labels, customers, merchants, cfg, np.random.default_rng([cfg.seed, 6])
+    )
     return {
         "batch": raw[~is_stream].reset_index(drop=True),
         "stream": raw[is_stream].reset_index(drop=True),
@@ -213,6 +220,9 @@ def generate(
         "complaints": complaints,
         "complaint_labels": complaint_labels,
         "complaint_secrets": complaint_secrets,
+        "evidence": evidence,
+        "dispute_evidence": dispute_evidence,
+        "policies": make_policies(),
     }
 
 
@@ -360,10 +370,26 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
     complaint_labels = data["complaint_labels"]
     complaint_labels.to_csv(out / "labels" / "complaints_labels.csv", index=False)
 
+    # Merchant evidence: the files, the list of uploads, and three label files. `evidence_text.jsonl`
+    # holds the words printed in each file: the ground truth for text extraction and OCR.
+    # 加盟店の証拠: ファイル、アップロードの一覧、正解ラベル3つ。`evidence_text.jsonl` には
+    # 各ファイルに印刷した言葉が入る。テキスト抽出と OCR の正解になる。
+    evidence = data["evidence"]
+    evidence_text = write_evidence(evidence, out / "evidence")
+    file_labels = evidence_file_labels(evidence)
+    file_labels.to_csv(out / "labels" / "evidence_files.csv", index=False)
+    data["dispute_evidence"].to_csv(out / "labels" / "dispute_evidence.csv", index=False)
+    with open(out / "labels" / "evidence_text.jsonl", "w", encoding="utf-8") as f:
+        for document in evidence:
+            f.write(json.dumps({"file_name": document["file_name"], "text": document["text"]}) + "\n")
+    write_policies(data["policies"], out / "policies")
+
     # Canaries: record each value together with the files it really appears in.
-    # (For the emails this is the folder: the search runs over their decoded text.)
+    # (For emails and evidence this is a group of files: the search runs over the text a reader
+    # sees, because a mail file encodes its lines and a scanned image holds no text at all.)
     # 機密値: 値ごとに、実際にその値が現れるファイルを記録する。
-    # （メールはフォルダ単位で記録する。検索は、復号した文章に対して行う。）
+    # （メールと証拠はファイルのまとまりで記録する。検索は、読む人に見える文章に対して行う。
+    # メールのファイルは行を符号化していて、スキャン画像には文字のデータがそもそもないため。）
     files = [
         "transactions.csv",
         "transactions_stream.jsonl",
@@ -371,8 +397,8 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
         "chargebacks_network_b.xml",
         "device_gateway_logs.jsonl",
     ]
-    text = {name: (out / name).read_text(encoding="utf-8") for name in files} | complaint_text
-    files += list(complaint_text)
+    text = {name: (out / name).read_text(encoding="utf-8") for name in files} | complaint_text | evidence_text
+    files += [*complaint_text, *evidence_text]
     known_values = [
         {"type": kind, "value": str(customer[column]), "customer_ref": customer["customer_ref"]}
         for customer in data["canary_customers"].to_dict(orient="records")
@@ -422,8 +448,26 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
             .value_counts()
             .sort_index()
             .to_dict(),
+            "evidence_files": len(file_labels),
+            "evidence_by_type": file_labels["doc_type"].value_counts().sort_index().to_dict(),
+            "evidence_by_format": file_labels["format"].value_counts().sort_index().to_dict(),
+            "evidence_prompt_injections": int((file_labels["planted"] == "prompt_injection").sum()),
+            "evidence_full_card_numbers": int(file_labels["full_pan"].sum()),
+            "disputes_with_evidence": int((data["dispute_evidence"]["available_evidence"] != "").sum()),
+            "disputes_with_complete_evidence": int(
+                (
+                    (data["dispute_evidence"]["available_evidence"] != "")
+                    & data["dispute_evidence"]["complete"]
+                ).sum()
+            ),
+            "policies": len(data["policies"]),
         },
-        "contains_clear_sensitive_data": files + ["canaries.json", "reference/merchants.csv"],
+        "contains_clear_sensitive_data": [
+            *files,
+            "canaries.json",
+            "reference/merchants.csv",
+            "labels/evidence_text.jsonl",
+        ],
         "sha256": {
             str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(out.rglob("*"))
