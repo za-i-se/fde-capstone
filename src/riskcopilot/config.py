@@ -13,7 +13,7 @@ Secrets are never given a default value here.
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import AwareDatetime, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = "local"  # local | ci | staging
+
+    # "Now" for everything that depends on the current time (deadlines, queues). Unset: the real
+    # time. The generated dataset is built around a fixed moment, 2026-12-02T00:00:00Z; setting
+    # APP_NOW to it makes the deadlines of the demo data meaningful on any day.
+    # 現在時刻に左右されるもの（期限、キュー）のための「今」。未設定なら、本当の時刻。
+    # 生成したデータセットは、決まった時点（2026-12-02T00:00:00Z）を中心に作ってある。APP_NOW を
+    # それにすると、デモのデータの期限が、いつ動かしても意味を持つ。
+    app_now: AwareDatetime | None = None
 
     # Keys of the protection layer. `SecretStr` keeps them out of logs and error messages.
     # They are optional here so that parts which do not protect data (the health check) start

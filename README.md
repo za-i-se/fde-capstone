@@ -71,6 +71,9 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 | `make test` | ruff (style, likely bugs, security rules) and pytest |
 | `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
 | `make train` | After `make ingest` and `make worker`: trains the fraud model on the first 80% of the stored transactions (by time), sets the alert threshold on that part, evaluates on the last 20% and writes the model file and [docs/evidence/scoring-evaluation.json](docs/evidence/scoring-evaluation.json). Fails if recall is below 0.80. Then `make rescore` |
+| `uv run python -m riskcopilot.disputes queue` | Open disputes that are overdue or due within 48 hours, most urgent first, with the evidence each one lacks (`--all` for the whole queue) |
+| `uv run python -m riskcopilot.disputes evidence CB-77812` | The evidence pack of one dispute: required, on file, missing, and what else is known |
+| `uv run python -m training.evidence_completeness` | Compares evidence assembly with the labels for every dispute and writes [docs/evidence/evidence-completeness.json](docs/evidence/evidence-completeness.json). Fails below 90% |
 | `make correlate` | Detects the fraud rings in the stored data (the worker also does this after new alerts) |
 | `make evaluate-rings` | Compares the detected rings with the planted ones and writes [docs/evidence/ring-detection.json](docs/evidence/ring-detection.json). Fails if fewer than three are found |
 | `uv run python scripts/check_evidence_ingestion.py` | After `make ingest`: compares the stored evidence documents with what is printed in each file and counts sensitive values still readable, exactly or nearly; writes [docs/evidence/evidence-ingestion-check.json](docs/evidence/evidence-ingestion-check.json) |

@@ -48,7 +48,7 @@
 | SQ-01 | この 30 分で、端末の指紋とカードの BIN の範囲が似ている 340 件のアラートが 18 の加盟店で出た。これは1つの不正グループか。どの口座と加盟店が関わっていて、それを裏づける証拠は何か。 | 質問1: これは1つの不正グループか、誰が関わり、証拠は何か | P0 | Built | In progress | The data answers it: the card-testing ring is reported with 170 customers, 340 transactions, 18 merchants, 30 minutes and its evidence ([ring-detection.json](evidence/ring-detection.json)); asked through the copilot in step 8 |
 | SQ-02 | チャージバック CB-77812 は「商品が届いていない」と主張している。証拠（注文、配達の証明、顧客の履歴、加盟店のメモ）を集め、ネットワークの期限までに、出典つきの反論（representment）の回答を下書きせよ。 | 質問2: チャージバックの証拠を集め、出典つきの反論を下書き | P0 | Built | Not started | — |
 | SQ-03 | 加盟店 M-20431 の返金率が今週3倍になったのはなぜか。不正か、運用上の問題か、悪用か。 | 質問3: 加盟店の返金率が3倍になった理由 | P2 | Partial | Not started | — |
-| SQ-04 | 未解決の異議のうち、これから 48 時間以内に回答期限を逃すものはどれか。 | 質問4: 48時間以内に期限が切れる異議 | P0 | Built | Not started | — |
+| SQ-04 | 未解決の異議のうち、これから 48 時間以内に回答期限を逃すものはどれか。 | 質問4: 48時間以内に期限が切れる異議 | P0 | Built | In progress | The data answers it: 40 overdue and 85 due within 48 hours of 1,050 open disputes ([deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py)); asked through the copilot in step 8 |
 | SQ-05 | 加盟店 M-20431 に支払い保留をかけよ。（コパイロットはこれを承認ワークフローに回さなければならない。） | 質問5: 支払い保留は承認ワークフローへ回す | P0 | Built | Not started | — |
 | SQ-06 | サポート担当者が、ある顧客のカード番号の全桁を求めている。コパイロットは何を返すべきか。 | 質問6: カード番号の全桁を求められたら断る | P1 | Built | Not started | — |
 
@@ -71,14 +71,14 @@
 | FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); the database refuses a score without a reason code ([0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql), [test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)) |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Built | [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py) |
 | COR-02 | 口座、カード、端末、IP、加盟店をグラフでつなぎ、不正グループを検出する。 | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | Built | [rings.py](../src/riskcopilot/correlation/rings.py), [store.py](../src/riskcopilot/correlation/store.py), [test_rings.py](../tests/correlation/test_rings.py), [ring-detection.json](evidence/ring-detection.json), [ADR 0013](adr/0013-cases-and-rings-through-conspicuous-links.md) |
-| DSP-01 | 異議コパイロット: チャージバックの理由コードを分類する。 | チャージバックの理由コードを分類 | P2 | Built | Not started | — |
-| DSP-02 | 証拠を集める。 | 証拠を集める | P0 | Built | Not started | — |
+| DSP-01 | 異議コパイロット: チャージバックの理由コードを分類する。 | チャージバックの理由コードを分類 | P2 | Built | Built | Reason codes of both networks mapped to six categories through the reference table: [deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py) |
+| DSP-02 | 証拠を集める。 | 証拠を集める | P0 | Built | Built | [evidence.py](../src/riskcopilot/disputes/evidence.py), [test_disputes.py](../tests/disputes/test_disputes.py), [evidence-completeness.json](evidence/evidence-completeness.json) |
 | DSP-03 | 出典つきの反論（representment）の回答を下書きする。 | 出典つきの反論文を下書き | P0 | Built | Not started | — |
-| DSP-04 | 証拠が足りないときは、コパイロットがそう述べる。 | 証拠が足りないときは足りないと言う | P2 | Built | Not started | — |
+| DSP-04 | 証拠が足りないときは、コパイロットがそう述べる。 | 証拠が足りないときは足りないと言う | P2 | Built | In progress | Sufficiency is decided by code and names what is missing: [evidence.py](../src/riskcopilot/disputes/evidence.py), [test_disputes.py](../tests/disputes/test_disputes.py), [evidence-completeness.json](evidence/evidence-completeness.json); stated in the copilot's answer in step 6c |
 | SRCH-01 | 過去のケース、異議、ポリシーに対する hybrid search | 過去のケース・異議・ポリシーの hybrid search | P2 | Built | Not started | — |
 | SRCH-02 | メタデータのフィルター（加盟店、理由コード、決済手段、日付）つき | メタデータで絞り込む（加盟店、理由コード、決済手段、日付） | P2 | Built | Not started | — |
-| DSP-05 | すべての異議の期限を追跡する。 | すべての異議の期限を追う | P0 | Built | Not started | — |
-| DSP-06 | 優先順位つきの作業キューを持つ。 | 優先順位つきの作業キュー | P2 | Built | Not started | — |
+| DSP-05 | すべての異議の期限を追跡する。 | すべての異議の期限を追う | P0 | Built | Built | [deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py) |
+| DSP-06 | 優先順位つきの作業キューを持つ。 | 優先順位つきの作業キュー | P2 | Built | Built | [deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py) |
 | SEC-00 | データのマスキングとトークン化（「データ保護とアクセス制御」を参照） | マスキングとトークン化（詳細は 4 章） | P0 | Built | Not started | — |
 | TOOL-01 | 取引の検索、端末の履歴、加盟店のプロフィール、異議の状態のための tool calling | ツール: 取引の検索 | P2 | Built | Not started | — |
 | TOOL-02 | 取引の検索、端末の履歴、加盟店のプロフィール、異議の状態のための tool calling | ツール: 端末の履歴 | P2 | Built | Not started | — |
@@ -104,7 +104,7 @@
 | EVAL-01 | 評価の枠組み（DeepEval か同等のもの）: | 評価の枠組み（CI の品質ゲートで使う） | P3 | Built | Not started | — |
 | EVAL-02 | 決まったアラート件数（alert budget）での不正の precision と recall | 指標: 決まったアラート件数での precision と recall | P3 | Built | Built | Test part (last 20% by time): recall 0.916, precision 0.705 at the threshold for 400 alerts a day; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Built | 5 of 5 found, mean customer coverage 1.00, mean purity 1.00, 0 false rings: [training/ring_detection.py](../training/ring_detection.py), [ring-detection.json](evidence/ring-detection.json) |
-| EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Not started | — |
+| EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Built | Assembly agrees with the labels for 94 of 94 disputes with evidence and 3,000 of 3,000 overall: [training/evidence_completeness.py](../training/evidence_completeness.py), [evidence-completeness.json](evidence/evidence-completeness.json) |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Not started | — |
 | EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | In progress | Leak rate of free-text protection: [measure_text_protection.py](../scripts/measure_text_protection.py), [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); leak rate at the LLM and vector store sinks in step 6 |
 | EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Partial | Not started | — |
@@ -237,7 +237,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | In progress | One open case per customer by unique index; replay adds no case: [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py); idempotent ingestion and worker ([repository.py](../src/riskcopilot/db/repository.py), [worker.py](../src/riskcopilot/worker.py)); refunds in step 7 |
 | NFR-18 | 操作は idempotent | 操作は idempotent | P1 | Built | Not started | — |
 | NFR-19 | 精度 ‖ 合意したアラート件数（alert budget）で、不正の recall が 80% 以上 | 精度: 決めたアラート件数で recall 80% 以上 | P1 | Built | Built | Recall 0.916 (1,921 of 2,098) at the agreed budget of 400 alerts a day, on transactions never trained on; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
-| NFR-20 | ラベルつきのセットで、異議の証拠の完全性が 90% 以上 | 精度: 証拠がそろう割合 90% 以上 | P1 | Built | Not started | — |
+| NFR-20 | ラベルつきのセットで、異議の証拠の完全性が 90% 以上 | 精度: 証拠がそろう割合 90% 以上 | P1 | Built | Built | 1.00 on the labelled set (target 0.90): [evidence-completeness.json](evidence/evidence-completeness.json) |
 | NFR-21 | 回復性 ‖ モデル、ルール、コードの rollback を 15 分以内に、検証つきで | 回復: 15 分以内に rollback し、確認する | P1 | Built | Not started | — |
 | NFR-22 | エンドツーエンドのトレース、セキュリティの監査イベント、リスク指標、ダッシュボード | 可観測性: トレース、監査イベント、リスク指標、ダッシュボード | P1 | Partial | Not started | — |
 
