@@ -77,10 +77,17 @@ POLICY_VALUES = {
     # 返金の悪用: この期間内に、1人の顧客が1つの加盟店から受けた返金がこの件数。
     "refund_abuse_refunds": 4,
     "refund_abuse_days": 30,
-    # A fraud ring is reported when this many alerts share an entity within the window.
-    # この時間内に、この件数のアラートが同じ対象を共有していたら、不正グループとして報告する。
-    "ring_min_alerts": 10,
-    "ring_window_hours": 24,
+    # Fraud rings: the links that join customers, and how many customers make a ring. The numbers
+    # are those of the code (src/riskcopilot/correlation/rings.py); a test keeps the two equal.
+    # 不正グループ: 顧客を結ぶつながりと、何人でグループとするか。数字は、コード
+    # （src/riskcopilot/correlation/rings.py）のものと同じ。テストで、2つが等しいことを保つ。
+    "ring_min_customers": 5,
+    "ring_shared_device_customers": 4,
+    "ring_shared_device_days": 7,
+    "ring_mule_senders": 10,
+    "ring_mule_days": 7,
+    "ring_contact_family_customers": 5,
+    "ring_device_family_devices": 3,
     # Alert bands of the risk score (0 to 1). The review threshold is the one in the model file
     # (src/riskcopilot/scoring/fraud_model.json); a test keeps the two equal.
     # リスクスコア（0〜1）のアラートの区分。見直しのしきい値は、モデルのファイル

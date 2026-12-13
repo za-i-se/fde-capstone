@@ -1,0 +1,121 @@
+{
+  "planted_rings": 5,
+  "rings_found": 5,
+  "required_by_the_brief": 3,
+  "requirement_met": true,
+  "detected_rings": 5,
+  "false_rings": 0,
+  "false_ring_ids": [],
+  "legitimate_shared_use_transactions": {
+    "of": 979,
+    "inside_a_ring": 0
+  },
+  "mean_customer_coverage": 1.0,
+  "mean_purity": 0.9961,
+  "planted": {
+    "R1": {
+      "customers": 60,
+      "transactions": 150,
+      "detected_ring": "RING-5e7f64a8ca",
+      "found": true,
+      "customer_coverage": 1.0,
+      "transaction_coverage": 1.0,
+      "purity": 1.0,
+      "fragments": 1
+    },
+    "R2": {
+      "customers": 170,
+      "transactions": 340,
+      "detected_ring": "RING-97ec3f5705",
+      "found": true,
+      "customer_coverage": 1.0,
+      "transaction_coverage": 1.0,
+      "purity": 1.0,
+      "fragments": 1
+    },
+    "R3": {
+      "customers": 90,
+      "transactions": 150,
+      "detected_ring": "RING-fa17260bdc",
+      "found": true,
+      "customer_coverage": 1.0,
+      "transaction_coverage": 1.0,
+      "purity": 0.9804,
+      "fragments": 1
+    },
+    "R4": {
+      "customers": 120,
+      "transactions": 200,
+      "detected_ring": "RING-116190ff6d",
+      "found": true,
+      "customer_coverage": 1.0,
+      "transaction_coverage": 1.0,
+      "purity": 1.0,
+      "fragments": 1
+    },
+    "R5": {
+      "customers": 50,
+      "transactions": 150,
+      "detected_ring": "RING-545f7fbdd7",
+      "found": true,
+      "customer_coverage": 1.0,
+      "transaction_coverage": 1.0,
+      "purity": 1.0,
+      "fragments": 1
+    }
+  },
+  "detected": [
+    {
+      "ring_id": "RING-fa17260bdc",
+      "customers": 93,
+      "transactions": 153,
+      "alerts": 153,
+      "merchants": 7,
+      "links": {
+        "mule_beneficiary": 3
+      }
+    },
+    {
+      "ring_id": "RING-545f7fbdd7",
+      "customers": 50,
+      "transactions": 150,
+      "alerts": 0,
+      "merchants": 10,
+      "links": {
+        "contact_family": 2
+      }
+    },
+    {
+      "ring_id": "RING-5e7f64a8ca",
+      "customers": 60,
+      "transactions": 150,
+      "alerts": 127,
+      "merchants": 12,
+      "links": {
+        "shared_device": 8
+      }
+    },
+    {
+      "ring_id": "RING-116190ff6d",
+      "customers": 120,
+      "transactions": 200,
+      "alerts": 196,
+      "merchants": 1,
+      "links": {
+        "shared_device": 5
+      }
+    },
+    {
+      "ring_id": "RING-97ec3f5705",
+      "customers": 170,
+      "transactions": 340,
+      "alerts": 319,
+      "merchants": 18,
+      "links": {
+        "device_family": 1,
+        "shared_device": 12,
+        "declines_burst": 1
+      }
+    }
+  ]
+}

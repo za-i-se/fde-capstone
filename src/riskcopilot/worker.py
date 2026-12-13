@@ -43,12 +43,14 @@ dead-letter のトピックに出して、数える。
 import argparse
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psycopg
 from pydantic import ValidationError
 
 from riskcopilot.config import get_settings
+from riskcopilot.correlation.store import correlate
 from riskcopilot.db.connection import app_conninfo
 from riskcopilot.db.repository import store
 from riskcopilot.log_safety import install_log_redaction
@@ -84,6 +86,8 @@ def run(
     batch: int = 500,
     poll_seconds: float = 1.0,
     scorer: Scorer | None = None,
+    after_alerts: Callable[[psycopg.Connection], object] | None = None,
+    correlate_every: float = 30.0,
 ) -> WorkerReport:
     """Consume transaction events, score them and store them until stopped or idle.
 
@@ -93,6 +97,9 @@ def run(
     With a `scorer`, every new transaction is scored and its score (and alert) is stored together
     with it: a stored transaction always has a score. A transaction that was already stored is
     not scored again.
+    `after_alerts` is called after a commit that stored new alerts (ring detection), at most once
+    every `correlate_every` seconds while messages keep coming, and once more when the stream
+    falls idle, so that the rings are up to date soon after the alerts.
     Out: the counts of this run.
 
     取引のイベントを受け取って保存する。止められるか、メッセージが来なくなるまで続ける。
@@ -102,16 +109,37 @@ def run(
     `batch` は、1つのデータベースのトランザクションと1回の offset の確定にまとめるメッセージの数。
     `scorer` を渡すと、新しい取引をすべて採点し、スコア（とアラート）を取引と一緒に保存する:
     保存されている取引には、必ずスコアがある。すでに保存されていた取引は、採点し直さない。
+    `after_alerts` は、新しいアラートを保存した確定のあとに呼ぶ（不正グループの検出）。メッセージが
+    続いているあいだは `correlate_every` 秒に多くても1回、ストリームが静かになったらもう1回呼ぶ。
+    アラートのすぐあとに、グループが最新になる。
     出力: この実行での件数。
     """
     report = WorkerReport()
+    new_alerts = False
+    correlated_at = float("-inf")
+
+    def commit(idle: bool) -> None:
+        """Commit the batch; then, if alerts were stored and it is time, run `after_alerts` and commit.
+
+        まとまりを確定する。そのあと、アラートが保存されていて、時間になっていれば、
+        `after_alerts` を実行して確定する。
+        """
+        nonlocal last, uncommitted, new_alerts, correlated_at
+        _commit(connection, consumer, dead_letters, last)
+        last, uncommitted = None, 0
+        due = idle or time.monotonic() - correlated_at >= correlate_every
+        if after_alerts and new_alerts and due:
+            after_alerts(connection)
+            connection.commit()
+            new_alerts, correlated_at = False, time.monotonic()
+
     last: Message | None = None
     uncommitted = 0
     idle_since = time.monotonic()
     while True:
         message = consumer.poll(poll_seconds)
         if message is None:
-            last, uncommitted = _commit(connection, consumer, dead_letters, last), 0
+            commit(idle=True)
             if until_idle is not None and time.monotonic() - idle_since >= until_idle:
                 return report
             continue
@@ -137,12 +165,13 @@ def run(
                     # ここで初めて、この取引が、あとの取引のための履歴の一部になる。
                     scorer.observe(event)
                     report.alerts += score.band != "none"
+                    new_alerts = new_alerts or score.band != "none"
             else:
                 report.duplicates += 1
         last = message
         uncommitted += 1
         if uncommitted >= batch:
-            last, uncommitted = _commit(connection, consumer, dead_letters, last), 0
+            commit(idle=False)
 
 
 def _commit(
@@ -150,11 +179,8 @@ def _commit(
 ) -> None:
     """Commit the database first, then the dead letters, then the stream offset.
 
-    Returns None, the new value of "last uncommitted message".
 
     先にデータベースを確定し、次に dead-letter、最後にストリームの offset を確定する。
-
-    None を返す（「まだ確定していない最後のメッセージ」の新しい値）。
     """
     if last is not None:
         connection.commit()
@@ -192,6 +218,7 @@ def main() -> None:
                 connection,
                 args.until_idle,
                 scorer=Scorer(model, state),
+                after_alerts=correlate,
             )
     finally:
         consumer.close()

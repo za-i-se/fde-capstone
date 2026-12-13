@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train
+.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -76,3 +76,9 @@ rescore: migrate ## Score every stored transaction again (after the model or the
 
 train: migrate ## Train and evaluate the fraud model on the stored transactions; fails if recall is below the target / 保存されている取引で不正モデルを訓練して評価する。recall が目標を下回ると失敗する
 	uv run python -m training.fraud_model
+
+correlate: migrate ## Detect the fraud rings in the stored data / 保存されているデータから不正グループを検出する
+	uv run python -m riskcopilot.correlation
+
+evaluate-rings: migrate ## Compare the detected rings with the planted ones; fails if fewer than three are found / 検出したグループを仕込んだグループと比べる。3 つ未満なら失敗する
+	uv run python -m training.ring_detection

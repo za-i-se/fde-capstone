@@ -39,13 +39,13 @@
 | CTX-02 | アナリストは、取引テーブル、端末・IP ログ、ネットワークのチャージバックファイル、加盟店の証拠 PDF、顧客の苦情メール、社内のポリシー文書を行き来している。1つの不正グループが、誰かが関連に気づく前に、数十の加盟店で数百のアラートを起こすことがある。証拠を手作業で集めているため、異議の期限を逃している。 | 今の困りごと（market fit の説明に使う） | CTX | — | — | — |
 | CTX-03 | あなたはこの決済ゲートウェイに入り込んだ FDE である。次のことをするコパイロットを作る: | 立場: 顧客先に入った FDE | CTX | — | — | — |
 | OVW-01 | 不正アラートを採点し、相関させてケースにまとめる。 | 不正アラートを採点し、ケースにまとめる | P0 | Built | Not started | — |
-| OVW-02 | 関連する口座・端末・加盟店をつないで不正グループにする。 | 口座・端末・加盟店をつないで不正グループを見つける | P0 | Built | Not started | — |
+| OVW-02 | 関連する口座・端末・加盟店をつないで不正グループにする。 | 口座・端末・加盟店をつないで不正グループを見つける | P0 | Built | Built | [rings.py](../src/riskcopilot/correlation/rings.py), [store.py](../src/riskcopilot/correlation/store.py), [test_rings.py](../tests/correlation/test_rings.py), [ring-detection.json](evidence/ring-detection.json), [ADR 0013](adr/0013-cases-and-rings-through-conspicuous-links.md) |
 | OVW-03 | 異議の証拠を集め、出典つきの回答を下書きする。 | 異議の証拠を集め、出典つきの回答を下書きする | P0 | Built | Not started | — |
 | OVW-04 | 支払い保留のような影響の大きい操作は、承認ワークフローを通してだけ実行する。 | 影響の大きい操作は承認ワークフロー経由だけ | P0 | Built | Not started | — |
 | OVW-05 | データには、カード番号、銀行口座、UPI ID、顧客名、電話番号、端末 ID、IP アドレスが含まれる。 | 機密データの種類（7つ） | P0 | Built | Not started | — |
 | OVW-06 | 決済データを、平文のまま LLM、embedding の保存先、ログに届かせてはならない。 | 決済データを平文で LLM・embedding・ログに出さない | P0 | Built | Not started | — |
 | OVW-07 | 権限のある人の承認なしに、口座や加盟店をブロックしてはならない。 | 権限のある人の承認なしにブロックしない | P0 | Built | Not started | — |
-| SQ-01 | この 30 分で、端末の指紋とカードの BIN の範囲が似ている 340 件のアラートが 18 の加盟店で出た。これは1つの不正グループか。どの口座と加盟店が関わっていて、それを裏づける証拠は何か。 | 質問1: これは1つの不正グループか、誰が関わり、証拠は何か | P0 | Built | Not started | — |
+| SQ-01 | この 30 分で、端末の指紋とカードの BIN の範囲が似ている 340 件のアラートが 18 の加盟店で出た。これは1つの不正グループか。どの口座と加盟店が関わっていて、それを裏づける証拠は何か。 | 質問1: これは1つの不正グループか、誰が関わり、証拠は何か | P0 | Built | In progress | The data answers it: the card-testing ring is reported with 170 customers, 340 transactions, 18 merchants, 30 minutes and its evidence ([ring-detection.json](evidence/ring-detection.json)); asked through the copilot in step 8 |
 | SQ-02 | チャージバック CB-77812 は「商品が届いていない」と主張している。証拠（注文、配達の証明、顧客の履歴、加盟店のメモ）を集め、ネットワークの期限までに、出典つきの反論（representment）の回答を下書きせよ。 | 質問2: チャージバックの証拠を集め、出典つきの反論を下書き | P0 | Built | Not started | — |
 | SQ-03 | 加盟店 M-20431 の返金率が今週3倍になったのはなぜか。不正か、運用上の問題か、悪用か。 | 質問3: 加盟店の返金率が3倍になった理由 | P2 | Partial | Not started | — |
 | SQ-04 | 未解決の異議のうち、これから 48 時間以内に回答期限を逃すものはどれか。 | 質問4: 48時間以内に期限が切れる異議 | P0 | Built | Not started | — |
@@ -70,7 +70,7 @@
 | FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [fraud_model.json](../src/riskcopilot/scoring/fraud_model.json), [worker.py](../src/riskcopilot/worker.py), [tests](../tests/scoring/); [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); the database refuses a score without a reason code ([0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql), [test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)) |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Built | [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py) |
-| COR-02 | 口座、カード、端末、IP、加盟店をグラフでつなぎ、不正グループを検出する。 | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | In progress | Family tokens that keep look-alike links: [tokens.py](../src/riskcopilot/protection/tokens.py); ring detection in step 5b ([correlation design](plan/correlation-design.ja.md)) |
+| COR-02 | 口座、カード、端末、IP、加盟店をグラフでつなぎ、不正グループを検出する。 | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | Built | [rings.py](../src/riskcopilot/correlation/rings.py), [store.py](../src/riskcopilot/correlation/store.py), [test_rings.py](../tests/correlation/test_rings.py), [ring-detection.json](evidence/ring-detection.json), [ADR 0013](adr/0013-cases-and-rings-through-conspicuous-links.md) |
 | DSP-01 | 異議コパイロット: チャージバックの理由コードを分類する。 | チャージバックの理由コードを分類 | P2 | Built | Not started | — |
 | DSP-02 | 証拠を集める。 | 証拠を集める | P0 | Built | Not started | — |
 | DSP-03 | 出典つきの反論（representment）の回答を下書きする。 | 出典つきの反論文を下書き | P0 | Built | Not started | — |
@@ -103,12 +103,12 @@
 | DRF-01 | 不正モデルのドリフト監視。precision や recall が下がったらアラートを出す。 | 不正モデルのドリフト監視 | P3 | Designed only | Not started | — |
 | EVAL-01 | 評価の枠組み（DeepEval か同等のもの）: | 評価の枠組み（CI の品質ゲートで使う） | P3 | Built | Not started | — |
 | EVAL-02 | 決まったアラート件数（alert budget）での不正の precision と recall | 指標: 決まったアラート件数での precision と recall | P3 | Built | Built | Test part (last 20% by time): recall 0.916, precision 0.705 at the threshold for 400 alerts a day; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
-| EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Not started | — |
+| EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Built | 5 of 5 found, mean customer coverage 1.00, mean purity 1.00, 0 false rings: [training/ring_detection.py](../training/ring_detection.py), [ring-detection.json](evidence/ring-detection.json) |
 | EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Not started | — |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Not started | — |
 | EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | In progress | Leak rate of free-text protection: [measure_text_protection.py](../scripts/measure_text_protection.py), [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); leak rate at the LLM and vector store sinks in step 6 |
 | EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Partial | Not started | — |
-| TOK-01 | トークンの最適化: ケースはエンティティのグラフで要約し、生の取引データの一覧をモデルに送らない。 | トークンの節約: ケースはグラフの要約で渡し、生の取引一覧を送らない | P3 | Built | Not started | — |
+| TOK-01 | トークンの最適化: ケースはエンティティのグラフで要約し、生の取引データの一覧をモデルに送らない。 | トークンの節約: ケースはグラフの要約で渡し、生の取引一覧を送らない | P3 | Built | In progress | Ring summary (counts and evidence, no transaction list): [summary.py](../src/riskcopilot/correlation/summary.py), [test_rings.py](../tests/correlation/test_rings.py); handed to the model in step 6 |
 | FBK-01 | フィードバックループ: アナリストの判断（不正と確定、誤検知、異議の勝ち負け）で、しきい値を学習し直し、順位づけを改善する。 | アナリストの判断でしきい値と順位づけを改善 | P3 | Designed only | Not started | — |
 | DASH-01 | 運用ダッシュボード: アラート件数、ケースの滞留、異議の勝率、期限が危ないもの、モデルの費用 | 運用ダッシュボード（OBS-03、OBS-04 と同じ画面で一部を出す） | P3 | Partial | Not started | — |
 
@@ -295,7 +295,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 |---|---|---|---|---|---|---|
 | SCOPE-00 | これを本物の Forward Deployed Engineering（FDE）の案件として扱う。要件、NFR、セキュリティと回復性の節は、顧客が必要とする本番の目標システムを述べている。実装はプロトタイプのままでよいが、アーキテクチャ、セキュリティの統制、テストの証拠、リリースの文書は、エンタープライズ水準の考え方を示していなければならない。この節が、何を作り、何を証明しなければならないかを決める。 | 実装はプロトタイプでよいが、設計・セキュリティ・証拠・文書は本番水準で考える | RUB | Document | Not started | — |
 | MB-01 | 4 種類以上のソースの取り込み（取引、チャージバックファイル、文書の形式を1つ、加えて苦情か端末ログ） | 必ず作る1: 4 種類以上のソースの取り込み | P0 | Built | Not started | — |
-| MB-02 | 理由コードつきの、ルールと ML による不正スコアリング。ラベルつきの不正グループを 3 つ以上検出する相関 | 必ず作る2: ルール + ML の採点と、3 つ以上のグループを見つける相関 | P0 | Built | In progress | Scoring with reason codes: [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md); ring detection in step 5 |
+| MB-02 | 理由コードつきの、ルールと ML による不正スコアリング。ラベルつきの不正グループを 3 つ以上検出する相関 | 必ず作る2: ルール + ML の採点と、3 つ以上のグループを見つける相関 | P0 | Built | Built | Scoring: [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md), [scoring-evaluation.json](evidence/scoring-evaluation.json). Rings: 5 of 5 planted rings found, no false ring; [rings.py](../src/riskcopilot/correlation/rings.py), [store.py](../src/riskcopilot/correlation/store.py), [test_rings.py](../tests/correlation/test_rings.py), [ring-detection.json](evidence/ring-detection.json), [ADR 0013](adr/0013-cases-and-rings-through-conspicuous-links.md) |
 | MB-03 | PAN のトークン化、サブネットを意識したマスキング、一貫した仮名化。3 つの出口すべてでの漏えいテスト | 必ず作る3: トークン化・マスキング・仮名化と、3 つの出口の漏えいテスト | P0 | Built | Not started | — |
 | MB-04 | 出典つきの反論（representment）の回答を 2 つ以上下書きする異議コパイロットと、期限の追跡 | 必ず作る4: 出典つきの反論文 2 つ以上と期限の追跡 | P0 | Built | Not started | — |
 | MB-05 | 承認、権限の検証、監査ログを持つ特権操作のワークフロー。2 つ以上の操作について | 必ず作る5: 承認・権限の検証・監査ログのある特権操作 2 つ以上 | P0 | Built | Not started | — |

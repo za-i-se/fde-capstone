@@ -25,6 +25,7 @@ from pathlib import Path
 import psycopg
 
 from riskcopilot.config import get_settings
+from riskcopilot.correlation.store import correlate
 from riskcopilot.db.connection import owner_conninfo
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.scoring.features import FeatureState
@@ -60,6 +61,9 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
         timings.append(time.perf_counter() - started)
         save_score(connection, event, score)
         bands[score.band] += 1
+    # The rings count alerts and point to cases, so they are brought up to date with them.
+    # 不正グループはアラートを数え、ケースを指すので、それに合わせて最新にする。
+    correlate(connection)
     connection.commit()
     timings.sort()
 

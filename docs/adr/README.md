@@ -18,5 +18,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0010](0010-stream-first-transactions-idempotent-worker.md) | Transactions go through the stream first; the worker stores them idempotently | Accepted |
 | [0011](0011-reading-documents-pdf-tables-and-strict-ocr.md) | Documents are read table-aware; OCR text is protected strictly; names come from the case | Accepted |
 | [0012](0012-logistic-regression-with-rules-and-alert-threshold.md) | Fraud score = rules plus a logistic regression kept as JSON; threshold from an agreed alert budget | Accepted |
+| [0013](0013-cases-and-rings-through-conspicuous-links.md) | One open case per customer; rings through conspicuous links; family tokens keep look-alike links | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).
