@@ -12,6 +12,9 @@ Output (default: data/generated/, git-ignored because it contains clear sensitiv
     canaries.json               known sensitive values that the leakage tests search for
     manifest.json               configuration, row counts and file hashes (same seed, same hashes)
 
+and, linked to the transactions: chargebacks_network_a.csv and chargebacks_network_b.xml (disputes),
+device_gateway_logs.jsonl (logs), complaints/complaints_text.jsonl and complaints/eml/ (complaints).
+
 データセットを組み立てる（実行のしかたは上のコマンド）。
 
 出力先は既定で data/generated/。機密の値が平文で入るので git 対象外。
@@ -22,6 +25,9 @@ Output (default: data/generated/, git-ignored because it contains clear sensitiv
     labels/                     評価専用の正解ラベル。アプリは取り込まない
     canaries.json               漏えいテストが検索する、既知の機密値
     manifest.json               設定、件数、ファイルのハッシュ（同じ seed なら同じハッシュ）
+
+取引にひもづくものとして、chargebacks_network_a.csv と chargebacks_network_b.xml（異議）、
+device_gateway_logs.jsonl（ログ）、complaints/complaints_text.jsonl と complaints/eml/（苦情）も書く。
 """
 
 import argparse
@@ -34,6 +40,12 @@ import numpy as np
 import pandas as pd
 from faker import Faker
 
+from datagen.complaints import (
+    load_complaint_sources,
+    make_complaints,
+    synthetic_complaint_sources,
+    write_complaints,
+)
 from datagen.config import GenConfig
 from datagen.disputes import (
     dispute_labels,
@@ -66,23 +78,30 @@ CANARY_FIELDS = {
 }  # fmt: skip
 
 
-def generate(cfg: GenConfig, base: pd.DataFrame, system_logs: dict[str, list[str]] | None = None) -> dict:
+def generate(
+    cfg: GenConfig,
+    base: pd.DataFrame,
+    system_logs: dict[str, list[str]] | None = None,
+    complaint_sources: list[dict] | None = None,
+) -> dict:
     """Pure function: configuration and base rows in, data frames out. Nothing is written here.
 
-    In: the configuration, the base rows (PaySim, or the stand-in) and the system log lines
-    (Loghub; a stand-in is made when none are given).
+    In: the configuration, the base rows (PaySim, or the stand-in), the system log lines (Loghub)
+    and the source complaints (CFPB). A stand-in is made for the last two when none are given.
     Out: a dict: `batch` and `stream` (raw transactions), `labels`, `merchants`, `canary_customers`,
-    `disputes`, `log_events`, `log_labels` and `log_secrets`.
+    `disputes`, `log_events`, `log_labels`, `log_secrets`, `complaints`, `complaint_labels` and
+    `complaint_secrets`.
 
     Each source after the transactions draws from a random stream of its own. Adding or changing
     one source therefore never changes the files of another.
 
     純粋な関数: 設定と元データを受け取り、表を返す。ここではファイルを書かない。
 
-    入力: 設定、土台の行（PaySim または代用データ）、システムログの行
-    （Loghub。渡さなければ代用データを作る）。
+    入力: 設定、土台の行（PaySim または代用データ）、システムログの行（Loghub）、
+    元になる苦情（CFPB）。あとの2つは、渡さなければ代用データを作る。
     出力: 辞書。`batch` と `stream`（生の取引）、`labels`、`merchants`、`canary_customers`、
-    `disputes`、`log_events`、`log_labels`、`log_secrets`。
+    `disputes`、`log_events`、`log_labels`、`log_secrets`、`complaints`、`complaint_labels`、
+    `complaint_secrets`。
 
     取引よりあとのソースは、それぞれ専用の乱数の列を使う。
     そのため、あるソースを足したり変えたりしても、ほかのソースのファイルは変わらない。
@@ -175,6 +194,12 @@ def generate(cfg: GenConfig, base: pd.DataFrame, system_logs: dict[str, list[str
     if system_logs is None:
         system_logs = synthetic_system_logs(cfg.n_system_log_lines // 3, log_rng)
     log_events, log_labels, log_secrets = make_log_events(with_labels, customers, system_logs, cfg, log_rng)
+    complaint_rng = np.random.default_rng([cfg.seed, 5])
+    if complaint_sources is None:
+        complaint_sources = synthetic_complaint_sources(cfg.n_complaints, complaint_rng)
+    complaints, complaint_labels, complaint_secrets = make_complaints(
+        complaint_sources, with_labels, disputes, customers, merchants, cfg, complaint_rng
+    )
     return {
         "batch": raw[~is_stream].reset_index(drop=True),
         "stream": raw[is_stream].reset_index(drop=True),
@@ -185,6 +210,9 @@ def generate(cfg: GenConfig, base: pd.DataFrame, system_logs: dict[str, list[str
         "log_events": log_events,
         "log_labels": log_labels,
         "log_secrets": log_secrets,
+        "complaints": complaints,
+        "complaint_labels": complaint_labels,
+        "complaint_secrets": complaint_secrets,
     }
 
 
@@ -326,8 +354,16 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
             f.write(json.dumps(event, ensure_ascii=False) + "\n")
     data["log_labels"].to_csv(out / "labels" / "log_events_labels.csv", index=False)
 
+    # Complaints: one JSON-lines file for the text ones, one .eml file per email, and the labels.
+    # 苦情: テキストのものは JSON lines のファイル1つ、メールは1通ごとに .eml ファイル。それと正解ラベル。
+    complaint_text = write_complaints(data["complaints"], out / "complaints")
+    complaint_labels = data["complaint_labels"]
+    complaint_labels.to_csv(out / "labels" / "complaints_labels.csv", index=False)
+
     # Canaries: record each value together with the files it really appears in.
+    # (For the emails this is the folder: the search runs over their decoded text.)
     # 機密値: 値ごとに、実際にその値が現れるファイルを記録する。
+    # （メールはフォルダ単位で記録する。検索は、復号した文章に対して行う。）
     files = [
         "transactions.csv",
         "transactions_stream.jsonl",
@@ -335,12 +371,13 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
         "chargebacks_network_b.xml",
         "device_gateway_logs.jsonl",
     ]
-    text = {name: (out / name).read_text(encoding="utf-8") for name in files}
+    text = {name: (out / name).read_text(encoding="utf-8") for name in files} | complaint_text
+    files += list(complaint_text)
     known_values = [
         {"type": kind, "value": str(customer[column]), "customer_ref": customer["customer_ref"]}
         for customer in data["canary_customers"].to_dict(orient="records")
         for kind, column in CANARY_FIELDS.items()
-    ] + [{**secret, "customer_ref": ""} for secret in data["log_secrets"]]
+    ] + [{**secret, "customer_ref": ""} for secret in data["log_secrets"] + data["complaint_secrets"]]
     canaries = [
         {**known, "planted_in": [name for name in files if known["value"] in text[name]]}
         for known in known_values
@@ -373,6 +410,18 @@ def write(data: dict, cfg: GenConfig, out: Path, base_name: str) -> dict:
             .sort_index()
             .to_dict(),
             "planted_log_secrets": len(data["log_secrets"]),
+            "complaints": len(complaint_labels),
+            "complaints_by_format": complaint_labels["format"].value_counts().sort_index().to_dict(),
+            "complaints_by_link": complaint_labels["link_kind"]
+            .replace("", "none")
+            .value_counts()
+            .sort_index()
+            .to_dict(),
+            "complaints_by_planted": complaint_labels["planted"]
+            .replace("", "none")
+            .value_counts()
+            .sort_index()
+            .to_dict(),
         },
         "contains_clear_sensitive_data": files + ["canaries.json", "reference/merchants.csv"],
         "sha256": {
@@ -431,6 +480,7 @@ def main() -> None:
     source.add_argument("--paysim", type=Path, help="path to the PaySim CSV from Kaggle")
     source.add_argument("--synthetic-base", action="store_true", help="use a PaySim-shaped stand-in")
     parser.add_argument("--loghub", type=Path, help="folder with the Loghub sample files (system logs)")
+    parser.add_argument("--cfpb", type=Path, help="CFPB complaints sample written by datagen.cfpb")
     parser.add_argument("--small", action="store_true", help="small configuration for tests and CI")
     parser.add_argument("--out", type=Path, default=Path("data/generated"))
     args = parser.parse_args()
@@ -444,7 +494,11 @@ def main() -> None:
     if args.loghub:
         system_logs = load_system_logs(args.loghub, cfg.n_system_log_lines // 3)
         base_name += " + loghub"
-    manifest = write(generate(cfg, base, system_logs), cfg, args.out, base_name)
+    complaint_sources = None
+    if args.cfpb:
+        complaint_sources = load_complaint_sources(args.cfpb)
+        base_name += " + cfpb"
+    manifest = write(generate(cfg, base, system_logs, complaint_sources), cfg, args.out, base_name)
     print(json.dumps(manifest["counts"], indent=2))
 
 

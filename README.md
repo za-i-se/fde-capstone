@@ -26,22 +26,26 @@ The dataset is generated, not stored: `data/` is git-ignored because the raw fil
 
 1. Download PaySim from Kaggle ([ealaxi/paysim1](https://www.kaggle.com/datasets/ealaxi/paysim1), login required) and unzip it to `data/raw/paysim/`.
 2. Run `make fetch-loghub`. It downloads three sample logs (about 0.6 MB) from [Loghub](https://github.com/logpai/loghub) to `data/raw/loghub/`.
-3. Run `make data`. It takes a few seconds and writes `data/generated/`. The same seed always gives the same files (`manifest.json` lists row counts and SHA-256 hashes).
+3. Run `make fetch-cfpb`, then `make cfpb-sample`. The first downloads five monthly files (about 90 MB) of the CFPB [Consumer Complaint Database Narratives Archive](https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/) to `data/raw/cfpb/archive/`. The second takes the credit card and money transfer complaints that have a narrative out of them (about 16,000 complaints, 28 MB).
+4. Run `make data`. It takes about ten seconds and writes `data/generated/`. The same seed always gives the same files (`manifest.json` lists row counts and SHA-256 hashes).
 
-Without the downloads, `make data-small` builds a small dataset from stand-ins shaped like PaySim and Loghub; tests and CI use that.
+Without the downloads, `make data-small` builds a small dataset from stand-ins shaped like PaySim, Loghub and the CFPB complaints; tests and CI use that.
+
+Why the archive and not the Consumer Complaint Database itself: the CFPB stopped publishing complaint narratives in August 2026. The database (its bulk CSV and its API) now holds only the classification of each complaint. The narratives published until then are kept by the CFPB in the archive above.
 
 | File | Content |
 |---|---|
 | `transactions.csv`, `transactions_stream.jsonl` | 60,000 raw transactions: 50,000 as CSV and the latest 10,000 as streaming JSON in a different shape |
 | `chargebacks_network_a.csv`, `chargebacks_network_b.xml` | 3,000 disputes linked to transactions, from two card networks: 2,400 as CSV (UTC, rupees, plus 15 rows the network sent twice) and 600 as XML (other field names and reason codes, India time, paise) |
 | `device_gateway_logs.jsonl` | 20,000 log lines: device events and gateway events (14,000, synthetic) and web server and system logs (6,000, from Loghub). 40 error lines leak a secret on purpose |
+| `complaints/complaints_text.jsonl`, `complaints/eml/*.eml` | 10,000 complaints: 8,000 as a support-desk export and 2,000 as email files. Real CFPB narratives, reframed as messages from our synthetic customers (name, email address and phone number in clear). 1,500 are tied to a transaction or dispute of ours. A few carry a planted problem: 25 prompt injections, 40 full card numbers with CVV, 15 merchant emails with an API key and a password |
 | `reference/merchants.csv`, `reference/reason_codes.csv` | 500 merchant profiles; the reason codes of both networks with the days to answer and the evidence each one requires |
-| `labels/` | Ground truth (fraud flag, ring ID, decoys, merchant scenarios, the true category of each dispute, ring and secret marks of log events). For evaluation only; the application never ingests it |
+| `labels/` | Ground truth (fraud flag, ring ID, decoys, merchant scenarios, the true category of each dispute, ring and secret marks of log events, what each complaint is linked to and what was planted in it). For evaluation only; the application never ingests it |
 | `canaries.json` | Known sensitive values planted in the data (customer details and leaked secrets), which the leakage tests search for |
 
-What is synthetic, what comes from the public datasets and which fraud signals were planted (and how strongly) is declared in [`datagen/config.py`](datagen/config.py) and in the [dataset design](docs/plan/dataset-design.ja.md) (Japanese). Complaints, evidence files and policies are added in the next steps.
+What is synthetic, what comes from the public datasets and which fraud signals were planted (and how strongly) is declared in [`datagen/config.py`](datagen/config.py) and in the [dataset design](docs/plan/dataset-design.ja.md) (Japanese). Evidence files and policies are added in the next step.
 
-The reason codes are a small invented set, not a real network's code table. The Loghub lines are real logs that their authors did not anonymise: they contain real IP addresses and user names in free text, which is one more reason why `data/` is never committed.
+The reason codes are a small invented set, not a real network's code table. The Loghub lines are real logs that their authors did not anonymise: they contain real IP addresses and user names in free text, which is one more reason why `data/` is never committed. The complaint narratives are the consumers' own words as the CFPB published them: personal details are blanked out as XXXX, but company names remain.
 
 ### Public datasets used
 
@@ -49,6 +53,7 @@ The reason codes are a small invented set, not a real network's code table. The 
 |---|---|---|
 | PaySim ([Kaggle, ealaxi/paysim1](https://www.kaggle.com/datasets/ealaxi/paysim1)) | Transaction types, amounts and fraud labels | See the Kaggle page |
 | Loghub (<https://github.com/logpai/loghub>): Apache, OpenSSH and Linux 2k samples | System log lines in the device and gateway logs | Free for research and academic work; refer to the repository URL and cite the paper below |
+| CFPB consumer complaints ([narratives archive](https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/)): April to August 2026 | The narrative of each complaint; product, issue and sub-issue | Published by a US government agency; see the CFPB page |
 
 Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics.* IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.
 

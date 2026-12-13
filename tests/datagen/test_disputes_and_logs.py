@@ -201,7 +201,10 @@ def test_planted_secrets_are_in_the_log_and_listed_as_canaries(out, log_events):
     仕込んだシークレットはすべて実際にログのファイルにあり、canaries.json にもそう書かれている。
     """
     canaries = pd.DataFrame(json.loads((out / "canaries.json").read_text()))
-    secrets = canaries[canaries["type"].str.startswith("secret_") | (canaries["type"] == "pan_in_log")]
+    # Secrets of the same types are also planted in merchant emails; those belong to the complaint tests.
+    # 同じ種類のシークレットは加盟店のメールにも仕込んである。そちらは苦情のテストで確かめる。
+    is_secret = canaries["type"].str.startswith("secret_") | (canaries["type"] == "pan_in_log")
+    secrets = canaries[is_secret & canaries["planted_in"].map(lambda f: "device_gateway_logs.jsonl" in f)]
     messages = " ".join(e.get("message", "") for e in log_events)
 
     assert len(secrets) == CFG.n_planted_log_secrets

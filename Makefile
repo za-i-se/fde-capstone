@@ -1,8 +1,11 @@
-.PHONY: setup lint test check-reqs fetch-loghub data data-small up down logs
+.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
 LOGHUB_URL = https://raw.githubusercontent.com/logpai/loghub/master
+CFPB_ARCHIVE ?= data/raw/cfpb/archive
+CFPB ?= data/raw/cfpb/complaints_sample.csv
+CFPB_URL = https://files.consumerfinance.gov/f/documents
 
 setup: ## Install dependencies and create a local .env with a generated database password / 依存ライブラリを入れ、生成した DB パスワード入りの .env を作る
 	uv sync
@@ -24,8 +27,19 @@ fetch-loghub: ## Download the three Loghub sample logs, about 0.6 MB / Loghub �
 	curl -fsSL -o $(LOGHUB)/OpenSSH_2k.log $(LOGHUB_URL)/OpenSSH/OpenSSH_2k.log
 	curl -fsSL -o $(LOGHUB)/Linux_2k.log $(LOGHUB_URL)/Linux/Linux_2k.log
 
-data: ## Generate the dataset from PaySim and Loghub (see README for the downloads) / PaySim と Loghub からデータセットを生成する（ダウンロードは README を参照）
-	uv run python -m datagen.build --paysim $(PAYSIM) --loghub $(LOGHUB)
+fetch-cfpb: ## Download five monthly files of the CFPB narratives archive, about 90 MB / CFPB の本文アーカイブを5か月分（約 90 MB）ダウンロードする
+	mkdir -p $(CFPB_ARCHIVE)
+	curl -fsSL -o $(CFPB_ARCHIVE)/CCDB_Export_17_April_2026.zip $(CFPB_URL)/CCDB_Export_17_April_2026.zip
+	curl -fsSL -o $(CFPB_ARCHIVE)/CCDB_Export_18_May_2026.zip $(CFPB_URL)/CCDB_Export_18_May_2026.zip
+	curl -fsSL -o $(CFPB_ARCHIVE)/CCDB_Export_19_June_2026.zip $(CFPB_URL)/CCDB_Export_19_June_2026.zip
+	curl -fsSL -o $(CFPB_ARCHIVE)/CCDB_Export_20_July_2026.zip $(CFPB_URL)/CCDB_Export_20_July_2026.zip
+	curl -fsSL -o $(CFPB_ARCHIVE)/CCDB_Export_21_August_2026.zip $(CFPB_URL)/CCDB_Export_21_August_2026.zip
+
+cfpb-sample: ## Take the card and money transfer complaints with a narrative out of the archive / アーカイブから、本文つきのカードと送金の苦情を取り出す
+	uv run python -m datagen.cfpb --archive $(CFPB_ARCHIVE) --out $(CFPB)
+
+data: ## Generate the dataset from PaySim, Loghub and CFPB (see README for the downloads) / PaySim、Loghub、CFPB からデータセットを生成する（ダウンロードは README を参照）
+	uv run python -m datagen.build --paysim $(PAYSIM) --loghub $(LOGHUB) --cfpb $(CFPB)
 
 data-small: ## Generate a small dataset from a PaySim-shaped stand-in (no download needed) / PaySim の代用データから小さいデータセットを生成する（ダウンロード不要）
 	uv run python -m datagen.build --synthetic-base --small
