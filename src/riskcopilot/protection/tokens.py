@@ -121,6 +121,10 @@ def normalise(kind: Kind, value: str) -> str:
     if kind is Kind.ADDRESS:
         return " ".join(re.sub(r"[^\w]+", " ", text.casefold()).split())
     if kind in (Kind.IP, Kind.SUBNET):
+        # "059.45.101.203" and "59.45.101.203" are one address; the standard parser refuses the first.
+        # "059.45.101.203" と "59.45.101.203" は同じアドレス。標準の解析は、前者を受け付けない。
+        if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", text):
+            text = ".".join(str(int(part)) for part in text.split("."))
         try:
             return str(ipaddress.ip_address(text))
         except ValueError:

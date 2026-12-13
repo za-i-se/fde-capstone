@@ -5,7 +5,6 @@
 
 import json
 import logging
-from xml.etree import ElementTree as ET
 
 import pandas as pd
 import pytest
@@ -20,6 +19,7 @@ from riskcopilot.protection import (
     withhold_text,
 )
 from riskcopilot.protection.records import flatten
+from riskcopilot.protection.text import TextEvent, TextResult
 
 CARD_ROW = {
     "txn_id": "T-0000001",
@@ -46,52 +46,6 @@ CARD_ROW = {
     "ip_address": "100.96.236.43",
     "beneficiary_account": "933139217795/KAVB0975257",
 }
-
-
-def xml_record(case: ET.Element) -> dict:
-    """One <Chargeback> element as a flat record: text by element name, attributes as "Element@name".
-
-    <Chargeback> 要素1つを平らなレコードにする: 文字は要素名で、属性は "要素@名前" で入れる。
-    """
-    record = {}
-    for child in case:
-        if child.text is not None:
-            record[child.tag] = child.text
-        record.update({f"{child.tag}@{name}": value for name, value in child.attrib.items()})
-    return record
-
-
-@pytest.fixture(scope="module")
-def sources(out, batch, stream):
-    """Every structured source of the small dataset as (rule table name, list of clear records).
-
-    小さいデータセットの決まった形のソースすべて。（規則の表の名前、平文のレコードのリスト）の組。
-    """
-
-    def lines(name: str) -> list[dict]:
-        """A JSON-lines file of the dataset as a list of records.
-
-        データセットの JSON lines のファイルを、レコードのリストとして読む。
-        """
-        return [json.loads(line) for line in (out / name).read_text(encoding="utf-8").splitlines()]
-
-    def table(name: str) -> list[dict]:
-        """A CSV file of the dataset as a list of records of strings.
-
-        データセットの CSV ファイルを、文字列のレコードのリストとして読む。
-        """
-        return pd.read_csv(out / name, dtype=str, keep_default_na=False).to_dict("records")
-
-    xml = ET.parse(out / "chargebacks_network_b.xml").getroot()  # noqa: S314 - written by our generator
-    return [
-        ("transactions_csv", batch.to_dict("records")),
-        ("transactions_stream", stream),
-        ("chargebacks_network_a", table("chargebacks_network_a.csv")),
-        ("chargebacks_network_b", [xml_record(case) for case in xml]),
-        ("device_gateway_logs", lines("device_gateway_logs.jsonl")),
-        ("complaints_text", lines("complaints/complaints_text.jsonl")),
-        ("merchants", table("reference/merchants.csv")),
-    ]
 
 
 def test_card_row_keeps_what_analysis_needs_and_nothing_else(protector, vault):
@@ -185,10 +139,10 @@ def test_field_without_a_rule_stops_the_record(protector):
     assert "Quillfeather" not in str(error.value)
 
 
-def test_free_text_is_withheld_until_the_text_protector_exists(protector):
-    """A free-text field does not pass through in clear; for now it is replaced by a marker.
+def test_free_text_is_withheld_when_no_text_protector_is_configured(protector):
+    """Without a text protector, a free-text field is replaced by a marker instead of passing in clear.
 
-    自由な文章の項目は、平文のままでは通らない。今は、目印に置き換える。
+    文章を保護する部品がないとき、自由な文章の項目は平文のまま通らず、目印に置き換わる。
     """
     event = {"event_id": "E-1", "source": "gateway", "message": "card 4226059266691076 cvv 564 failed"}
     fields = protector.protect("device_gateway_logs", event).fields
@@ -212,16 +166,19 @@ def test_text_protector_receives_the_known_values_of_the_record(tokenizer, vault
         渡されたものを覚えておく、文章を保護する部品の代役。
         """
         seen["known"] = list(known)
-        return "safe"
+        return TextResult("safe", events=[TextEvent("secret_removed", "api_key")])
 
     complaint = {
         "complaint_id": "CMP-1",
         "customer": {"name": "Vedant Doctor", "email": "v@mail.example", "phone": "+918946840087"},
         "body": "Call me on +918946840087. Vedant",
     }
-    fields = Protector(tokenizer, vault, spy).protect("complaints_text", complaint).fields
+    result = Protector(tokenizer, vault, spy).protect("complaints_text", complaint)
 
-    assert fields["body"] == "safe"
+    assert result.fields["body"] == "safe"
+    assert [(e.kind, e.field_name, e.detail) for e in result.events] == [
+        ("secret_removed", "body", "api_key")
+    ]
     assert (Kind.NAME, "Vedant Doctor") in seen["known"]
     assert (Kind.PHONE, "+918946840087") in seen["known"]
 
@@ -388,4 +345,4 @@ def test_protector_built_from_settings_does_not_show_its_keys():
 
     assert protector.protect("merchants", {"merchant_id": "M-1"}).fields == {"merchant_id": "M-1"}
     assert "k" * 48 not in repr(settings)
-    assert withhold_text("", []) == ""
+    assert withhold_text("").text == ""

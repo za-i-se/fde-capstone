@@ -7,7 +7,7 @@ Every source has a table that says what happens to each of its fields:
     token(kind)  the value is replaced by its token; harmless clear parts are added beside it
     instrument   a field that holds a card, a UPI ID, a wallet or an account, depending on another field
     beneficiary  "account/IFSC" or a UPI ID
-    text         free text; it is handed to the text protector (step 2b)
+    text         free text; it is handed to the text protector (text.py)
 
 A field without a rule is an error. A column that someone adds to a source later can therefore
 not reach the database unprotected: the pipeline stops until a rule is written for it.
@@ -21,7 +21,7 @@ Beside a tokenised field `x`, the clear parts are written as `x_bin`, `x_last4`,
 ソースごとに、各項目をどうするかを書いた表を持つ（上の一覧）:
 keep（機密でなく、分析に要る）、drop（取り除き、保存しない）、token（トークンに置き換え、
 害のない平文の部分を横に足す）、instrument（別の項目しだいで、カード・UPI・ウォレット・口座の
-どれかが入る項目）、beneficiary（「口座/IFSC」か UPI ID）、text（自由な文章。ステップ 2b の部品に渡す）。
+どれかが入る項目）、beneficiary（「口座/IFSC」か UPI ID）、text（自由な文章。text.py の部品に渡す）。
 
 規則のない項目はエラーにする。あとから誰かがソースに列を足しても、保護されないまま
 データベースに届くことはない。その項目の規則を書くまで、処理は止まる。
@@ -33,12 +33,13 @@ keep（機密でなく、分析に要る）、drop（取り除き、保存しな
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
+from riskcopilot.protection.text import TextResult
 from riskcopilot.protection.tokens import VAULTED, Kind, Tokenizer
 from riskcopilot.protection.vault import Vault
 
-# The text protector: (text, the sensitive values already found in the same record) -> safe text.
-# 文章を保護する部品:（文章、同じレコードで既に見つかっている機密の値）→ 安全な文章。
-TextProtector = Callable[[str, Sequence[tuple[Kind, str]]], str]
+# What protects a text: (text, the sensitive values already found in the same record) -> result.
+# 文章を保護するもの:（文章、同じレコードで既に見つかっている機密の値）→ 結果。
+ProtectText = Callable[[str, Sequence[tuple[Kind, str]]], TextResult]
 METHOD_KIND = {"card": Kind.PAN, "upi": Kind.UPI, "wallet": Kind.WALLET, "netbanking": Kind.ACCOUNT}
 
 
@@ -247,6 +248,7 @@ class SecurityEvent:
     kind: str
     source: str
     field_name: str
+    detail: str = ""
 
 
 @dataclass
@@ -285,7 +287,7 @@ class Protector:
     規則の表を当てる: 平文のレコードを受け取り、保護したレコードを返す。
     """
 
-    def __init__(self, tokenizer: Tokenizer, vault: Vault, protect_text: TextProtector) -> None:
+    def __init__(self, tokenizer: Tokenizer, vault: Vault, protect_text: ProtectText) -> None:
         """Take the three parts it works with: the tokenizer, the vault and the text protector.
 
         使う3つの部品を受け取る: トークンを作る部品、保管庫、文章を保護する部品。
@@ -342,7 +344,10 @@ class Protector:
         # Text is protected last, when every sensitive value of the record is known.
         # 文章は最後に保護する。その時点で、レコードの機密の値がすべて分かっている。
         for name in texts:
-            result.fields[name] = self._protect_text(str(flat[name]), known)
+            text = self._protect_text(str(flat[name]), known)
+            result.fields[name] = text.text
+            result.masks.update(text.masks)
+            result.events += [SecurityEvent(e.kind, source, name, e.detail) for e in text.events]
         return result
 
     def _token(self, name: str, kind: Kind, value: str, result: ProtectedRecord, known: list) -> None:

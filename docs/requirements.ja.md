@@ -106,7 +106,7 @@
 | EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Not started | — |
 | EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Not started | — |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Not started | — |
-| EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | Not started | — |
+| EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | In progress | Leak rate of free-text protection: [measure_text_protection.py](../scripts/measure_text_protection.py), [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); leak rate at the LLM and vector store sinks in step 6 |
 | EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Partial | Not started | — |
 | TOK-01 | トークンの最適化: ケースはエンティティのグラフで要約し、生の取引データの一覧をモデルに送らない。 | トークンの節約: ケースはグラフの要約で渡し、生の取引一覧を送らない | P3 | Built | Not started | — |
 | FBK-01 | フィードバックループ: アナリストの判断（不正と確定、誤検知、異議の勝ち負け）で、しきい値を学習し直し、順位づけを改善する。 | アナリストの判断でしきい値と順位づけを改善 | P3 | Designed only | Not started | — |
@@ -123,15 +123,15 @@
 | SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-12 | PAN の全桁はコパイロットに決して表示しない。 | コパイロットに PAN の全桁を出さない | P0 | Built | Not started | — |
 | SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
-| SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3; free text in step 2b |
+| SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [text.py](../src/riskcopilot/protection/text.py), [tests](../tests/protection/); leak rate measured in [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); applied at ingestion in step 3 |
 | SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
-| SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | Not started | — |
+| SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | In progress | [text.py](../src/riskcopilot/protection/text.py), [test_text.py](../tests/protection/test_text.py), [ADR 0008](adr/0008-presidio-for-names-rules-for-the-rest.md); applied at ingestion in step 3 |
 | SEC-17 | 決して索引に入れない。 | シークレットを索引に入れない | P2 | Built | Not started | — |
-| SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Not started | — |
+| SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | In progress | [text.py](../src/riskcopilot/protection/text.py), [test_text.py](../tests/protection/test_text.py), [ADR 0008](adr/0008-presidio-for-names-rules-for-the-rest.md); applied at ingestion in step 3 |
 | SEC-19 | 信頼できないテキスト ‖ 苦情、メール、加盟店の証拠、OCR の出力 ‖ データとして扱い、決して指示として扱わない。 | 信頼できないテキストは指示ではなくデータとして扱う | P1 | Built | Not started | — |
 | LEAK-01 | すべての出口でのマスキングの検証: 自動の漏えいテストで、平文の機密値が次の場所に現れないことを証明する。(1) LLM のプロンプトと応答 | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
 | LEAK-02 | (2) embedding とベクトルストアのペイロード | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
-| LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | Not started | — |
+| LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | In progress | [log_safety.py](../src/riskcopilot/log_safety.py), [test_log_safety.py](../tests/test_log_safety.py); traces in the P1 block |
 | LEAK-04 | 既知の機密値をテストデータに仕込み、それが決して現れないことをアサートする。 | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py), [test_records.py](../tests/protection/test_records.py) |
 | LEAK-05 | 目標: 漏えい 0 件 | 目標は漏えい 0 件 | P0 | Built | Not started | — |
 | UNM-01 | マスクの解除は、権限のある役割に対して、UI の中でだけ許される。 | マスク解除は権限のある役割だけ、画面でだけ | P2 | Built | Not started | — |

@@ -1,0 +1,633 @@
+{
+  "texts": 22426,
+  "configurations": {
+    "rules": {
+      "leaks": {
+        "complaints:EMAIL": {
+          "present": 9985,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:NAME": {
+          "present": 10000,
+          "left": 10000,
+          "part_left": 10000
+        },
+        "complaints:PHONE": {
+          "present": 7062,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:PAN": {
+          "present": 40,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ACCOUNT": {
+          "present": 389,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ADDRESS": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:UPI": {
+          "present": 380,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:WALLET": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_api_key": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_password": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:ADDRESS": {
+          "present": 140,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:DEVICE": {
+          "present": 131,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:EMAIL": {
+          "present": 157,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:IP": {
+          "present": 129,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:NAME": {
+          "present": 188,
+          "left": 48,
+          "part_left": 48
+        },
+        "evidence:PHONE": {
+          "present": 176,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:UPI": {
+          "present": 32,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:WALLET": {
+          "present": 7,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_api_key": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_bearer_token": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_password": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        }
+      },
+      "residue": {
+        "complaints:email addresses": 0,
+        "complaints:phone numbers (+91...)": 0,
+        "complaints:16-digit numbers": 0,
+        "complaints:API key prefixes": 0,
+        "complaints:32-digit hex strings": 0,
+        "complaints:IPv4 addresses": 0,
+        "evidence:email addresses": 0,
+        "evidence:phone numbers (+91...)": 0,
+        "evidence:16-digit numbers": 0,
+        "evidence:API key prefixes": 0,
+        "evidence:32-digit hex strings": 0,
+        "evidence:IPv4 addresses": 0,
+        "logs:email addresses": 0,
+        "logs:phone numbers (+91...)": 0,
+        "logs:16-digit numbers": 4,
+        "logs:API key prefixes": 0,
+        "logs:32-digit hex strings": 0,
+        "logs:IPv4 addresses": 0
+      },
+      "found": {
+        "4:EMAIL": 10143,
+        "4:PHONE": 7238,
+        "2:PAN": 61,
+        "2:removed": 120,
+        "4:ACCOUNT": 389,
+        "4:IFSC": 389,
+        "4:ADDRESS": 171,
+        "4:UPI": 413,
+        "4:WALLET": 37,
+        "4:IP": 3282,
+        "1:removed": 88,
+        "4:NAME": 166,
+        "4:DEVICE": 158
+      }
+    },
+    "rules+known": {
+      "leaks": {
+        "complaints:EMAIL": {
+          "present": 9985,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:NAME": {
+          "present": 10000,
+          "left": 0,
+          "part_left": 4
+        },
+        "complaints:PHONE": {
+          "present": 7062,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:PAN": {
+          "present": 40,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ACCOUNT": {
+          "present": 389,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ADDRESS": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:UPI": {
+          "present": 380,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:WALLET": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_api_key": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_password": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:ADDRESS": {
+          "present": 140,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:DEVICE": {
+          "present": 131,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:EMAIL": {
+          "present": 157,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:IP": {
+          "present": 129,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:NAME": {
+          "present": 188,
+          "left": 48,
+          "part_left": 48
+        },
+        "evidence:PHONE": {
+          "present": 176,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:UPI": {
+          "present": 32,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:WALLET": {
+          "present": 7,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_api_key": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_bearer_token": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_password": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        }
+      },
+      "residue": {
+        "complaints:email addresses": 0,
+        "complaints:phone numbers (+91...)": 0,
+        "complaints:16-digit numbers": 0,
+        "complaints:API key prefixes": 0,
+        "complaints:32-digit hex strings": 0,
+        "complaints:IPv4 addresses": 0,
+        "evidence:email addresses": 0,
+        "evidence:phone numbers (+91...)": 0,
+        "evidence:16-digit numbers": 0,
+        "evidence:API key prefixes": 0,
+        "evidence:32-digit hex strings": 0,
+        "evidence:IPv4 addresses": 0,
+        "logs:email addresses": 0,
+        "logs:phone numbers (+91...)": 0,
+        "logs:16-digit numbers": 4,
+        "logs:API key prefixes": 0,
+        "logs:32-digit hex strings": 0,
+        "logs:IPv4 addresses": 0
+      },
+      "found": {
+        "3:EMAIL": 9985,
+        "3:PHONE": 5682,
+        "3:NAME": 10000,
+        "2:PAN": 61,
+        "2:removed": 120,
+        "4:ACCOUNT": 389,
+        "4:IFSC": 389,
+        "4:ADDRESS": 171,
+        "4:UPI": 413,
+        "4:WALLET": 37,
+        "4:IP": 3282,
+        "1:removed": 88,
+        "4:NAME": 166,
+        "4:PHONE": 1556,
+        "4:EMAIL": 158,
+        "4:DEVICE": 158
+      }
+    },
+    "rules+en_core_web_sm": {
+      "leaks": {
+        "complaints:EMAIL": {
+          "present": 9985,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:NAME": {
+          "present": 10000,
+          "left": 2296,
+          "part_left": 2412
+        },
+        "complaints:PHONE": {
+          "present": 7062,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:PAN": {
+          "present": 40,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ACCOUNT": {
+          "present": 389,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ADDRESS": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:UPI": {
+          "present": 380,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:WALLET": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_api_key": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_password": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:ADDRESS": {
+          "present": 140,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:DEVICE": {
+          "present": 131,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:EMAIL": {
+          "present": 157,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:IP": {
+          "present": 129,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:NAME": {
+          "present": 188,
+          "left": 16,
+          "part_left": 17
+        },
+        "evidence:PHONE": {
+          "present": 176,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:UPI": {
+          "present": 32,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:WALLET": {
+          "present": 7,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_api_key": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_bearer_token": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_password": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        }
+      },
+      "residue": {
+        "complaints:email addresses": 0,
+        "complaints:phone numbers (+91...)": 0,
+        "complaints:16-digit numbers": 0,
+        "complaints:API key prefixes": 0,
+        "complaints:32-digit hex strings": 0,
+        "complaints:IPv4 addresses": 0,
+        "evidence:email addresses": 0,
+        "evidence:phone numbers (+91...)": 0,
+        "evidence:16-digit numbers": 0,
+        "evidence:API key prefixes": 0,
+        "evidence:32-digit hex strings": 0,
+        "evidence:IPv4 addresses": 0,
+        "logs:email addresses": 0,
+        "logs:phone numbers (+91...)": 0,
+        "logs:16-digit numbers": 4,
+        "logs:API key prefixes": 0,
+        "logs:32-digit hex strings": 0,
+        "logs:IPv4 addresses": 0
+      },
+      "found": {
+        "4:EMAIL": 10143,
+        "4:PHONE": 7238,
+        "5:NAME": 16809,
+        "6:NAME": 5301,
+        "2:PAN": 61,
+        "2:removed": 120,
+        "4:ACCOUNT": 389,
+        "4:IFSC": 389,
+        "4:ADDRESS": 171,
+        "4:UPI": 413,
+        "4:WALLET": 37,
+        "4:IP": 3282,
+        "1:removed": 88,
+        "5:PHONE": 138,
+        "4:NAME": 166,
+        "4:DEVICE": 158
+      }
+    },
+    "all+en_core_web_sm": {
+      "leaks": {
+        "complaints:EMAIL": {
+          "present": 9985,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:NAME": {
+          "present": 10000,
+          "left": 0,
+          "part_left": 3
+        },
+        "complaints:PHONE": {
+          "present": 7062,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:PAN": {
+          "present": 40,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ACCOUNT": {
+          "present": 389,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:ADDRESS": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:UPI": {
+          "present": 380,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:WALLET": {
+          "present": 30,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_api_key": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "complaints:secret_password": {
+          "present": 15,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:ADDRESS": {
+          "present": 140,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:DEVICE": {
+          "present": 131,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:EMAIL": {
+          "present": 157,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:IP": {
+          "present": 129,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:NAME": {
+          "present": 188,
+          "left": 16,
+          "part_left": 17
+        },
+        "evidence:PHONE": {
+          "present": 176,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:UPI": {
+          "present": 32,
+          "left": 0,
+          "part_left": 0
+        },
+        "evidence:WALLET": {
+          "present": 7,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_api_key": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:PAN": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_bearer_token": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        },
+        "logs:secret_password": {
+          "present": 10,
+          "left": 0,
+          "part_left": 0
+        }
+      },
+      "residue": {
+        "complaints:email addresses": 0,
+        "complaints:phone numbers (+91...)": 0,
+        "complaints:16-digit numbers": 0,
+        "complaints:API key prefixes": 0,
+        "complaints:32-digit hex strings": 0,
+        "complaints:IPv4 addresses": 0,
+        "evidence:email addresses": 0,
+        "evidence:phone numbers (+91...)": 0,
+        "evidence:16-digit numbers": 0,
+        "evidence:API key prefixes": 0,
+        "evidence:32-digit hex strings": 0,
+        "evidence:IPv4 addresses": 0,
+        "logs:email addresses": 0,
+        "logs:phone numbers (+91...)": 0,
+        "logs:16-digit numbers": 4,
+        "logs:API key prefixes": 0,
+        "logs:32-digit hex strings": 0,
+        "logs:IPv4 addresses": 0
+      },
+      "found": {
+        "3:EMAIL": 9985,
+        "3:PHONE": 5682,
+        "3:NAME": 10000,
+        "5:NAME": 9105,
+        "6:NAME": 5301,
+        "2:PAN": 61,
+        "2:removed": 120,
+        "4:ACCOUNT": 389,
+        "4:IFSC": 389,
+        "4:ADDRESS": 171,
+        "4:UPI": 413,
+        "4:WALLET": 37,
+        "4:IP": 3282,
+        "1:removed": 88,
+        "5:PHONE": 138,
+        "4:NAME": 166,
+        "4:PHONE": 1556,
+        "4:EMAIL": 158,
+        "4:DEVICE": 158
+      }
+    }
+  }
+}

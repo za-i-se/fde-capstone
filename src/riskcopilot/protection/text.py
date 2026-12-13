@@ -1,0 +1,429 @@
+"""Protect free text: complaints, emails, evidence text, OCR output and log messages.
+
+Free text can hold any sensitive value anywhere. Every text goes through the same steps:
+
+  1. secrets            API keys, bearer tokens, passwords, private keys  -> removed, event raised
+  2. card data          card numbers (checked with the Luhn digit)        -> PAN token
+                        CVV and expiry next to their label                -> removed
+  3. known values       values of the same record's structured fields     -> their token
+  4. patterns           email, UPI ID, phone, IP, IFSC, bank account, wallet ID, device
+                        fingerprint, postal address                        -> their token
+  5. detector           what a trained model finds (names, more phones)   -> their token
+  6. repeats            a name found by step 4 or 5, wherever else it is written -> same token
+
+Steps 1 to 4 and 6 are plain rules written here. Step 5 is optional and comes from outside (Microsoft
+Presidio, see presidio_detector.py), so that this module can be imported without loading a
+language model. All findings are collected on the original text first; where two overlap, the
+earlier step wins, and then each span is replaced.
+
+A value is replaced by the token that `Tokenizer` gives it, so an email address inside a complaint
+gets the same token as the same address in a transaction (SEC-13, SEC-14). Removed things leave a
+marker such as "[CVV removed]".
+
+No step can find everything. What is missed is measured with the planted values and reported as
+the leak rate; it is never assumed to be zero.
+
+自由な文章を保護する: 苦情、メール、証拠の文章、OCR の出力、ログのメッセージ。
+
+自由な文章には、どんな機密の値がどこに入っているか分からない。どの文章も同じ段を通す（上の表）:
+1. シークレット（取り除き、イベントを出す）、2. カードのデータ（番号はトークンに、CVV と有効期限は
+取り除く）、3. 同じレコードの決まった項目にある値、4. パターン（メール、UPI、電話、IP、IFSC、口座、
+ウォレット、端末の指紋、住所、ラベルつきの氏名）、5. 学習済みのモデルが見つけるもの（氏名など）、
+6. 4・5 段で見つけた氏名が、ほかの場所にも書かれている箇所（同じトークンにする）。
+
+1〜4 と 6 は、ここに書いた単純な規則。5 は省略でき、外から渡す（Microsoft Presidio。
+presidio_detector.py を参照）。そのため、このモジュールは言語モデルを読み込まずに import できる。
+見つけたものは、まず元の文章の上で全部集める。重なったときは前の段が勝ち、そのあとで置き換える。
+
+値は `Tokenizer` が作るトークンに置き換える。だから、苦情の文中のメールアドレスは、取引にある同じ
+アドレスと同じトークンになる（SEC-13、SEC-14）。取り除いたものには "[CVV removed]" のような目印を残す。
+
+どの段も、すべてを見つけることはできない。見落としは、仕込んだ値で測り、漏えい率として報告する。
+ゼロだと決めつけない。
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from riskcopilot.protection.tokens import VAULTED, Kind, Tokenizer
+from riskcopilot.protection.vault import Vault
+
+# Step numbers double as priorities: where two findings overlap, the lower number wins.
+# 段の番号は、そのまま優先順位になる。見つけたものが重なったら、番号の小さいほうが勝つ。
+SECRET, CARD, KNOWN, PATTERN, DETECTOR, REPEAT = 1, 2, 3, 4, 5, 6
+
+# 1. Secrets. Each entry: (kind of secret, pattern, the group that holds the secret itself).
+# 1. シークレット。各項目は（シークレットの種類、パターン、シークレットそのものが入るグループ）。
+SECRET_PATTERNS = [
+    (
+        "private_key",
+        re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
+        0,
+    ),
+    ("api_key", re.compile(r"\b[a-z]{2,6}_(?:live|test|prod)_[A-Za-z0-9]{16,}\b"), 0),
+    ("api_key", re.compile(r"(?i)\b(?:x-)?api[-_ ]?key\b\s*(?:is|[:=])\s*([A-Za-z0-9._\-]{12,})"), 1),
+    ("bearer_token", re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/=\-]{16,})"), 1),
+    ("password", re.compile(r"(?i)\b(?:password|passwd|pwd)\b\s*(?:is|[:=])?\s*([^\s,;]{6,})"), 1),
+]
+# 2. Card data. A card number is 13 to 19 digits, possibly grouped by spaces or dashes.
+# 2. カードのデータ。カード番号は 13〜19 桁で、空白やハイフンで区切られていることがある。
+# A number may end a sentence, so a full stop after it is allowed unless more digits follow.
+# 数字が文の終わりに来ることもあるので、直後の句点は許す（そのあとに数字が続く場合を除く）。
+CARD_NUMBER = re.compile(r"(?<!\d)(?<!\d\.)\d(?:[ -]?\d){12,18}(?!\d|\.\d)")
+CVV = re.compile(r"(?i)\b(?:cvv2?|cvc2?|cid|security code)\b\D{0,12}?(\d{3,4})\b")
+EXPIRY = re.compile(r"(?i)\bexp(?:iry|ires|iration)?\b(?: date)?\D{0,12}?(\d{2}\s?/\s?\d{2,4})\b")
+# 4. Patterns, tried in this order. An email has a dot after the "@"; a UPI ID has none.
+# 4. パターン。この順に試す。メールは "@" のあとに点があり、UPI ID にはない。
+EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+UPI = re.compile(r"(?<![\w.@])[A-Za-z0-9._\-]{2,}@[A-Za-z]{3,}(?![\w.@\-])")
+PHONE = re.compile(r"(?<![\w+])(?:\+91[\s\-]?|0)?[6-9]\d{4}[\s\-]?\d{5}(?!\d)")
+IPV4 = re.compile(r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")
+IFSC = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
+WALLET = re.compile(r"\bWLT\d{10}\b")
+DEVICE = re.compile(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
+# A bank account is a long number that is called an account nearby, or that stands before an IFSC.
+# 銀行口座は、近くで「口座」と呼ばれている長い数字か、IFSC の直前にある長い数字。
+ACCOUNT_WITH_IFSC = re.compile(r"(?<!\d)(\d{9,18})(?=\s?/\s?[A-Z]{4}0[A-Z0-9]{6}\b)")
+ACCOUNT_BY_LABEL = re.compile(
+    r"(?i)\b(?:account|acct|a/c)\b(?:\s+(?:number|no\.?|ending|is))*\D{0,12}?(\d{9,18})(?!\d)"
+)
+# An Indian postal address: house number, street, town and a six-digit PIN code.
+# インドの住所: 番地、通り、町、6桁の郵便番号（PIN コード）。
+ADDRESS = re.compile(
+    r"(?:\b(?:H\.?\s?No\.?|House No\.?|Flat(?: No\.?)?|Plot(?: No\.?)?)\s*)?"
+    r"(?<![\w/])\d{1,4}(?:/\d{1,4})?,\s[^,\n]{2,40},\s[A-Za-z][A-Za-z .\-\u2013]{1,30}[- ]\d{6}\b"
+)
+# A name that follows a label, as in the fields of a form or a document: "Customer: Vedant Doctor".
+# ラベルのあとに続く氏名。書類の記入欄のような書き方: "Customer: Vedant Doctor"。
+LABELLED_NAME = re.compile(
+    r"(?im)^[ \t]*(?:customer(?: name)?|account holder|card ?holder|delivered to|received by|recipient|name)"
+    r"[ \t]*:[ \t]*([^\s(|,:][^\n(|,:]{1,58}[^\s(|,:])"
+)
+PATTERNS: list[tuple[Kind, re.Pattern, int]] = [
+    (Kind.EMAIL, EMAIL, 0),
+    (Kind.UPI, UPI, 0),
+    (Kind.IFSC, IFSC, 0),
+    (Kind.ACCOUNT, ACCOUNT_WITH_IFSC, 1),
+    (Kind.ACCOUNT, ACCOUNT_BY_LABEL, 1),
+    (Kind.WALLET, WALLET, 0),
+    (Kind.DEVICE, DEVICE, 0),
+    (Kind.ADDRESS, ADDRESS, 0),
+    (Kind.PHONE, PHONE, 0),
+    (Kind.IP, IPV4, 0),
+    (Kind.NAME, LABELLED_NAME, 1),
+]
+
+
+@dataclass(frozen=True)
+class Span:
+    """A stretch of text that a detector takes for a sensitive value of some kind.
+
+    検出の部品が、ある種類の機密の値だと判断した、文章の一部分。
+    """
+
+    start: int
+    end: int
+    kind: Kind
+
+
+class Detector(Protocol):
+    """Anything that can point at sensitive values in a text (step 5).
+
+    文章の中の機密の値を指し示せるもの（5 段目）。
+    """
+
+    def detect(self, text: str) -> list[Span]:
+        """The spans this detector found in `text`.
+
+        この部品が `text` の中で見つけた範囲。
+        """
+        ...
+
+
+@dataclass(frozen=True)
+class TextEvent:
+    """Something found in a text that security staff should be able to count.
+
+    Kinds: "secret_removed" (detail: which kind of secret), "card_number_in_text", "cvv_removed".
+
+    文章の中で見つかったもののうち、セキュリティの担当者が数えられるべきもの。
+
+    種類: "secret_removed"（detail にシークレットの種類）、"card_number_in_text"、"cvv_removed"。
+    """
+
+    kind: str
+    detail: str = ""
+
+
+@dataclass
+class TextResult:
+    """The result of protecting one text.
+
+    `text` is safe to store and pass on. `masks` gives the display form of each token in it.
+    `found` counts what was replaced, by step and kind, for the measurement of each step.
+
+    文章1つを保護した結果。
+
+    `text` は保存してよく、先へ流してよい。`masks` は、その中の各トークンの表示用の形。
+    `found` は、何を置き換えたかを段と種類ごとに数えたもの。段ごとの効き目を測るのに使う。
+    """
+
+    text: str
+    masks: dict[str, str] = field(default_factory=dict)
+    events: list[TextEvent] = field(default_factory=list)
+    found: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class _Finding:
+    """One thing to replace: where it is, which step found it, and what to put there.
+
+    置き換えるもの1つ: どこにあるか、どの段が見つけたか、何に置き換えるか。
+    """
+
+    start: int
+    end: int
+    step: int
+    kind: Kind | None = None
+    marker: str = ""
+    event: TextEvent | None = None
+
+
+def is_luhn_valid(digits: str) -> bool:
+    """Whether a string of digits passes the Luhn check that every real card number passes.
+
+    Example: "4226059266691076" -> True; "4226059266691077" -> False.
+
+    数字の列が、本物のカード番号なら必ず通る Luhn の検査に通るかどうか。
+
+    例: "4226059266691076" → True、"4226059266691077" → False。
+    """
+    total = 0
+    for position, character in enumerate(reversed(digits)):
+        digit = int(character)
+        if position % 2 == 1:
+            digit = digit * 2 - 9 if digit > 4 else digit * 2
+        total += digit
+    return total % 10 == 0
+
+
+class TextProtector:
+    """Protects free text with the five steps described at the top of this file.
+
+    It is called like a function: `protector(text, known_values)`.
+
+    このファイルの先頭に書いた5つの段で、自由な文章を保護する。
+
+    関数のように呼ぶ: `protector(text, known_values)`。
+    """
+
+    def __init__(self, tokenizer: Tokenizer, vault: Vault, detector: Detector | None = None) -> None:
+        """Take the tokenizer, the vault and, optionally, a detector for step 5.
+
+        トークンを作る部品と保管庫を受け取る。5 段目の検出の部品は省略できる。
+        """
+        self._tokenizer = tokenizer
+        self._vault = vault
+        self._detector = detector
+
+    def __call__(self, text: str, known: Sequence[tuple[Kind, str]] = ()) -> TextResult:
+        """Protect one text.
+
+        In: the clear text, and the sensitive values of the same record's structured fields.
+        Out: a `TextResult`. Nothing of the clear text is logged or put into an error.
+
+        文章1つを保護する。
+
+        入力: 平文の文章と、同じレコードの決まった項目にある機密の値。
+        出力: `TextResult`。平文の文章は、ログにもエラーにも一切出さない。
+        """
+        if not text:
+            return TextResult(text)
+        findings = [*self._secrets(text), *self._card_data(text), *self._known(text, known)]
+        findings += _patterns(text)
+        if self._detector is not None:
+            findings += [
+                _Finding(s.start, s.end, DETECTOR, s.kind)
+                for s in self._detector.detect(text)
+                if not (s.kind is Kind.NAME and _is_blanked_out(text[s.start : s.end]))
+            ]
+        # Step 6: a name that was recognised in one place is replaced in every other place too.
+        # 6 段目: ある場所で氏名だと分かったものは、ほかのすべての場所でも置き換える。
+        names = {
+            text[f.start : f.end] for f in findings if f.kind is Kind.NAME and f.step in (PATTERN, DETECTOR)
+        }
+        repeats = self._known(text, [(Kind.NAME, name) for name in sorted(names)])
+        findings += [_Finding(f.start, f.end, REPEAT, f.kind) for f in repeats]
+        return self._replace(text, _without_overlaps(findings))
+
+    @staticmethod
+    def _secrets(text: str) -> list[_Finding]:
+        """Step 1: secrets. They are removed, not tokenised: nobody needs to see one again.
+
+        1 段目: シークレット。トークンにはせず、取り除く。誰も見直す必要がないため。
+        """
+        return [
+            _Finding(
+                match.start(group),
+                match.end(group),
+                SECRET,
+                marker=f"[SECRET:{name} removed]",
+                event=TextEvent("secret_removed", name),
+            )
+            for name, pattern, group in SECRET_PATTERNS
+            for match in pattern.finditer(text)
+        ]
+
+    @staticmethod
+    def _card_data(text: str) -> list[_Finding]:
+        """Step 2: card numbers that pass the Luhn check, and a CVV or expiry next to its label.
+
+        2 段目: Luhn の検査に通るカード番号と、ラベルの横にある CVV・有効期限。
+        """
+        found = []
+        for match in CARD_NUMBER.finditer(text):
+            if is_luhn_valid(re.sub(r"\D", "", match.group())):
+                event = TextEvent("card_number_in_text")
+                found.append(_Finding(match.start(), match.end(), CARD, Kind.PAN, event=event))
+        for match in CVV.finditer(text):
+            event = TextEvent("cvv_removed")
+            found.append(_Finding(match.start(1), match.end(1), CARD, marker="[CVV removed]", event=event))
+        for match in EXPIRY.finditer(text):
+            found.append(_Finding(match.start(1), match.end(1), CARD, marker="[card expiry removed]"))
+        return found
+
+    @staticmethod
+    def _known(text: str, known: Sequence[tuple[Kind, str]]) -> list[_Finding]:
+        """Step 3: the record's own values, wherever they are written out in the text.
+
+        Matching ignores case and treats any run of spaces as one, so "vedant  doctor" is found
+        when the record says "Vedant Doctor".
+
+        3 段目: そのレコード自身の値が、文章の中にそのまま書かれている箇所。
+
+        大文字小文字を区別せず、空白の連続は1つとして比べる。レコードに "Vedant Doctor" とあれば、
+        "vedant  doctor" も見つかる。
+        """
+        found = []
+        for kind, value in known:
+            words = [re.escape(word) for word in value.split()]
+            if not words or len(value.strip()) < 4:
+                continue
+            pattern = re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
+            found += [_Finding(match.start(), match.end(), KNOWN, kind) for match in pattern.finditer(text)]
+        return found
+
+    def _replace(self, text: str, findings: list[_Finding]) -> TextResult:
+        """Build the protected text: each finding becomes its token or its marker.
+
+        保護した文章を組み立てる: 見つけたものを、それぞれトークンか目印に置き換える。
+        """
+        result = TextResult(text="")
+        pieces = []
+        position = 0
+        for finding in findings:
+            pieces.append(text[position : finding.start])
+            if finding.kind is None:
+                pieces.append(finding.marker)
+                label = f"{finding.step}:removed"
+            else:
+                value = text[finding.start : finding.end]
+                protected = self._tokenizer.protect(finding.kind, value)
+                if finding.kind in VAULTED:
+                    self._vault.put(protected.token, finding.kind, value)
+                result.masks[protected.token] = protected.mask
+                pieces.append(protected.token)
+                label = f"{finding.step}:{finding.kind.name}"
+            if finding.event:
+                result.events.append(finding.event)
+            result.found[label] = result.found.get(label, 0) + 1
+            position = finding.end
+        result.text = "".join([*pieces, text[position:]])
+        return result
+
+
+def _patterns(text: str) -> list[_Finding]:
+    """Step 4: everything the patterns of `PATTERNS` match in `text`.
+
+    4 段目: `PATTERNS` のパターンが `text` の中で一致したものすべて。
+    """
+    return [
+        _Finding(match.start(group), match.end(group), PATTERN, kind)
+        for kind, pattern, group in PATTERNS
+        for match in pattern.finditer(text)
+        if kind is not Kind.IP or _is_ip(match.group(group))
+    ]
+
+
+def redact(text: str) -> str:
+    """Blank out whatever steps 1, 2 and 4 recognise, without making tokens.
+
+    This is the safety net for our own log lines and error messages (LEAK-03). It needs no key,
+    no vault and no language model, so it is fast and can run on every log record. Names are not
+    recognised here; the rule for logs is to write IDs and tokens, never values.
+    Example: "retry for v@mail.example from 100.66.203.9" -> "retry for [email redacted] from [ip redacted]".
+
+    1・2・4 段が見分けるものを、トークンにせずに伏せる。
+
+    自分のアプリのログとエラーメッセージのための安全網（LEAK-03）。鍵も保管庫も言語モデルも要らないので
+    速く、ログの1行ごとに動かせる。氏名はここでは見分けられない。ログの決まりは「値を書かず、
+    ID とトークンを書く」こと。
+    例: "retry for v@mail.example from 100.66.203.9" → "retry for [email redacted] from [ip redacted]"。
+    """
+    findings = [*TextProtector._secrets(text), *TextProtector._card_data(text), *_patterns(text)]
+    pieces = []
+    position = 0
+    for finding in _without_overlaps(findings):
+        marker = finding.marker or f"[{finding.kind.name.lower()} redacted]"
+        pieces += [text[position : finding.start], marker]
+        position = finding.end
+    return "".join([*pieces, text[position:]])
+
+
+def _is_blanked_out(candidate: str) -> bool:
+    """Whether a span holds nothing but a redaction mark such as "XXXX XXXX".
+
+    Public complaint texts arrive with names already blanked out. A model rightly sees a name in
+    that place, but there is no value left to protect, and a token for "XXXX" would only add noise.
+
+    その範囲が "XXXX XXXX" のような伏せ字だけでできているかどうか。
+
+    公開されている苦情の文章は、氏名がすでに伏せ字になって届く。モデルがそこを氏名だと見るのは正しいが、
+    守るべき値はもう残っていない。"XXXX" のトークンを作っても、雑音が増えるだけ。
+    """
+    words = re.findall(r"[A-Za-z]{3,}", re.sub(r"X{2,}", " ", candidate))
+    return not words
+
+
+def _is_ip(candidate: str) -> bool:
+    """Whether four dotted numbers are really an IPv4 address (each part at most 255).
+
+    Leading zeros are allowed ("059.45.101.203"): addresses are written that way inside host names.
+
+    点で区切った4つの数字が、本当に IPv4 アドレスかどうか（各部分が 255 以下）。
+
+    先頭のゼロは許す（"059.45.101.203"）。ホスト名の中では、アドレスがこう書かれることがある。
+    """
+    return all(int(part) <= 255 for part in candidate.split("."))
+
+
+def _without_overlaps(findings: list[_Finding]) -> list[_Finding]:
+    """Keep the findings that do not overlap a finding of an earlier step, sorted by position.
+
+    Within one step the longer finding wins. Example: an API key "pgw_live_<32 hex digits>" is
+    found by step 1, so step 4 does not also tokenise its hex part as a device fingerprint.
+
+    前の段が見つけたものと重ならないものだけを残し、位置の順に並べる。
+
+    同じ段の中では、長いほうが勝つ。例: API キー "pgw_live_<16 進 32 桁>" は 1 段目が見つけるので、
+    4 段目がその 16 進の部分を端末の指紋としてトークンにすることはない。
+    """
+    kept: list[_Finding] = []
+    for finding in sorted(findings, key=lambda f: (f.step, f.start - f.end, f.start)):
+        if finding.end > finding.start and all(
+            finding.end <= k.start or finding.start >= k.end for k in kept
+        ):
+            kept.append(finding)
+    return sorted(kept, key=lambda f: f.start)

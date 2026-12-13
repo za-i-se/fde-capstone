@@ -3,7 +3,7 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** the dataset generator (step 1) and the protection layer for structured fields (step 2a) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer (step 2: tokens, vault, per-field rules, free-text protection) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
@@ -67,6 +67,7 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 |---|---|
 | `make test` | ruff (style, likely bugs, security rules) and pytest |
 | `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
+| `uv run python scripts/measure_text_protection.py --models en_core_web_sm` | Measures, on the generated dataset, how many sensitive values free-text protection leaves readable (about four minutes); writes [docs/evidence/text-protection-leak-rate.json](docs/evidence/text-protection-leak-rate.json) |
 
 The same checks run in GitHub Actions on every push ([ci.yml](.github/workflows/ci.yml)).
 
