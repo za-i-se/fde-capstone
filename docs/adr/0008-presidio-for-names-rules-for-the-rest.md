@@ -50,3 +50,12 @@ Of 28,956 sensitive values known to be written in the texts, 16 could still be r
 - **Presidio and spaCy are heavy dependencies** (the whole virtual environment is about 260 MB with the small model) for what is, in this design, one NER call. They are kept because the model is what finds names, and because Presidio is the tool the client's team knows.
 - **Speed:** about 11 ms per text on a laptop (170 s for 15,707 distinct texts). Fine for batch ingestion; too slow for the scoring path, which does not use it.
 - A name found by the model is trusted for the whole text (step 6). A wrong finding is therefore repeated.
+
+## Where in the code
+
+- [src/riskcopilot/protection/text.py](../../src/riskcopilot/protection/text.py): `TextProtector`: the steps of free-text protection
+- [src/riskcopilot/protection/presidio_detector.py](../../src/riskcopilot/protection/presidio_detector.py): the only module that imports Presidio and spaCy
+- [scripts/measure_text_protection.py](../../scripts/measure_text_protection.py): the leak-rate measurement
+- [docs/evidence/text-protection-leak-rate.json](../../docs/evidence/text-protection-leak-rate.json): its result
+- [tests/protection/test_text.py](../../tests/protection/test_text.py): each step, and the whole small dataset
+- [tests/protection/test_presidio_detector.py](../../tests/protection/test_presidio_detector.py): the real analyzer and model

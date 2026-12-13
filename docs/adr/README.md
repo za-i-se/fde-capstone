@@ -2,6 +2,8 @@
 
 One file per decision: context, options considered, decision, trade-offs. A decision is never edited after it is accepted; a later ADR supersedes it.
 
+Every ADR ends with a section **Where in the code**: the files that implement the decision and the tests that hold it in place. That list is kept current as the code grows; the decision text above it is not changed.
+
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-python-fastapi.md) | Python 3.12, FastAPI and Pydantic for the whole prototype | Accepted |

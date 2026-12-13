@@ -24,3 +24,7 @@ Option 3. No other module may import an LLM or embedding client. The in-house la
 - The current LiteLLM feature set has not been verified yet. It is checked against the official documentation at step 6; this ADR is then updated to Accepted or superseded.
 - Tests that pass with the fake say nothing about real model quality. Quality is measured separately on the golden set.
 - Production replaces the in-process library with a proxy or a managed gateway. This difference is marked in the architecture document.
+
+## Where in the code
+
+Not built yet. The gateway module is added in step 6, before the first LLM call; this section is filled in then.

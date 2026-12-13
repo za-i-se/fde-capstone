@@ -49,3 +49,14 @@ The check is `scripts/check_evidence_ingestion.py`; its counts are in [docs/evid
 - **Reading the account holder from the vault** means ingestion decrypts a value it stored earlier. It does so inside the clear zone, with the key it already has, and shows the value to nobody; it is not an unmask in the sense of the unmasking policy, and it is not audited as one.
 - **Tesseract is a system program**, not a Python package. It is installed in CI and on the developer machine, and is not yet in the application image: ingestion runs on the host. An ingestion container would need it.
 - pdfplumber does more work than plain extraction. Ingesting the 220 documents takes about 12 seconds in total, including OCR and protection; its speed alone was not measured.
+
+## Where in the code
+
+- [src/riskcopilot/ingestion/documents.py](../../src/riskcopilot/ingestion/documents.py): `pdf_text` (tables back to "label: value") and `image_text` (OCR)
+- [src/riskcopilot/ingestion/readers.py](../../src/riskcopilot/ingestion/readers.py): `EvidenceReader`: a dispute's files are read as a pack; `PolicyReader`
+- [src/riskcopilot/protection/text.py](../../src/riskcopilot/protection/text.py): `LEFTOVERS`: what strict mode removes from OCR text
+- [src/riskcopilot/ingestion/runner.py](../../src/riskcopilot/ingestion/runner.py): `_protect`: the dispute's account holder as a known name
+- [src/riskcopilot/db/migrations/0004_document_extraction.sql](../../src/riskcopilot/db/migrations/0004_document_extraction.sql): how each document's text was obtained
+- [scripts/check_evidence_ingestion.py](../../scripts/check_evidence_ingestion.py): the check for exact, partial and near leftovers
+- [docs/evidence/evidence-ingestion-check.json](../../docs/evidence/evidence-ingestion-check.json): its result
+- [tests/ingestion/test_documents.py](../../tests/ingestion/test_documents.py): extraction equals the printed text; damaged values are removed

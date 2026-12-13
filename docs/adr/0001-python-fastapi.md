@@ -21,3 +21,11 @@ Python 3.12 with FastAPI and Pydantic v2. Tooling: uv (dependencies, lock file),
 
 - Python is a poor fit for the production target of 10,000 TPS with scoring under 100 ms (P99). The production design isolates the scoring path so that it can be scaled out or rewritten without touching the copilot (see ADR 0002 and the scaling strategy, LOAD-06).
 - uv is newer than pip. Its lock file gives reproducible installs in CI and in the image, which is worth the unfamiliarity.
+
+## Where in the code
+
+- [pyproject.toml](../../pyproject.toml): Python version, dependencies, pytest and ruff settings
+- [src/riskcopilot/api/main.py](../../src/riskcopilot/api/main.py): the FastAPI application
+- [src/riskcopilot/models.py](../../src/riskcopilot/models.py): Pydantic models shared by ingestion, the stream and the worker
+- [src/riskcopilot/config.py](../../src/riskcopilot/config.py): settings read from the environment (pydantic-settings)
+- [tests/test_health.py](../../tests/test_health.py): test of the API's health endpoint

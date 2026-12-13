@@ -21,3 +21,8 @@ Docker Compose. One application image is built once and used for every applicati
 
 - Docker Desktop is limited to 8 GB here. Monitoring services (Phoenix, Prometheus, Grafana) may need a separate Compose profile so that they are started only when needed.
 - Compose is not the production orchestrator. The target architecture document describes the production platform and marks the difference.
+
+## Where in the code
+
+- [compose.yaml](../../compose.yaml): PostgreSQL, Redpanda, worker and API
+- [Makefile](../../Makefile): `make up`, `make down`, `make db`, `make stream`

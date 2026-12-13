@@ -37,3 +37,14 @@ Option 4, with (b) for card numbers.
 - **Not storing card numbers means this platform can never show one**, even to an authorised person. Accepted: that is the point.
 - In step 2 the vault exists only in memory. The database-backed vault, with its own role and schema, is added in step 3. In production the vault is a separate service and the keys live in a managed key store (Azure Key Vault).
 - 80-bit tokens can collide in principle; at about 100,000 values per kind the chance is negligible, at billions it must be reviewed.
+
+## Where in the code
+
+- [src/riskcopilot/protection/tokens.py](../../src/riskcopilot/protection/tokens.py): `Tokenizer`: keyed-hash tokens, normalisation, BIN and last four, subnet token, masks
+- [src/riskcopilot/protection/vault.py](../../src/riskcopilot/protection/vault.py): `VaultCipher` (AES-256-GCM) and the vault interface
+- [src/riskcopilot/protection/records.py](../../src/riskcopilot/protection/records.py): `RULES`: the rule of every field of every source; `Protector`
+- [src/riskcopilot/db/vault_pg.py](../../src/riskcopilot/db/vault_pg.py): the vault and the mask table in PostgreSQL
+- [src/riskcopilot/db/migrations/0002_vault.sql](../../src/riskcopilot/db/migrations/0002_vault.sql): the vault schema
+- [tests/protection/test_tokens.py](../../tests/protection/test_tokens.py): same value, same token; subnet token; masks
+- [tests/protection/test_vault.py](../../tests/protection/test_vault.py): card numbers are refused; an entry opens only with its key and token
+- [tests/protection/test_records.py](../../tests/protection/test_records.py): every field has a rule; no planted value survives

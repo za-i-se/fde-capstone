@@ -22,3 +22,11 @@ PostgreSQL. Locally it is the official image in Docker Compose. On Azure it is t
 - One more container locally, and a heavier start than SQLite.
 - The managed service costs money beyond the free allowance. Pricing is checked and shown for approval before anything is created, and a budget alert is set first.
 - Using the managed service keeps the prototype close to production and makes backup and encryption at rest (NFR-11) a platform property. In the prototype these are stated, not tested.
+
+## Where in the code
+
+- [compose.yaml](../../compose.yaml): the `postgres` service
+- [src/riskcopilot/db/connection.py](../../src/riskcopilot/db/connection.py): connection strings for the two roles
+- [src/riskcopilot/db/migrations](../../src/riskcopilot/db/migrations): the schema as numbered SQL files
+- [.github/workflows/ci.yml](../../.github/workflows/ci.yml): PostgreSQL as a service container in CI
+- [tests/db/test_database.py](../../tests/db/test_database.py): tests against a real PostgreSQL

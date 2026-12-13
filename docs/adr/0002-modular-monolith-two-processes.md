@@ -21,3 +21,11 @@ Option 3. Modules are separated by package (`ingestion`, `protection`, `scoring`
 
 - Modules cannot be scaled or released independently. In the production design, scoring, correlation and the copilot become separate services; the package boundaries are drawn where those cuts would go.
 - One image for both processes means a bad release affects both. The rollback drill (DRILL-03) covers this.
+
+## Where in the code
+
+- [src/riskcopilot/worker.py](../../src/riskcopilot/worker.py): the worker process (stores transactions; scoring is added in step 4)
+- [src/riskcopilot/api/main.py](../../src/riskcopilot/api/main.py): the API process
+- [Dockerfile](../../Dockerfile): one image; the command decides which process runs
+- [compose.yaml](../../compose.yaml): the `worker` and `api` services
+- [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py): `test_worker_does_not_load_ingestion_or_a_language_model`: the worker's process contains no ingestion or language-model code

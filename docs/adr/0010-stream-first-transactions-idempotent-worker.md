@@ -40,3 +40,11 @@ Option 3.
 - **The local broker has no authentication and one replica.** The port is bound to 127.0.0.1 and the stream carries tokenised data only. Production needs TLS, SASL and a replication factor of three.
 - **CI does not run a broker.** The real-broker test runs locally and is skipped in CI; adding Redpanda to CI is planned with the failure tests (P1).
 - The in-memory stream never fails to publish and has one partition, so tests with it cannot show producer errors or rebalancing.
+
+## Where in the code
+
+- [src/riskcopilot/ingestion/runner.py](../../src/riskcopilot/ingestion/runner.py): `_publish`: vault first, then the events
+- [src/riskcopilot/ingestion/mapping.py](../../src/riskcopilot/ingestion/mapping.py): `to_transaction_from_csv`, `to_transaction_from_stream`: two shapes, one event
+- [src/riskcopilot/worker.py](../../src/riskcopilot/worker.py): `run`: store, commit the database, then commit the offset; dead letters
+- [src/riskcopilot/stream](../../src/riskcopilot/stream): the stream interfaces and implementations
+- [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py): replay, crash between the two commits, dead letters, nothing planted on the stream

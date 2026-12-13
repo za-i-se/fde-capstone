@@ -39,3 +39,15 @@ PostgreSQL is the system of record (ADR 0003). Step 3 needs a way to talk to it 
 - **Rejected records are not stored**, by design: the raw file stays where it is and is the only copy. Re-ingesting after a fix means running the file again, which is safe because writes are idempotent.
 - **CVV-removed events are counted per file, not kept one by one** (16,279 in the transaction files). Secrets and card numbers found inside text are kept as individual security events that name the record, never the value.
 - Hiding a record's values in logs matches whole words regardless of case. A very short value (under three characters) is not hidden, and a value that a library logs in a transformed form (encoded, truncated) would not match.
+
+## Where in the code
+
+- [src/riskcopilot/db/migrate.py](../../src/riskcopilot/db/migrate.py): the migration runner and the application role
+- [src/riskcopilot/db/migrations/0001_core_tables.sql](../../src/riskcopilot/db/migrations/0001_core_tables.sql): tables without a column for a clear card number
+- [src/riskcopilot/db/migrations/0003_application_role.sql](../../src/riskcopilot/db/migrations/0003_application_role.sql): what the application role may do (nothing on the vault)
+- [src/riskcopilot/db/repository.py](../../src/riskcopilot/db/repository.py): `store`: idempotent writes by primary key
+- [src/riskcopilot/ingestion/clear_zone.py](../../src/riskcopilot/ingestion/clear_zone.py): `in_clear_zone`: exceptions are replaced, values hidden from logs
+- [src/riskcopilot/ingestion/runner.py](../../src/riskcopilot/ingestion/runner.py): `ingest_source`: one transaction and one audit row per file
+- [src/riskcopilot/log_safety.py](../../src/riskcopilot/log_safety.py): log redaction, and hiding the values of the record being handled
+- [tests/db/test_database.py](../../tests/db/test_database.py): the application role cannot touch the vault; duplicates keep one row
+- [tests/ingestion/test_ingestion.py](../../tests/ingestion/test_ingestion.py): counts, re-ingestion, rejected records, leaks on purpose

@@ -23,3 +23,11 @@ Redpanda in Docker Compose. Delivery is at-least-once; consumers are idempotent 
 - About 1 GB of memory, and a tool the author has not used before.
 - **Fallback:** if Redpanda blocks progress for more than one hour at step 3, switch to Redis Streams and record the reason in a new ADR.
 - Only tokenised data is ever published (tokenisation happens before the stream), so the broker is outside the clear-data boundary.
+
+## Where in the code
+
+- [compose.yaml](../../compose.yaml): the `redpanda` service
+- [src/riskcopilot/stream/bus.py](../../src/riskcopilot/stream/bus.py): the two interfaces (`Producer`, `Consumer`) and the topic names
+- [src/riskcopilot/stream/kafka.py](../../src/riskcopilot/stream/kafka.py): the implementation on a Kafka-protocol broker
+- [src/riskcopilot/stream/memory.py](../../src/riskcopilot/stream/memory.py): the in-memory implementation used by tests and CI
+- [tests/stream/test_stream.py](../../tests/stream/test_stream.py): resume after a commit and replay for a new group, on the real broker
