@@ -1,7 +1,7 @@
 # Audit Logging and Security Events
 Policy ID: POL-019
-Version: 2.2
-Effective from: 2026-02-01
+Version: 2.3
+Effective from: 2026-11-01
 Owner: Information Security
 Applies to: All systems of the risk platform
 

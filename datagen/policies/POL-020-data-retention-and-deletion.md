@@ -1,7 +1,7 @@
 # Data Retention and Deletion
 Policy ID: POL-020
-Version: 1.6
-Effective from: 2026-01-10
+Version: 1.7
+Effective from: 2026-11-01
 Owner: Data Protection Office
 Applies to: All systems that store customer or merchant data
 

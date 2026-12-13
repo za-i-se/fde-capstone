@@ -85,9 +85,11 @@ POLICY_VALUES = {
     # リスクスコア（0〜1）のアラートの区分。
     "score_review": 0.70,
     "score_high": 0.90,
-    # Retention, in days or years.
-    # 保存期間（日または年）。
-    "log_retention_days": 180,
+    # Retention, in days or years. Logs are kept for one year: the DPDP Rules 2025 ask for logs and
+    # the personal data they concern to be retained for at least a year (rules 6 and 8).
+    # 保存期間（日または年）。ログは1年残す。DPDP Rules 2025 が、ログとそれに関わる個人データを
+    # 最低1年保持するよう求めているため（Rule 6 と Rule 8）。
+    "log_retention_days": 365,
     "audit_retention_years": 7,
     "transaction_retention_years": 10,
     "complaint_retention_years": 3,
