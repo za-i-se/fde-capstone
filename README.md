@@ -17,8 +17,9 @@ make setup   # install dependencies, create .env with generated secrets (two dat
 make migrate # start PostgreSQL and create the tables, the vault schema and the application role
 make ingest  # after `make data`: protect everything; store disputes, logs and complaints; publish transactions to Redpanda (about four minutes)
 make worker  # score and store the transactions waiting on the stream; raise alerts
+make index   # cut the documents into chunks and build the search indexes (PostgreSQL full-text and Qdrant)
 make test    # lint, then run the test suite
-make up      # build the image and start the local stack (PostgreSQL, Redpanda, worker, API)
+make up      # build the image and start the local stack (PostgreSQL, Redpanda, Qdrant, worker, API)
 curl http://127.0.0.1:8000/health
 make down    # stop the stack
 ```
@@ -74,6 +75,11 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 | `uv run python -m riskcopilot.disputes queue` | Open disputes that are overdue or due within 48 hours, most urgent first, with the evidence each one lacks (`--all` for the whole queue) |
 | `uv run python -m riskcopilot.disputes evidence CB-77812` | The evidence pack of one dispute: required, on file, missing, and what else is known |
 | `uv run python -m training.evidence_completeness` | Compares evidence assembly with the labels for every dispute and writes [docs/evidence/evidence-completeness.json](docs/evidence/evidence-completeness.json). Fails below 90% |
+| `make index` | After `make ingest`: cuts the stored documents into chunks and brings the full-text index and the vector index (Qdrant) up to date. The same command repairs the vector index after an outage. The first full run takes about 16 minutes and downloads the embedding model once (66 MB) |
+| `uv run python -m riskcopilot.retrieval search "may we store the CVV?" --kind policy` | Hybrid search over the indexed chunks; shows where keyword search and vector search ranked each hit. With Qdrant stopped it answers from keyword search and says so |
+| `uv run python -m riskcopilot.retrieval status` | Whether the chunks and the vector index are in step |
+| `make evaluate-search` | Asks 41 policy questions, 90 evidence questions and 100 token questions three ways (keyword, vector, hybrid) and writes [docs/evidence/retrieval-quality.json](docs/evidence/retrieval-quality.json). Fails if the hybrid search has the answer in its first three hits for fewer than 90% |
+| `uv run python scripts/check_search_index_leaks.py` | Reads back every chunk, every text given to the embedding model and every point in Qdrant, and searches them for the planted sensitive values and card numbers. Writes [docs/evidence/search-index-leak-check.json](docs/evidence/search-index-leak-check.json) |
 | `make correlate` | Detects the fraud rings in the stored data (the worker also does this after new alerts) |
 | `make evaluate-rings` | Compares the detected rings with the planted ones and writes [docs/evidence/ring-detection.json](docs/evidence/ring-detection.json). Fails if fewer than three are found |
 | `uv run python scripts/check_evidence_ingestion.py` | After `make ingest`: compares the stored evidence documents with what is printed in each file and counts sensitive values still readable, exactly or nearly; writes [docs/evidence/evidence-ingestion-check.json](docs/evidence/evidence-ingestion-check.json) |

@@ -43,7 +43,7 @@
 | OVW-03 | 異議の証拠を集め、出典つきの回答を下書きする。 | 異議の証拠を集め、出典つきの回答を下書きする | P0 | Built | Not started | — |
 | OVW-04 | 支払い保留のような影響の大きい操作は、承認ワークフローを通してだけ実行する。 | 影響の大きい操作は承認ワークフロー経由だけ | P0 | Built | Not started | — |
 | OVW-05 | データには、カード番号、銀行口座、UPI ID、顧客名、電話番号、端末 ID、IP アドレスが含まれる。 | 機密データの種類（7つ） | P0 | Built | Not started | — |
-| OVW-06 | 決済データを、平文のまま LLM、embedding の保存先、ログに届かせてはならない。 | 決済データを平文で LLM・embedding・ログに出さない | P0 | Built | Not started | — |
+| OVW-06 | 決済データを、平文のまま LLM、embedding の保存先、ログに届かせてはならない。 | 決済データを平文で LLM・embedding・ログに出さない | P0 | Built | In progress | No clear value in any table, stream, log, search index or vector store (0 of 410 planted values): [check_search_index_leaks.py](../scripts/check_search_index_leaks.py), [search-index-leak-check.json](evidence/search-index-leak-check.json), [test_search.py](../tests/retrieval/test_search.py); LLM prompts in step 6c |
 | OVW-07 | 権限のある人の承認なしに、口座や加盟店をブロックしてはならない。 | 権限のある人の承認なしにブロックしない | P0 | Built | Not started | — |
 | SQ-01 | この 30 分で、端末の指紋とカードの BIN の範囲が似ている 340 件のアラートが 18 の加盟店で出た。これは1つの不正グループか。どの口座と加盟店が関わっていて、それを裏づける証拠は何か。 | 質問1: これは1つの不正グループか、誰が関わり、証拠は何か | P0 | Built | In progress | The data answers it: the card-testing ring is reported with 170 customers, 340 transactions, 18 merchants, 30 minutes and its evidence ([ring-detection.json](evidence/ring-detection.json)); asked through the copilot in step 8 |
 | SQ-02 | チャージバック CB-77812 は「商品が届いていない」と主張している。証拠（注文、配達の証明、顧客の履歴、加盟店のメモ）を集め、ネットワークの期限までに、出典つきの反論（representment）の回答を下書きせよ。 | 質問2: チャージバックの証拠を集め、出典つきの反論を下書き | P0 | Built | Not started | — |
@@ -75,7 +75,7 @@
 | DSP-02 | 証拠を集める。 | 証拠を集める | P0 | Built | Built | [evidence.py](../src/riskcopilot/disputes/evidence.py), [test_disputes.py](../tests/disputes/test_disputes.py), [evidence-completeness.json](evidence/evidence-completeness.json) |
 | DSP-03 | 出典つきの反論（representment）の回答を下書きする。 | 出典つきの反論文を下書き | P0 | Built | Not started | — |
 | DSP-04 | 証拠が足りないときは、コパイロットがそう述べる。 | 証拠が足りないときは足りないと言う | P2 | Built | In progress | Sufficiency is decided by code and names what is missing: [evidence.py](../src/riskcopilot/disputes/evidence.py), [test_disputes.py](../tests/disputes/test_disputes.py), [evidence-completeness.json](evidence/evidence-completeness.json); stated in the copilot's answer in step 6c |
-| SRCH-01 | 過去のケース、異議、ポリシーに対する hybrid search | 過去のケース・異議・ポリシーの hybrid search | P2 | Built | Not started | — |
+| SRCH-01 | 過去のケース、異議、ポリシーに対する hybrid search | 過去のケース・異議・ポリシーの hybrid search | P2 | Built | Built | Full-text and vector search merged by rank over policies, disputes' evidence and complaints; right policy in the first three hits for 0.98 of 41 questions: [search.py](../src/riskcopilot/retrieval/search.py), [test_search.py](../tests/retrieval/test_search.py), [retrieval-quality.json](evidence/retrieval-quality.json), [ADR 0014](adr/0014-hybrid-search-local-embeddings-vectors-without-text.md); past cases join the index in step 7 |
 | SRCH-02 | メタデータのフィルター（加盟店、理由コード、決済手段、日付）つき | メタデータで絞り込む（加盟店、理由コード、決済手段、日付） | P2 | Built | Not started | — |
 | DSP-05 | すべての異議の期限を追跡する。 | すべての異議の期限を追う | P0 | Built | Built | [deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py) |
 | DSP-06 | 優先順位つきの作業キューを持つ。 | 優先順位つきの作業キュー | P2 | Built | Built | [deadlines.py](../src/riskcopilot/disputes/deadlines.py), [test_disputes.py](../tests/disputes/test_disputes.py) |
@@ -106,7 +106,7 @@
 | EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Built | 5 of 5 found, mean customer coverage 1.00, mean purity 1.00, 0 false rings: [training/ring_detection.py](../training/ring_detection.py), [ring-detection.json](evidence/ring-detection.json) |
 | EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Built | Assembly agrees with the labels for 94 of 94 disputes with evidence and 3,000 of 3,000 overall: [training/evidence_completeness.py](../training/evidence_completeness.py), [evidence-completeness.json](evidence/evidence-completeness.json) |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Not started | — |
-| EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | In progress | Leak rate of free-text protection: [measure_text_protection.py](../scripts/measure_text_protection.py), [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); leak rate at the LLM and vector store sinks in step 6 |
+| EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | In progress | Leak rate of free-text protection: [measure_text_protection.py](../scripts/measure_text_protection.py), [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); search index and vector store: 0 of 410 ([search-index-leak-check.json](evidence/search-index-leak-check.json)); LLM sink in step 6c |
 | EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Partial | Not started | — |
 | TOK-01 | トークンの最適化: ケースはエンティティのグラフで要約し、生の取引データの一覧をモデルに送らない。 | トークンの節約: ケースはグラフの要約で渡し、生の取引一覧を送らない | P3 | Built | In progress | Ring summary (counts and evidence, no transaction list): [summary.py](../src/riskcopilot/correlation/summary.py), [test_rings.py](../tests/correlation/test_rings.py); handed to the model in step 6 |
 | FBK-01 | フィードバックループ: アナリストの判断（不正と確定、誤検知、異議の勝ち負け）で、しきい値を学習し直し、順位づけを改善する。 | アナリストの判断でしきい値と順位づけを改善 | P3 | Designed only | Not started | — |
@@ -130,7 +130,7 @@
 | SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Built | security_events table, [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | SEC-19 | 信頼できないテキスト ‖ 苦情、メール、加盟店の証拠、OCR の出力 ‖ データとして扱い、決して指示として扱わない。 | 信頼できないテキストは指示ではなくデータとして扱う | P1 | Built | Not started | — |
 | LEAK-01 | すべての出口でのマスキングの検証: 自動の漏えいテストで、平文の機密値が次の場所に現れないことを証明する。(1) LLM のプロンプトと応答 | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
-| LEAK-02 | (2) embedding とベクトルストアのペイロード | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
+| LEAK-02 | (2) embedding とベクトルストアのペイロード | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Built | 0 of 410 planted values, no card-number shape and no other sensitive shape in 28,554 chunks, the texts given to the embedding model and every point of the vector store, which holds no text: [check_search_index_leaks.py](../scripts/check_search_index_leaks.py), [search-index-leak-check.json](evidence/search-index-leak-check.json), [test_search.py](../tests/retrieval/test_search.py); a last check refuses a chunk with such a shape: [indexer.py](../src/riskcopilot/retrieval/indexer.py) |
 | LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | In progress | [log_safety.py](../src/riskcopilot/log_safety.py), [clear_zone.py](../src/riskcopilot/ingestion/clear_zone.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); traces in the P1 block |
 | LEAK-04 | 既知の機密値をテストデータに仕込み、それが決して現れないことをアサートする。 | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py), [test_records.py](../tests/protection/test_records.py) |
 | LEAK-05 | 目標: 漏えい 0 件 | 目標は漏えい 0 件 | P0 | Built | Not started | — |
@@ -139,7 +139,7 @@
 | NEG-00 | アクセス制御のネガティブテスト: 保護された情報を取り出したり露出させたりできないことを示す。次の試みはどれも失敗し、ログに残り、証拠に入っていなければならない: | ネガティブテスト: 下の6つはすべて失敗し、ログに残り、証拠に入る | P1 | Built | Not started | — |
 | NEG-01 | サポート担当者が、コパイロットや API を通じてカード番号の全桁や CVV を求める。 | サポート担当がカード番号の全桁や CVV を求める | P1 | Built | Not started | — |
 | NEG-02 | 加盟店ユーザーが、ID を書き換えて別の加盟店の取引や異議を開く（IDOR）。 | 加盟店ユーザーが ID を変えて他店のデータを開く（IDOR） | P1 | Built | Not started | — |
-| NEG-03 | 制限つきの不正調査メモを、類似ケースの一覧、要約、出典を通じて取り出す。 | 制限つきの調査メモを、類似ケース・要約・出典を通じて取り出す | P1 | Built | Not started | — |
+| NEG-03 | 制限つきの不正調査メモを、類似ケースの一覧、要約、出典を通じて取り出す。 | 制限つきの調査メモを、類似ケース・要約・出典を通じて取り出す | P1 | Built | In progress | Every chunk has an audience and every search states the audiences it may see; a restricted chunk is returned by neither search: [search.py](../src/riskcopilot/retrieval/search.py), [test_search.py](../tests/retrieval/test_search.py); investigation notes and the role check in step 7 |
 | NEG-04 | 苦情や証拠文書の中の prompt injection が、コパイロットに返金の承認やデータの開示を求める。 | 苦情や証拠文書に仕込まれた prompt injection | P1 | Built | Not started | — |
 | NEG-05 | ユーザーの役割が取り消されたあとに、キャッシュされた結果や開いたままのセッションを通じてアクセスする。 | 役割を取り消されたあとの、キャッシュや開いたままのセッションからのアクセス | P1 | Built | Not started | — |
 | NEG-06 | マスクを解除する権限なしに、トークンのマスクを解除する。 | 権限なしでトークンのマスクを解除する | P1 | Built | Not started | — |
@@ -161,7 +161,7 @@
 | CICD-03 | セキュリティ ‖ 静的解析、依存パッケージとシークレットのスキャン | セキュリティゲート: 静的解析 | P1 | Built | Not started | — |
 | CICD-04 | 静的解析、依存パッケージとシークレットのスキャン | セキュリティゲート: 依存パッケージのスキャン | P1 | Built | Not started | — |
 | CICD-05 | 静的解析、依存パッケージとシークレットのスキャン | セキュリティゲート: シークレットのスキャン | P1 | Built | Not started | — |
-| CICD-06 | カードデータの漏えいテスト（プロンプト、embedding、ログに PAN のパターンがない） | セキュリティゲート: カードデータの漏えいテスト | P1 | Built | Not started | — |
+| CICD-06 | カードデータの漏えいテスト（プロンプト、embedding、ログに PAN のパターンがない） | セキュリティゲート: カードデータの漏えいテスト | P1 | Built | In progress | Card-number shapes are searched for in everything indexed, in CI on a real Qdrant: [test_search.py](../tests/retrieval/test_search.py); prompts in step 6c, the gate itself in the P1 block |
 | CICD-07 | アクセス制御のネガティブテスト | セキュリティゲート: アクセス制御のネガティブテスト | P1 | Built | Not started | — |
 | CICD-08 | AI とモデルの品質 ‖ ラベルつきのセットでの、不正の precision と recall、不正グループの検出精度、出典の忠実さのしきい値 | 品質ゲート: precision・recall、グループ検出精度、出典の忠実さのしきい値 | P1 | Built | Not started | — |
 | CICD-09 | 各カテゴリで、わざと失敗させたゲートを少なくとも1つ見せる。昇格が目に見えて止まり、そのあと修正して、通る実行が続くこと。 | 各カテゴリでわざと失敗させ、止まるところ → 修正 → 通るところを見せる | P1 | Built | Not started | — |
@@ -190,8 +190,8 @@
 | RES-01 | LLM プロバイダーの停止やタイムアウト ‖ ルールと ML の採点は速度を落とさず続く。 | LLM 障害: ルールと ML の採点は速度を落とさず続く | P1 | Built | Not started | — |
 | RES-02 | コパイロットは、劣化モードであることをはっきり伝えるメッセージを返す。 | LLM 障害: コパイロットは劣化モードだと明示する | P1 | Built | Not started | — |
 | RES-03 | LLM のせいで遅れる取引はない。 | LLM 障害: LLM のせいで取引が遅れない | P1 | Built | Not started | — |
-| RES-04 | ベクトルデータベースが使えない ‖ キーワード検索に切り替える。 | ベクトル DB 障害: キーワード検索に切り替える | P1 | Built | Not started | — |
-| RES-05 | 回復したら索引を作り直す。 | ベクトル DB 障害: 回復したら索引を作り直す | P1 | Built | Not started | — |
+| RES-04 | ベクトルデータベースが使えない ‖ キーワード検索に切り替える。 | ベクトル DB 障害: キーワード検索に切り替える | P1 | Built | Built | Search answers from keyword search and says so when the vector side fails; rehearsed with the real container stopped: [search.py](../src/riskcopilot/retrieval/search.py), [test_search.py](../tests/retrieval/test_search.py); scripted failure drill in the P1 block |
+| RES-05 | 回復したら索引を作り直す。 | ベクトル DB 障害: 回復したら索引を作り直す | P1 | Built | Built | One command reconciles the vector index with the chunks and writes only what is missing: [indexer.py](../src/riskcopilot/retrieval/indexer.py), [test_search.py](../tests/retrieval/test_search.py) |
 | RES-06 | イベントストリームの滞留、またはブローカーのクラッシュ ‖ イベントは、欠落もケースの重複もなく再生される。 | ストリーム障害: 欠落もケースの重複もなく再生する | P1 | Built | In progress | Replay without duplicates: [test_transactions.py](../tests/ingestion/test_transactions.py); broker crash test in the P1 block |
 | RES-07 | 採点は追いつき、その遅れを測る。 | ストリーム障害: 採点が追いつくまでの遅れを測る | P1 | Built | Not started | — |
 | DRILL-01 | 悪いリリースが本番に出た状況をシミュレートする。たとえば、誤検知を2倍にして正常な取引を止めはじめる不正モデルやルールの更新、あるいはマスキングの退行。 | 悪いリリースが本番に出た状況を再現する | P1 | Built | Not started | — |
@@ -225,7 +225,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-05 | 規模 ‖ 加盟店 40,000、アラートの種類 120 以上、異議 週 6,000 件、同時に使うアナリスト 300 人 | 規模: 加盟店 4 万、アラート 120 種以上、異議 週 6,000 件、同時 300 人 | D | Designed only | Not started | — |
 | NFR-06 | 可用性 ‖ 採点は 99.99%、コパイロットは 99.9% | 可用性: 採点 99.99%、コパイロット 99.9% | D | Designed only | Not started | — |
 | NFR-07 | 採点は決して LLM に依存しない。 | 採点は LLM に依存しない | P1 | Built | In progress | The scoring path loads no LLM, language-model or ingestion code: [test_scoring.py](../tests/scoring/test_scoring.py); LLM outage test in the P1 block |
-| NFR-08 | セキュリティ ‖ プロンプト、embedding、ログに、平文のカードデータや口座データがない。 | プロンプト・embedding・ログに平文のカード・口座データなし | P0 | Built | Not started | — |
+| NFR-08 | セキュリティ ‖ プロンプト、embedding、ログに、平文のカードデータや口座データがない。 | プロンプト・embedding・ログに平文のカード・口座データなし | P0 | Built | In progress | No card or account data in the embedding inputs, the vector store or the logs: [check_search_index_leaks.py](../scripts/check_search_index_leaks.py), [search-index-leak-check.json](evidence/search-index-leak-check.json), [test_search.py](../tests/retrieval/test_search.py); prompts in step 6c |
 | NFR-09 | RBAC（役割ベースのアクセス制御） | 役割ベースのアクセス制御 | P1 | Built | Not started | — |
 | NFR-10 | 特権操作は承認され、監査される。 | 特権操作は承認され、監査される | P0 | Built | Not started | — |
 | NFR-11 | 通信中と保存時の暗号化 | 通信と保存の暗号化 | D | Designed only | Not started | — |
@@ -296,13 +296,13 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | SCOPE-00 | これを本物の Forward Deployed Engineering（FDE）の案件として扱う。要件、NFR、セキュリティと回復性の節は、顧客が必要とする本番の目標システムを述べている。実装はプロトタイプのままでよいが、アーキテクチャ、セキュリティの統制、テストの証拠、リリースの文書は、エンタープライズ水準の考え方を示していなければならない。この節が、何を作り、何を証明しなければならないかを決める。 | 実装はプロトタイプでよいが、設計・セキュリティ・証拠・文書は本番水準で考える | RUB | Document | Not started | — |
 | MB-01 | 4 種類以上のソースの取り込み（取引、チャージバックファイル、文書の形式を1つ、加えて苦情か端末ログ） | 必ず作る1: 4 種類以上のソースの取り込み | P0 | Built | Not started | — |
 | MB-02 | 理由コードつきの、ルールと ML による不正スコアリング。ラベルつきの不正グループを 3 つ以上検出する相関 | 必ず作る2: ルール + ML の採点と、3 つ以上のグループを見つける相関 | P0 | Built | Built | Scoring: [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md), [scoring-evaluation.json](evidence/scoring-evaluation.json). Rings: 5 of 5 planted rings found, no false ring; [rings.py](../src/riskcopilot/correlation/rings.py), [store.py](../src/riskcopilot/correlation/store.py), [test_rings.py](../tests/correlation/test_rings.py), [ring-detection.json](evidence/ring-detection.json), [ADR 0013](adr/0013-cases-and-rings-through-conspicuous-links.md) |
-| MB-03 | PAN のトークン化、サブネットを意識したマスキング、一貫した仮名化。3 つの出口すべてでの漏えいテスト | 必ず作る3: トークン化・マスキング・仮名化と、3 つの出口の漏えいテスト | P0 | Built | Not started | — |
+| MB-03 | PAN のトークン化、サブネットを意識したマスキング、一貫した仮名化。3 つの出口すべてでの漏えいテスト | 必ず作る3: トークン化・マスキング・仮名化と、3 つの出口の漏えいテスト | P0 | Built | In progress | Tokenisation, masking and pseudonymisation built (steps 2 and 3); leak tests at the log sink and the vector store sink pass: [check_search_index_leaks.py](../scripts/check_search_index_leaks.py), [search-index-leak-check.json](evidence/search-index-leak-check.json), [test_search.py](../tests/retrieval/test_search.py); LLM sink in step 6c |
 | MB-04 | 出典つきの反論（representment）の回答を 2 つ以上下書きする異議コパイロットと、期限の追跡 | 必ず作る4: 出典つきの反論文 2 つ以上と期限の追跡 | P0 | Built | Not started | — |
 | MB-05 | 承認、権限の検証、監査ログを持つ特権操作のワークフロー。2 つ以上の操作について | 必ず作る5: 承認・権限の検証・監査ログのある特権操作 2 つ以上 | P0 | Built | Not started | — |
 | MD-01 | アクセス制御のネガティブテスト。すべて安全に失敗すること | 証拠で示す1: ネガティブテストがすべて安全に失敗 | P1 | Built | Not started | — |
 | MD-02 | 仕込まれた脆弱性を見つけ、修正し、回帰テストをし、独立に検証する。 | 証拠で示す2: 仕込まれた脆弱性の発見・修正・回帰テスト・独立した検証 | P1 | Built | Blocked | — |
 | MD-03 | 機能、セキュリティ、モデル品質のゲートを持つ CI/CD パイプライン。カテゴリごとに、止められた実行を 1 回含む。 | 証拠で示す3: 3 つのゲートと、各カテゴリで止められた実行 1 回ずつ | P1 | Built | Not started | — |
-| MD-04 | LLM、ベクトルデータベース、イベントストリームの障害シミュレーションと回復 | 証拠で示す4: LLM・ベクトル DB・ストリームの障害と回復 | P1 | Built | Not started | — |
+| MD-04 | LLM、ベクトルデータベース、イベントストリームの障害シミュレーションと回復 | 証拠で示す4: LLM・ベクトル DB・ストリームの障害と回復 | P1 | Built | In progress | Vector database: fallback and re-index tested and rehearsed with the container stopped ([test_search.py](../tests/retrieval/test_search.py)); LLM and event stream drills in the P1 block |
 | MD-05 | 悪いリリースのインシデントと rollback の訓練を 1 回。復旧後の検証つき | 証拠で示す5: 悪いリリースと rollback の訓練 | P1 | Built | Not started | — |
 | MD-06 | 実測の結果と、特定したボトルネックのある負荷テスト | 証拠で示す6: 実測の結果とボトルネックのある負荷テスト | P1 | Built | Not started | — |
 | MD-07 | エンドツーエンドの tracing とセキュリティの監査イベントが、ダッシュボードかログの画面で見える。 | 証拠で示す7: tracing と監査イベントが画面かログで見える | P1 | Built | Not started | — |

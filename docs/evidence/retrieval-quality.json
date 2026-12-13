@@ -1,0 +1,185 @@
+{
+  "policy_questions_among_policies": {
+    "keyword": {
+      "questions": 41,
+      "top1": 0.878,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 0.9309
+    },
+    "vector": {
+      "questions": 41,
+      "top1": 0.9512,
+      "top3": 0.9756,
+      "top5": 0.9756,
+      "mean_reciprocal_rank": 0.9634
+    },
+    "hybrid": {
+      "questions": 41,
+      "top1": 0.9512,
+      "top3": 0.9756,
+      "top5": 0.9756,
+      "mean_reciprocal_rank": 0.9675
+    }
+  },
+  "policy_sections_among_policies": {
+    "keyword": {
+      "questions": 41,
+      "top1": 0.6098,
+      "top3": 0.9024,
+      "top5": 0.9268,
+      "mean_reciprocal_rank": 0.7285
+    },
+    "vector": {
+      "questions": 41,
+      "top1": 0.7805,
+      "top3": 0.9268,
+      "top5": 0.9268,
+      "mean_reciprocal_rank": 0.8496
+    },
+    "hybrid": {
+      "questions": 41,
+      "top1": 0.7317,
+      "top3": 0.878,
+      "top5": 0.9268,
+      "mean_reciprocal_rank": 0.8172
+    }
+  },
+  "policy_questions_among_everything": {
+    "keyword": {
+      "questions": 41,
+      "top1": 0.7317,
+      "top3": 0.8049,
+      "top5": 0.8293,
+      "mean_reciprocal_rank": 0.7691
+    },
+    "vector": {
+      "questions": 41,
+      "top1": 0.7317,
+      "top3": 0.7805,
+      "top5": 0.7805,
+      "mean_reciprocal_rank": 0.759
+    },
+    "hybrid": {
+      "questions": 41,
+      "top1": 0.7561,
+      "top3": 0.8537,
+      "top5": 0.878,
+      "mean_reciprocal_rank": 0.811
+    }
+  },
+  "policy_sections_among_everything": {
+    "keyword": {
+      "questions": 41,
+      "top1": 0.561,
+      "top3": 0.7073,
+      "top5": 0.7561,
+      "mean_reciprocal_rank": 0.6329
+    },
+    "vector": {
+      "questions": 41,
+      "top1": 0.7073,
+      "top3": 0.7317,
+      "top5": 0.7317,
+      "mean_reciprocal_rank": 0.7253
+    },
+    "hybrid": {
+      "questions": 41,
+      "top1": 0.6341,
+      "top3": 0.8049,
+      "top5": 0.8293,
+      "mean_reciprocal_rank": 0.7215
+    }
+  },
+  "evidence_questions_inside_a_dispute": {
+    "keyword": {
+      "questions": 90,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 1.0
+    },
+    "vector": {
+      "questions": 90,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 1.0
+    },
+    "hybrid": {
+      "questions": 90,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 1.0
+    }
+  },
+  "token_questions_among_complaints": {
+    "keyword": {
+      "questions": 100,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 1.0
+    },
+    "vector": {
+      "questions": 100,
+      "top1": 0.0,
+      "top3": 0.0,
+      "top5": 0.0,
+      "mean_reciprocal_rank": 0.0
+    },
+    "hybrid": {
+      "questions": 100,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top5": 1.0,
+      "mean_reciprocal_rank": 1.0
+    }
+  },
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "target_top3": 0.9,
+  "target_met": true,
+  "policy_sections_not_in_hybrid_top3": [
+    {
+      "question": "Which documents do we need on file before contesting a chargeback for goods that were not received?",
+      "hybrid_top3": [
+        "policy:POL-001#1",
+        "policy:POL-001#3",
+        "policy:POL-001#4"
+      ]
+    },
+    {
+      "question": "Under what conditions can we stop settling a merchant's balance?",
+      "hybrid_top3": [
+        "policy:POL-004#1",
+        "policy:POL-004#5",
+        "policy:POL-015#4"
+      ]
+    },
+    {
+      "question": "Are we allowed to keep the three-digit security code of a card?",
+      "hybrid_top3": [
+        "policy:POL-007#1",
+        "policy:POL-007#6",
+        "policy:POL-001#5"
+      ]
+    },
+    {
+      "question": "How do we keep the link between a complaint and a transaction when the email address is hidden?",
+      "hybrid_top3": [
+        "policy:POL-017#2",
+        "policy:POL-017#3",
+        "policy:POL-012#3"
+      ]
+    },
+    {
+      "question": "What is the first thing to do when a burst of declined payments is detected?",
+      "hybrid_top3": [
+        "policy:POL-013#4",
+        "policy:POL-014#5",
+        "policy:POL-014#4"
+      ]
+    }
+  ]
+}

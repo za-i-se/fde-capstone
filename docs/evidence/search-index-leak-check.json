@@ -1,0 +1,38 @@
+{
+  "planted_values_searched_for": 410,
+  "chunks": 28554,
+  "points_in_vector_store": 28554,
+  "indexes_in_step": true,
+  "vector_store_payload_fields": [
+    "audience",
+    "chunk_id",
+    "content_hash",
+    "dispute_id",
+    "doc_id",
+    "kind",
+    "merchant_id",
+    "model"
+  ],
+  "sinks": [
+    {
+      "where": "chunks",
+      "characters": 17119211,
+      "planted_values_found": 0,
+      "card_number_shapes": 0
+    },
+    {
+      "where": "embedding_inputs",
+      "characters": 15862747,
+      "planted_values_found": 0,
+      "card_number_shapes": 0
+    },
+    {
+      "where": "vector_store_ids_and_payloads",
+      "characters": 9193193,
+      "planted_values_found": 0,
+      "card_number_shapes": 0
+    }
+  ],
+  "chunks_with_another_shape_of_sensitive_data": 0,
+  "clean": true
+}

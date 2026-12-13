@@ -47,6 +47,29 @@ services:
       timeout: 10s
       retries: 12
 
+  # The vector database for semantic search. It holds vectors and IDs only: the text of a chunk
+  # stays in PostgreSQL. It is a container of its own so that it can be stopped on its own, which
+  # is how the "vector database unavailable" failure is rehearsed (search then falls back to
+  # keyword search). No authentication here: the port is bound to 127.0.0.1.
+  # 意味での検索のためのベクトル DB。持つのはベクトルと ID だけで、文章は PostgreSQL に置いたまま。
+  # 単独のコンテナなので、これだけを止められる。「ベクトル DB の障害」は、そうやって再現する
+  # （検索はキーワード検索に切り替わる）。ここでは認証をかけていない。ポートは 127.0.0.1 だけに公開する。
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant:/qdrant/storage
+    healthcheck:
+      # The image has no curl or wget; opening the port from bash is enough.
+      # このイメージには curl も wget もない。bash からポートを開ければ十分。
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   api:
     build: .
     environment:
@@ -80,3 +103,4 @@ services:
 volumes:
   pgdata:
   redpanda:
+  qdrant:

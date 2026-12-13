@@ -28,6 +28,8 @@ data/raw/
 data/generated/
 models/*.pkl
 models/*.joblib
+# Downloaded embedding model (fetched again when missing) / ダウンロードした embedding のモデル（なければ取り直す）
+.cache/
 
 # Editors / OS / エディタ、OS
 .DS_Store

@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings
+.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -82,3 +82,12 @@ correlate: migrate ## Detect the fraud rings in the stored data / 保存され�
 
 evaluate-rings: migrate ## Compare the detected rings with the planted ones; fails if fewer than three are found / 検出したグループを仕込んだグループと比べる。3 つ未満なら失敗する
 	uv run python -m training.ring_detection
+
+vectors: ## Start only Qdrant (the vector database) and wait until it is healthy / Qdrant（ベクトル DB）だけを起動し、正常になるまで待つ
+	docker compose up -d qdrant --wait
+
+index: migrate vectors ## Bring the search indexes up to date; also the repair after a vector database outage (first full run: about 16 minutes) / 検索の索引を最新にする。ベクトル DB の障害のあとの修復も、これ（最初の全量は約 16 分）
+	uv run python -m riskcopilot.retrieval index
+
+evaluate-search: ## Ask the questions with known answers three ways (keyword, vector, hybrid); fails below the target / 答えの分かっている質問を3通り（キーワード、ベクトル、ハイブリッド）で尋ねる。目標を下回ると失敗する
+	uv run python -m training.retrieval_quality

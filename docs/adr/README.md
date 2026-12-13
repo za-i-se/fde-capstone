@@ -19,5 +19,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0011](0011-reading-documents-pdf-tables-and-strict-ocr.md) | Documents are read table-aware; OCR text is protected strictly; names come from the case | Accepted |
 | [0012](0012-logistic-regression-with-rules-and-alert-threshold.md) | Fraud score = rules plus a logistic regression kept as JSON; threshold from an agreed alert budget | Accepted |
 | [0013](0013-cases-and-rings-through-conspicuous-links.md) | One open case per customer; rings through conspicuous links; family tokens keep look-alike links | Accepted |
+| [0014](0014-hybrid-search-local-embeddings-vectors-without-text.md) | Hybrid search (full-text and vectors merged by rank) with a local embedding model; the vector database holds no text | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

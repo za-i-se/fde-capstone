@@ -466,6 +466,36 @@ def redact(text: str) -> str:
     return "".join([*pieces, text[position:]])
 
 
+# What protection itself leaves in a text: a token, a marker such as "[CVV removed]", a blanked-out "XXXX".
+# 保護そのものが文章に残すもの: トークン、"[CVV removed]" のような印、"XXXX" の伏せ字。
+_PROTECTED_FORM = re.compile(
+    r"\b[A-Z]{2,3}_[a-z2-7]{16}\b|\[(?:SECRET:)?[A-Za-z_ ]+ (?:removed|redacted)\]|X{2,}"
+)
+
+
+def remaining_shapes(text: str) -> list[str]:
+    """The kinds of sensitive-looking values still visible in a text that should already be protected.
+
+    This is the check at the doors that protected text leaves through (the search index, the
+    language model). It uses the recognisers of `redact`. Tokens, markers and blanked-out marks
+    are first replaced by dots, so that what protection itself left behind is never counted.
+    Example: "Name: NAM_cgsoffsq6iz3wimb, call +91 98765 43210" -> ["phone"];
+    "Name: NAM_cgsoffsq6iz3wimb" -> [].
+
+    すでに保護されているはずの文章に、まだ見えている、機密らしい値の種類を返す。
+
+    保護した文章が出ていく出口（検索の索引、言語モデル）での検査。見分け方は `redact` と同じ。
+    トークン、印、伏せ字は、先に点に置き換える。保護そのものが残したものを、数えないようにするため。
+    """
+    plain = _PROTECTED_FORM.sub(lambda match: "\u00b7" * len(match.group()), text)
+    findings = [*TextProtector._secrets(plain), *TextProtector._card_data(plain), *_patterns(plain)]
+    return [
+        finding.kind.name.lower() if finding.kind else "secret_or_card_data"
+        for finding in _without_overlaps(findings)
+        if re.search(r"[A-Za-z0-9]", plain[finding.start : finding.end])
+    ]
+
+
 def _is_blanked_out(candidate: str) -> bool:
     """Whether a span holds nothing but a redaction mark such as "XXXX XXXX".
 

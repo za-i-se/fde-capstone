@@ -23,6 +23,9 @@ jobs:
       # The tests on the real event stream must run here too: without a broker they fail.
       # 本物のイベントストリームを使うテストも、ここでは必ず動かす。ブローカーがなければ失敗させる。
       REQUIRE_STREAM: "1"
+      # So must the tests on the real vector database and the real embedding model.
+      # 本物のベクトル DB と、本物の embedding のモデルを使うテストも、同じ。
+      REQUIRE_VECTORS: "1"
     services:
       postgres:
         image: postgres:17-alpine
@@ -48,16 +51,23 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
       - name: Install dependencies (exact versions from uv.lock)
         run: uv sync --frozen
-      # The event stream, started from the same Compose definition that is used locally.
+      # The event stream and the vector database, started from the same Compose definition that is used locally.
       # (A GitHub "service" cannot pass the start command that Redpanda needs.)
-      # イベントストリーム。手元で使うのと同じ Compose の定義から起動する。
+      # イベントストリームとベクトル DB。手元で使うのと同じ Compose の定義から起動する。
       # （GitHub の "service" では、Redpanda に必要な起動コマンドを渡せない。）
-      - name: Start Redpanda
-        run: docker compose up -d redpanda --wait
+      - name: Start Redpanda and Qdrant
+        run: docker compose up -d redpanda qdrant --wait
         env:
           # Compose reads the whole file; this value belongs to a service that is not started here.
           # Compose はファイル全体を読む。この値は、ここでは起動しないサービスのもの。
           APP_DB_PASSWORD: not-used-in-ci
+      # The embedding model (66 MB) is downloaded on first use; the cache spares the download next time.
+      # embedding のモデル（66 MB）は、最初に使うときにダウンロードされる。キャッシュがあれば、次からは省ける。
+      - name: Cache the embedding model
+        uses: actions/cache@v6.1.0
+        with:
+          path: .cache/embedding-models
+          key: embedding-bge-small-en-v1.5-onnx-q
       - name: Lint
         run: |
           uv run ruff check .

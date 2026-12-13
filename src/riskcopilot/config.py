@@ -12,6 +12,7 @@ Secrets are never given a default value here.
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import AwareDatetime, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -61,6 +62,15 @@ class Settings(BaseSettings):
     # イベントストリーム（手元では Redpanda）: Kafka のプロトコルを話すブローカーの "ホスト:ポート"。
     # わざと数字のアドレスにしてある。"localhost" だと、何も待ち受けていない IPv6 が先に試される。
     kafka_bootstrap: str = "127.0.0.1:19092"
+
+    # Search. The vector database (Qdrant) holds vectors and IDs; the embedding model runs on this
+    # machine and its file is kept in `embedding_cache_dir` (downloaded once, 66 MB).
+    # 検索。ベクトル DB（Qdrant）が持つのは、ベクトルと ID。embedding のモデルはこのマシンの上で動き、
+    # そのファイルは `embedding_cache_dir` に置く（一度だけダウンロードする。66 MB）。
+    qdrant_url: str = "http://127.0.0.1:6333"
+    qdrant_collection: str = "chunks"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: Path = Path(".cache/embedding-models")
 
 
 @lru_cache
