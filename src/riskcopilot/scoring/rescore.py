@@ -48,7 +48,9 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
     """
     scorer = Scorer(model, FeatureState(load_declines(connection)))
     events = list(stored_transactions(connection))
-    connection.execute("TRUNCATE alerts, scores")
+    # Cases are built from alerts, so they are rebuilt with them.
+    # ケースはアラートから作るものなので、アラートと一緒に作り直す。
+    connection.execute("TRUNCATE alerts, scores, cases")
     timings = []
     bands = {"none": 0, "review": 0, "high": 0}
     for event in events:

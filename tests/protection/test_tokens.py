@@ -166,3 +166,63 @@ def test_normalise_examples():
     assert normalise(Kind.PHONE, "08946 840087") == "+918946840087"
     assert normalise(Kind.NAME, "Vedant  DOCTOR") == "vedant doctor"
     assert normalise(Kind.ADDRESS, "H.No. 12, Arya Chowk") == "h no 12 arya chowk"
+
+
+def test_look_alike_devices_share_a_family_token(tokenizer):
+    """Fingerprints that differ only after the first 24 characters share one family token (SEC-15 idea).
+
+    先頭 24 文字のあとだけが違う指紋は、同じ系列トークンを持つ（SEC-15 の考え方）。
+    """
+    first = tokenizer.protect(Kind.DEVICE, "01a3b187a460d3740922f9130b6ede71")
+    second = tokenizer.protect(Kind.DEVICE, "01a3b187a460d3740922f9133d4f355c")
+    other = tokenizer.protect(Kind.DEVICE, "8eecfc024be65715f8135950a6b16bf2")
+
+    assert first.token != second.token
+    assert first.parts["family"] == second.parts["family"]
+    assert first.parts["family"].startswith("DVF_")
+    assert first.parts["family"] != other.parts["family"]
+    assert "01a3b187" not in first.parts["family"]
+
+
+def test_numbered_emails_share_a_stem_token(tokenizer):
+    """Addresses that differ only in the digits before the "@" share a stem token; others do not.
+
+    "@" より前の数字だけが違うアドレスは、同じ「幹」のトークンを持つ。それ以外は持たない。
+    """
+    first = tokenizer.protect(Kind.EMAIL, "manne.trading14@mail.example")
+    second = tokenizer.protect(Kind.EMAIL, "Manne.Trading24@mail.example")
+    other_name = tokenizer.protect(Kind.EMAIL, "henry.palan14@mail.example")
+    other_domain = tokenizer.protect(Kind.EMAIL, "manne.trading14@post.example")
+
+    assert first.token != second.token
+    assert first.parts["stem"] == second.parts["stem"]
+    assert first.parts["stem"].startswith("EMS_")
+    assert len({first.parts["stem"], other_name.parts["stem"], other_domain.parts["stem"]}) == 3
+    assert "manne" not in first.parts["stem"]
+
+
+def test_email_of_digits_only_has_no_stem(tokenizer):
+    """An address with almost no letters before the "@" gets no stem: it would group strangers.
+
+    "@" より前に文字がほとんどないアドレスには、幹を付けない。無関係な人をまとめてしまうため。
+    """
+    assert tokenizer.protect(Kind.EMAIL, "12345@mail.example").parts == {}
+    assert tokenizer.protect(Kind.EMAIL, "ab99@mail.example").parts == {}
+    assert Tokenizer.email_stem_of("manne.trading14@mail.example") == "manne.trading@mail.example"
+    assert Tokenizer.email_stem_of("not-an-email") is None
+
+
+def test_consecutive_phone_numbers_share_a_block_token(tokenizer):
+    """Numbers that differ only in their last two digits share a block token, in any spelling.
+
+    末尾2桁だけが違う番号は、どんな書き方でも、同じ「帯」のトークンを持つ。
+    """
+    first = tokenizer.protect(Kind.PHONE, "+916478754014")
+    second = tokenizer.protect(Kind.PHONE, "064787 54027")
+    next_block = tokenizer.protect(Kind.PHONE, "+916478754114")
+
+    assert first.token != second.token
+    assert first.parts["block"] == second.parts["block"]
+    assert first.parts["block"].startswith("PHB_")
+    assert first.parts["block"] != next_block.parts["block"]
+    assert tokenizer.protect(Kind.PHONE, "12").parts == {}

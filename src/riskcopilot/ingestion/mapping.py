@@ -86,6 +86,9 @@ def to_transaction_from_csv(fields: dict) -> TransactionEvent:
         beneficiary_token=blank_to_none(fields.get("beneficiary_account")),
         beneficiary_ifsc_token=fields.get("beneficiary_account_ifsc"),
         beneficiary_bank_code=fields.get("beneficiary_account_ifsc_bank"),
+        device_family_token=fields.get("device_fingerprint_family"),
+        email_stem_token=fields.get("customer_email_stem"),
+        phone_block_token=fields.get("customer_phone_block"),
         channel="batch",
     )
 
@@ -123,6 +126,9 @@ def to_transaction_from_stream(fields: dict) -> TransactionEvent:
         beneficiary_token=fields.get("payment.beneficiary"),
         beneficiary_ifsc_token=fields.get("payment.beneficiary_ifsc"),
         beneficiary_bank_code=fields.get("payment.beneficiary_ifsc_bank"),
+        device_family_token=fields.get("device.fingerprint_family"),
+        email_stem_token=fields.get("customer.email_stem"),
+        phone_block_token=fields.get("customer.phone_block"),
         channel="stream",
     )
 

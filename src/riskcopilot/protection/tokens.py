@@ -16,6 +16,20 @@ Alongside the token, a few harmless parts are kept in clear because analysis nee
 and last four digits of a card, the bank code of an IFSC, and for an IP address a second token
 that is shared by every address in the same subnet (SEC-10, SEC-15).
 
+Family tokens. A token hides everything, also that two values are almost the same. Fraud rings
+are linked by exactly that: addresses in one subnet, devices whose fingerprints differ only at the
+end, accounts registered with numbered email addresses and consecutive phone numbers. The brief
+asks for a subnet token for this reason. The same idea is applied to three more values: each gets
+a second token made from the part that look-alike values share.
+
+    IP address    "100.66.203.9"                    -> NET_ token of "100.66.203.0"
+    device        "01a3b187a460d3740922f9130b6e..." -> DVF_ token of its first 24 characters
+    email         "manne.trading14@mail.example"    -> EMS_ token of "manne.trading@mail.example"
+    phone         "+916478754014"                   -> PHB_ token of "+9164787540" (a block of 100)
+
+A family token is a keyed hash like any other: it cannot be turned back, and it is never stored in
+the vault. What it reveals is that two values belong together, nothing about the values.
+
 トークン: 機密の値を、変わらない、意味のない代わりの値にする。
 
 トークンは、種類の接頭辞 + HMAC-SHA256(鍵, 種類 + 正規化した値) の先頭 80 ビット（上の例）。
@@ -29,6 +43,15 @@ that is shared by every address in the same subnet (SEC-10, SEC-15).
 値はハッシュする前に正規化する。同じ値の書き方が違っても、同じトークンにするため。
 トークンのほかに、分析に要る害のない部分だけを平文で残す: カードの BIN と下4桁、IFSC の銀行コード、
 IP アドレスでは、同じサブネットの全アドレスが共有する2つ目のトークン（SEC-10、SEC-15）。
+
+系列トークン。トークンはすべてを隠す。2つの値が「ほとんど同じ」であることも隠してしまう。
+不正グループをつなぐのは、まさにその「ほとんど同じ」: 同じサブネットのアドレス、末尾だけが違う
+端末の指紋、番号つきのメールアドレスと連番の電話番号で登録したアカウント。課題文がサブネットトークンを
+求めているのは、このため。同じ考え方を、あと3つの値にも当てはめる: 似た値が共有している部分から、
+2つ目のトークンを作る（上の表）。
+
+系列トークンも、ほかと同じ鍵つきハッシュ。元に戻せず、保管庫にも決して入れない。
+分かるのは「2つの値が同じ系列に属する」ことだけで、値そのものについては何も分からない。
 """
 
 import base64
@@ -60,6 +83,9 @@ class Kind(StrEnum):
     WALLET = "WAL"
     DEVICE = "DEV"
     IP = "IP"
+    DEVICE_FAMILY = "DVF"
+    EMAIL_STEM = "EMS"
+    PHONE_BLOCK = "PHB"
     SUBNET = "NET"
 
 
@@ -73,6 +99,13 @@ VAULTED = frozenset(
     {Kind.EMAIL, Kind.PHONE, Kind.NAME, Kind.ADDRESS, Kind.UPI, Kind.ACCOUNT, Kind.IFSC, Kind.WALLET}
 )
 MIN_KEY_BYTES = 32
+# What look-alike values share. Device fingerprints of one family have the same first characters;
+# phone numbers bought in one batch differ in their last digits.
+# 似た値が共有している部分。同じ系列の端末の指紋は、先頭の文字が同じ。
+# まとめて手に入れた電話番号は、末尾の桁だけが違う。
+DEVICE_FAMILY_CHARS = 24
+PHONE_BLOCK_DIGITS_DROPPED = 2
+EMAIL_STEM_MIN_LETTERS = 3
 TOKEN_BYTES = 10
 DEFAULT_PHONE_REGION = "IN"
 
@@ -223,7 +256,32 @@ class Tokenizer:
         elif kind is Kind.IP:
             subnet = self.subnet_of(text)
             parts = {"subnet": self.token(Kind.SUBNET, subnet)} if subnet else {}
+        elif kind is Kind.DEVICE and len(text) > DEVICE_FAMILY_CHARS:
+            parts = {"family": self.token(Kind.DEVICE_FAMILY, text[:DEVICE_FAMILY_CHARS])}
+        elif kind is Kind.EMAIL:
+            stem = self.email_stem_of(text)
+            parts = {"stem": self.token(Kind.EMAIL_STEM, stem)} if stem else {}
+        elif kind is Kind.PHONE and text.startswith("+") and len(text) >= 10:
+            parts = {"block": self.token(Kind.PHONE_BLOCK, text[:-PHONE_BLOCK_DIGITS_DROPPED])}
         return Protected(kind, self.token(kind, value), mask(kind, value), parts)
+
+    @staticmethod
+    def email_stem_of(email: str) -> str | None:
+        """What numbered look-alike addresses share: the address without the digits before the "@".
+
+        Example: "manne.trading14@mail.example" -> "manne.trading@mail.example". None when too few
+        letters are left to mean anything ("12345@mail.example" has no stem).
+
+        番号つきの似たアドレスが共有している部分: "@" より前から数字を除いたアドレス。
+
+        例: "manne.trading14@mail.example" → "manne.trading@mail.example"。残る文字が少なすぎて
+        意味を持たないときは None（"12345@mail.example" には幹がない）。
+        """
+        local, separator, domain = email.partition("@")
+        letters = re.sub(r"\d+", "", local)
+        if not separator or len(re.sub(r"[^a-z]", "", letters)) < EMAIL_STEM_MIN_LETTERS:
+            return None
+        return f"{letters}@{domain}"
 
     @staticmethod
     def subnet_of(ip: str) -> str | None:

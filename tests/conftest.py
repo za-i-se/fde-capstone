@@ -76,6 +76,7 @@ def labels(out):
 
 
 TABLES = [
+    "alerts", "scores", "cases",
     "security_events", "rejected_records", "ingestion_runs", "token_masks", "documents", "log_events",
     "disputes", "transactions", "reason_codes", "merchants", "vault.entries",
 ]  # fmt: skip

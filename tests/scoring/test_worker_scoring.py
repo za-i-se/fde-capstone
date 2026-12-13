@@ -129,7 +129,7 @@ def test_restart_in_the_middle_gives_the_same_scores(connection, database, broke
     """
     work(database, broker)
     uninterrupted = all_scores(connection)
-    connection.execute("TRUNCATE alerts, scores, transactions")
+    connection.execute("TRUNCATE alerts, scores, cases, transactions")
     connection.commit()
     broker.committed.clear()
 

@@ -19,6 +19,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from riskcopilot.correlation.cases import add_alert_to_case
 from riskcopilot.models import TransactionEvent
 from riskcopilot.scoring.features import DeclineHistory, FeatureState
 from riskcopilot.scoring.scorer import Score
@@ -69,11 +70,11 @@ def rebuild_state(connection: psycopg.Connection) -> tuple[FeatureState, int]:
 
 
 def save_score(connection: psycopg.Connection, event: TransactionEvent, score: Score) -> None:
-    """Store the score of a transaction and, if its band is not "none", an alert.
+    """Store the score of a transaction and, if its band is not "none", an alert in the customer's case.
 
     The caller runs this in the same database transaction as the transaction row itself.
 
-    取引のスコアを保存する。区分が "none" でなければ、アラートも保存する。
+    取引のスコアを保存する。区分が "none" でなければ、アラートも保存し、その顧客のケースに入れる。
 
     呼び出し側は、これを、取引の行そのものと同じデータベースのトランザクションの中で実行する。
     """
@@ -92,7 +93,9 @@ def save_score(connection: psycopg.Connection, event: TransactionEvent, score: S
         ),
     )
     if score.band != "none":
+        case_id = add_alert_to_case(connection, event.customer_ref, event.occurred_at, score.score)
         connection.execute(
-            "INSERT INTO alerts (txn_id, score, band, reason_codes, raised_at) VALUES (%s, %s, %s, %s, %s)",
-            (event.txn_id, score.score, score.band, codes, event.occurred_at),
+            "INSERT INTO alerts (txn_id, score, band, reason_codes, raised_at, case_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (event.txn_id, score.score, score.band, codes, event.occurred_at, case_id),
         )

@@ -14,8 +14,8 @@ A field without a rule is an error. A column that someone adds to a source later
 not reach the database unprotected: the pipeline stops until a rule is written for it.
 
 Nested records are addressed with dotted names ("payment.card.number"), and the result is flat.
-Beside a tokenised field `x`, the clear parts are written as `x_bin`, `x_last4`, `x_bank` and
-`x_subnet`.
+Beside a tokenised field `x`, its companions are written as `x_bin`, `x_last4`, `x_bank`,
+`x_subnet`, `x_family`, `x_stem` and `x_block` (see tokens.py).
 
 決まった形のソースのレコード1件を、宣言した規則に従って、項目ごとに保護する。
 
@@ -29,7 +29,8 @@ known（そのレコードの文章の中で同じ値を探すためだけに使
 データベースに届くことはない。その項目の規則を書くまで、処理は止まる。
 
 入れ子のレコードは、点でつないだ名前（"payment.card.number"）で指し、結果は平らな辞書になる。
-トークンにした項目 `x` の横には、平文の部分が `x_bin`、`x_last4`、`x_bank`、`x_subnet` として入る。
+トークンにした項目 `x` の横には、付属の値が `x_bin`、`x_last4`、`x_bank`、`x_subnet`、`x_family`、
+`x_stem`、`x_block` として入る（tokens.py を参照）。
 """
 
 from collections.abc import Callable

@@ -133,7 +133,10 @@ def test_tokens_on_the_stream_are_known_to_the_database_first(connection, out):
     broker = InMemoryBroker()
     publish(connection, out, broker)
     event = json.loads(broker.topics[TRANSACTIONS_TOPIC][0].value)
-    tokens = [v for k, v in event.items() if k.endswith("_token") and v and not v.startswith("NET_")]
+    # Subnet and family tokens stand for a group of values; they have no mask and nothing to unmask.
+    # サブネットと系列のトークンは、値のまとまりを表す。マスクはなく、解除するものもない。
+    groups = ("NET_", "DVF_", "EMS_", "PHB_")
+    tokens = [v for k, v in event.items() if k.endswith("_token") and v and not v.startswith(groups)]
     known = {row[0] for row in connection.execute("SELECT token FROM token_masks")}
 
     assert tokens

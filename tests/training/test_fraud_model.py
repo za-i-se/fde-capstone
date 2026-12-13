@@ -71,7 +71,9 @@ def test_dataset_is_in_time_order_and_labels_never_reach_the_database(stored, co
     assert data.matrix.shape == (len(events), len(FEATURES))
     assert 0 < data.fraud.sum() < len(events)
     assert {"legit", "paysim", "R2"} <= set(data.origin)
-    assert [name for name in columns if name.startswith("gt_") or "fraud" in name or "ring" in name] == []
+    # `ring_id` on a case is the ring that correlation detected, not the ground truth (`gt_ring_id`).
+    # ケースの `ring_id` は、相関が検出したグループ。正解（`gt_ring_id`）ではない。
+    assert [name for name in columns if name.startswith("gt_") or "fraud" in name or "decoy" in name] == []
 
 
 def test_training_writes_a_model_the_worker_can_load(stored, tmp_path):

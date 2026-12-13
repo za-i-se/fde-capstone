@@ -79,6 +79,11 @@ class TransactionEvent(Model):
     beneficiary_token: Token | None = None
     beneficiary_ifsc_token: Token | None = None
     beneficiary_bank_code: str | None = None
+    # Family tokens: shared by look-alike devices, email addresses and phone numbers (see tokens.py).
+    # 系列トークン: 似た端末・メールアドレス・電話番号が共有する（tokens.py を参照）。
+    device_family_token: Token | None = None
+    email_stem_token: Token | None = None
+    phone_block_token: Token | None = None
     channel: Literal["batch", "stream"]
 
 
