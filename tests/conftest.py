@@ -1,16 +1,35 @@
-"""Fixtures shared by the dataset tests.
+"""Fixtures shared by all tests: the small generated dataset and a real PostgreSQL test database.
 
-データセットのテストが共通で使う準備（fixture）。
+The dataset is generated once per test run from stand-ins, so no download is needed.
+
+Each test run gets a database and an application role of its own, created at the start and
+dropped at the end, so the tests never touch the data of the development database.
+
+すべてのテストが共通で使う準備（fixture）: 小さい生成データセットと、
+本物の PostgreSQL のテスト用データベース。
+
+データセットは、テストの実行ごとに1回、代用データから生成する。ダウンロードは要らない。
+
+テストの実行ごとに、専用のデータベースとアプリ用の役割を最初に作り、最後に消す。
+開発用のデータベースのデータには、テストは一切触れない。
 """
 
 import json
+import os
+import secrets
 
 import pandas as pd
+import psycopg
 import pytest
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
 from datagen.build import generate, write
 from datagen.config import GenConfig
 from datagen.paysim import synthetic_base
+from riskcopilot.config import Settings
+from riskcopilot.db.connection import owner_conninfo
+from riskcopilot.db.migrate import migrate
 
 
 @pytest.fixture(scope="session")
@@ -54,3 +73,62 @@ def labels(out):
     正解ラベルを、文字列の表として読む。
     """
     return pd.read_csv(out / "labels" / "transactions_labels.csv", dtype=str, keep_default_na=False)
+
+
+TABLES = [
+    "security_events", "rejected_records", "ingestion_runs", "token_masks", "documents", "log_events",
+    "disputes", "transactions", "reason_codes", "merchants", "vault.entries",
+]  # fmt: skip
+
+
+@pytest.fixture(scope="session")
+def database():
+    """A freshly migrated test database. Out: the two connection strings and the application role.
+
+    Without a reachable PostgreSQL the tests are skipped, unless REQUIRE_DB=1 (set in CI), where a
+    missing database is a failure.
+
+    表を作ったばかりのテスト用のデータベース。出力: 2つの接続の文字列と、アプリ用の役割。
+
+    PostgreSQL につながらないときは、テストを飛ばす。ただし REQUIRE_DB=1（CI で設定する）のときは、
+    データベースがないことを失敗として扱う。
+    """
+    settings = Settings()
+    try:
+        admin = psycopg.connect(owner_conninfo(settings), autocommit=True, connect_timeout=3)
+    except (RuntimeError, psycopg.OperationalError):
+        if os.environ.get("REQUIRE_DB") == "1":
+            raise
+        pytest.skip("PostgreSQL is not reachable (start it with `make up`)")
+    suffix = secrets.token_hex(4)
+    name, role, password = f"rc_test_{suffix}", f"rc_test_app_{suffix}", secrets.token_urlsafe(16)
+    admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    owner = make_conninfo(owner_conninfo(settings), dbname=name)
+    migrate(owner, role, password)
+    app = make_conninfo(owner, user=role, password=password)
+    yield {"owner": owner, "app": app, "app_role": role, "app_password": password}
+    admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+    admin.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+    admin.close()
+
+
+@pytest.fixture
+def connection(database):
+    """An owner-role connection to the test database, with every table emptied first.
+
+    テスト用のデータベースへの、持ち主の役割の接続。先にすべての表を空にする。
+    """
+    with psycopg.connect(database["owner"]) as conn:
+        conn.execute("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE")
+        conn.commit()
+        yield conn
+
+
+@pytest.fixture
+def app_connection(database):
+    """A connection to the test database as the application role (worker and API).
+
+    テスト用のデータベースへの、アプリ用の役割（ワーカーと API）の接続。
+    """
+    with psycopg.connect(database["app"]) as conn:
+        yield conn

@@ -24,6 +24,7 @@ def make_env(tmp_path, monkeypatch):
     example = tmp_path / ".env.example"
     example.write_text(
         "# a comment\nAPP_ENV=local\nPOSTGRES_PASSWORD=generated-by-make-setup\n"
+        "APP_DB_PASSWORD=generated-by-make-setup\n"
         "TOKEN_HMAC_KEY=generated-by-make-setup\nVAULT_ENC_KEY=generated-by-make-setup\n",
         encoding="utf-8",
     )

@@ -36,6 +36,18 @@ class Settings(BaseSettings):
     token_hmac_key: SecretStr | None = None
     vault_enc_key: SecretStr | None = None
 
+    # PostgreSQL. Two logins: the owner (migrations and ingestion, the only process that sees clear
+    # data and writes the vault) and the application role (worker and API, no access to the vault).
+    # PostgreSQL。ログインは2つ: 持ち主（表の変更と取り込み。平文を見て保管庫に書く唯一のプロセス）と、
+    # アプリ用の役割（ワーカーと API。保管庫には触れない）。
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = 5432
+    postgres_db: str = "riskcopilot"
+    postgres_user: str = "riskcopilot"
+    postgres_password: SecretStr | None = None
+    app_db_user: str = "riskcopilot_app"
+    app_db_password: SecretStr | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

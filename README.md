@@ -3,7 +3,7 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** the dataset generator (step 1) and the protection layer (step 2: tokens, vault, per-field rules, free-text protection) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion of reference data, disputes, logs and complaints into PostgreSQL (step 3a) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
@@ -13,7 +13,9 @@ An AI copilot prototype for payment fraud detection and chargeback dispute opera
 Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`.
 
 ```bash
-make setup   # install dependencies, create .env with generated secrets (database password, token key, vault key)
+make setup   # install dependencies, create .env with generated secrets (two database passwords, token key, vault key)
+make migrate # start PostgreSQL and create the tables, the vault schema and the application role
+make ingest  # after `make data`: protect and store reference data, disputes, logs and complaints (about four minutes)
 make test    # lint, then run the test suite
 make up      # build the image and start the local stack (PostgreSQL, API)
 curl http://127.0.0.1:8000/health
@@ -80,6 +82,7 @@ The same checks run in GitHub Actions on every push ([ci.yml](.github/workflows/
 | [docs/plan/slice-plan.ja.md](docs/plan/slice-plan.ja.md) | Design of the thin end-to-end slice and the build order (Japanese) |
 | [docs/plan/dataset-design.ja.md](docs/plan/dataset-design.ja.md) | Design of the dataset and what was decided while building it (Japanese) |
 | [docs/plan/protection-design.ja.md](docs/plan/protection-design.ja.md) | Design of tokenisation, the vault and free-text protection (Japanese) |
+| [docs/plan/ingestion-design.ja.md](docs/plan/ingestion-design.ja.md) | Design of ingestion, the database tables and roles, and the leak-prevention measures (Japanese) |
 | [docs/brief/](docs/brief/) | The assignment brief |
 
 Architecture, release notes, the risk register, the evidence pack and dataset regeneration steps are added as the work proceeds.

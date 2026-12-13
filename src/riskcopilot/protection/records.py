@@ -210,6 +210,14 @@ RULES: dict[str, dict[str, Rule]] = {
         "subject": TEXT,
         "body": TEXT,
     },
+    "reason_codes": {
+        "network": KEEP,
+        "reason_code": KEEP,
+        "category": KEEP,
+        "description": KEEP,
+        "response_days": KEEP,
+        "required_evidence": KEEP,
+    },
     "merchants": {
         "merchant_id": KEEP,
         "legal_name": KEEP,
@@ -220,6 +228,29 @@ RULES: dict[str, dict[str, Rule]] = {
         "settlement_ifsc": token(Kind.IFSC),
     },
 }
+
+
+def sensitive_values(source: str, record: dict) -> list[str]:
+    """The clear values of a record that must not be seen outside: everything its rules do not keep.
+
+    For a name, each of its words is listed too, so that a first name alone is also hidden.
+    Used to blank these values in log lines while the record is being handled (log_safety.hiding).
+
+    レコードの平文の値のうち、外に見せてはいけないもの: 規則が「そのまま残す」としていない値すべて。
+
+    氏名は、その1語ずつも挙げる。名だけが出た場合にも伏せられるようにするため。
+    レコードを処理しているあいだ、これらの値をログの行で伏せるのに使う（log_safety.hiding）。
+    """
+    rules = RULES[source]
+    values = []
+    for name, value in flatten(record).items():
+        rule = rules.get(name)
+        if value in (None, "") or (rule is not None and rule.action == "keep"):
+            continue
+        values.append(str(value))
+        if rule is not None and rule.kind is Kind.NAME:
+            values += str(value).split()
+    return values
 
 
 class UnprotectedFieldError(Exception):

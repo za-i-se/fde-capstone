@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs
+.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -43,6 +43,18 @@ data: ## Generate the dataset from PaySim, Loghub and CFPB (see README for the d
 
 data-small: ## Generate a small dataset from a PaySim-shaped stand-in (no download needed) / PaySim の代用データから小さいデータセットを生成する（ダウンロード不要）
 	uv run python -m datagen.build --synthetic-base --small
+
+db: ## Start only PostgreSQL and wait until it is healthy / PostgreSQL だけを起動し、正常になるまで待つ
+	docker compose up -d postgres --wait
+
+migrate: db ## Apply the SQL migrations (creates tables, the vault schema and the application role) / SQL の変更を適用する（表、保管庫のスキーマ、アプリ用の役割を作る）
+	uv run python -m riskcopilot.db.migrate
+
+db-reset: db ## Drop all tables and ingested data, then migrate again (local and CI only) / すべての表と取り込んだデータを消し、変更を適用し直す（ローカルと CI だけ）
+	uv run python -m riskcopilot.db.migrate --reset
+
+ingest: migrate ## Ingest the generated dataset: reference data, disputes, logs, complaints (about four minutes) / 生成したデータセットを取り込む: 参照データ、異議、ログ、苦情（約4分）
+	uv run python -m riskcopilot.ingestion
 
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
 	docker compose up -d --build --wait

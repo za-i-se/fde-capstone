@@ -9,8 +9,8 @@ Who may ask for a value, and the audit record of each unmask, are the job of the
 (step 7). This module only stores and returns. Card numbers, CVVs, secrets, device fingerprints
 and IP addresses are never stored (see `VAULTED` in tokens.py).
 
-`InMemoryVault` keeps the entries in a dict; it is used by tests and until the database-backed
-vault exists (step 3). Both implement `Vault`, so nothing else changes when it is swapped.
+`InMemoryVault` keeps the entries in a dict and is used by tests. `PostgresVault` (db/vault_pg.py)
+keeps them in the database. Both implement `Vault` and share `VaultCipher`.
 
 トークンの保管庫: 平文の値を置く唯一の場所。それも、暗号化した形でだけ置く。
 
@@ -22,8 +22,8 @@ vault exists (step 3). Both implement `Vault`, so nothing else changes when it i
 このモジュールは、保存して返すだけ。カード番号、CVV、シークレット、端末の指紋、IP アドレスは
 決して保存しない（tokens.py の `VAULTED` を参照）。
 
-`InMemoryVault` は、エントリを辞書に持つ。テストで使い、データベースに置く保管庫ができる
-（ステップ3）までのつなぎにもなる。どちらも `Vault` を実装するので、差し替えてもほかは変わらない。
+`InMemoryVault` は、エントリを辞書に持ち、テストで使う。`PostgresVault`（db/vault_pg.py）は、
+データベースに持つ。どちらも `Vault` を実装し、同じ `VaultCipher` を使う。
 """
 
 import os
@@ -58,10 +58,10 @@ class Vault(Protocol):
         ...
 
 
-class InMemoryVault:
-    """A vault that keeps its encrypted entries in memory (tests, and until step 3).
+class VaultCipher:
+    """Encrypts and decrypts vault entries. Every vault implementation uses this one class.
 
-    暗号化したエントリをメモリに持つ保管庫（テスト用。ステップ3までのつなぎ）。
+    保管庫のエントリを暗号化し、復号する。どの保管庫の実装も、このクラス1つを使う。
     """
 
     def __init__(self, key: bytes) -> None:
@@ -72,6 +72,43 @@ class InMemoryVault:
         if len(key) != KEY_BYTES:
             raise ValueError(f"the vault key must be exactly {KEY_BYTES} bytes long")
         self._cipher = AESGCM(key)
+
+    def seal(self, token: str, kind: Kind, value: str) -> bytes:
+        """Encrypt `value` for storage under `token`; refuse a kind that must never be stored.
+
+        Out: a fresh random nonce followed by the ciphertext. The token is bound to the
+        ciphertext, and the error names the kind only, never the value.
+
+        `value` を、`token` に対応づけて保存するために暗号化する。保存してはいけない種類は拒否する。
+
+        出力: 新しいランダムな nonce と、それに続く暗号文。トークンは暗号文に結びつく。
+        エラーには種類だけを書き、値は決して書かない。
+        """
+        if kind not in VAULTED:
+            raise ValueError(f"values of kind {kind.name} are never stored in the vault")
+        nonce = os.urandom(NONCE_BYTES)
+        return nonce + self._cipher.encrypt(nonce, value.encode(), token.encode())
+
+    def open(self, token: str, entry: bytes) -> str:
+        """Decrypt an entry that was sealed for `token`. Fails if it was sealed for another token.
+
+        `token` のために暗号化したエントリを復号する。別のトークンのためのものなら失敗する。
+        """
+        return self._cipher.decrypt(entry[:NONCE_BYTES], entry[NONCE_BYTES:], token.encode()).decode()
+
+
+class InMemoryVault:
+    """A vault that keeps its encrypted entries in memory (used by tests and measurements).
+
+    暗号化したエントリをメモリに持つ保管庫（テストと測定で使う）。
+    """
+
+    def __init__(self, key: bytes) -> None:
+        """Take the 32-byte encryption key.
+
+        32 バイトの暗号化の鍵を受け取る。
+        """
+        self._cipher = VaultCipher(key)
         self._entries: dict[str, bytes] = {}
 
     def put(self, token: str, kind: Kind, value: str) -> None:
@@ -83,20 +120,15 @@ class InMemoryVault:
 
         エラーには種類だけを書き、値は決して書かない。
         """
-        if kind not in VAULTED:
-            raise ValueError(f"values of kind {kind.name} are never stored in the vault")
-        if token in self._entries:
-            return
-        nonce = os.urandom(NONCE_BYTES)
-        self._entries[token] = nonce + self._cipher.encrypt(nonce, value.encode(), token.encode())
+        sealed = self._cipher.seal(token, kind, value)
+        self._entries.setdefault(token, sealed)
 
     def reveal(self, token: str) -> str:
         """Decrypt and return the value stored under `token`. Raises KeyError if there is none.
 
         `token` に対応づけて保存した値を復号して返す。なければ KeyError を出す。
         """
-        entry = self._entries[token]
-        return self._cipher.decrypt(entry[:NONCE_BYTES], entry[NONCE_BYTES:], token.encode()).decode()
+        return self._cipher.open(token, self._entries[token])
 
     def __len__(self) -> int:
         """How many values are stored.

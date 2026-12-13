@@ -2,7 +2,8 @@
 """Create or complete a local .env with freshly generated secrets.
 
 For every secret in .env.example whose value is the placeholder, a random value is generated:
-the database password, the key that makes tokens and the key that encrypts the vault.
+the two database passwords (owner and application role), the key that makes tokens and the key
+that encrypts the vault.
 
 It never changes a value that .env already holds: a new token key would change every token, and
 a new vault key would make every stored value unreadable. If .env exists, only the secrets it
@@ -12,7 +13,7 @@ Usage: python3 scripts/make_env.py   (run by `make setup`)
 新しく生成したシークレット入りのローカルの .env を作る。既にあれば、足りないものだけを足す。
 
 .env.example の中で、値が仮の値になっているシークレットごとに、ランダムな値を生成する:
-DB のパスワード、トークンを作る鍵、保管庫を暗号化する鍵。
+DB のパスワード2つ（持ち主用とアプリ用）、トークンを作る鍵、保管庫を暗号化する鍵。
 
 .env に既にある値は決して変えない。トークンの鍵を替えると全トークンが変わり、保管庫の鍵を替えると
 保存した値がすべて読めなくなるため。.env があるときは、まだないシークレットだけを末尾に足す。
@@ -33,6 +34,7 @@ PLACEHOLDER = "generated-by-make-setup"
 # シークレットごとの作り方。保管庫の鍵は、ちょうど 32 バイトの乱数（AES-256）を base64 にしたもの。
 GENERATORS = {
     "POSTGRES_PASSWORD": lambda: secrets.token_urlsafe(24),
+    "APP_DB_PASSWORD": lambda: secrets.token_urlsafe(24),
     "TOKEN_HMAC_KEY": lambda: secrets.token_urlsafe(48),
     "VAULT_ENC_KEY": lambda: base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
 }

@@ -10,6 +10,10 @@ phone numbers, IP addresses, account numbers, device fingerprints) is replaced b
 The traceback of an exception is redacted too, because the text of an exception often contains
 the value that caused it.
 
+Patterns cannot recognise a name. While ingestion handles a record it knows that record's
+sensitive values, names included, and registers them with `hiding(...)`. Until the record is
+done, any log line that contains one of them has it blanked, whatever kind of value it is.
+
 アプリ自身のログのための安全網: 行が書かれる前に、機密の値を伏せる。
 
 決まりは「コードは ID とトークンをログに書き、値は書かない」。決まりは破られることがある:
@@ -18,20 +22,71 @@ the value that caused it.
 シークレット、メール、電話番号、IP アドレス、口座番号、端末の指紋）は目印に置き換わる。
 
 例外のトレースバックも伏せる。例外の文章には、原因になった値が入っていることが多いため。
+
+パターンでは、氏名を見分けられない。取り込みは、レコードを処理しているあいだ、そのレコードの
+機密の値（氏名を含む）を知っているので、それを `hiding(...)` で登録する。そのレコードが終わるまで、
+登録した値を含むログの行は、値の種類にかかわらず、その部分が伏せられる。
 """
 
 import logging
+import re
 import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from riskcopilot.protection.text import redact
 
 _installed = False
+_hidden: ContextVar[list[str] | None] = ContextVar("hidden_values", default=None)
+HIDDEN_MARKER = "[value redacted]"
+MIN_HIDDEN_CHARS = 3
+
+
+@contextmanager
+def hiding() -> Iterator[list[str]]:
+    """Blank given values in every log line for as long as the block runs.
+
+    The block receives a list; values appended to it are hidden from then on. The list is dropped
+    when the block ends, so the values are not kept in memory longer than their record.
+
+        with hiding() as values:
+            values.append(customer_name)
+            ...
+
+    ブロックが動いているあいだ、渡した値をすべてのログの行で伏せる。
+
+    ブロックはリストを受け取る。そこに足した値は、その時点から伏せられる。ブロックが終わると
+    リストは捨てられるので、値がそのレコードより長くメモリに残ることはない。
+    """
+    values: list[str] = []
+    token = _hidden.set(values)
+    try:
+        yield values
+    finally:
+        values.clear()
+        _hidden.reset(token)
+
+
+def make_safe(text: str) -> str:
+    """Blank the currently hidden values in `text`, then everything the patterns recognise.
+
+    Hidden values are matched whatever their case, as whole words, longest first.
+
+    `text` の中の、いま登録されている値を伏せ、そのあとパターンが見分けるものをすべて伏せる。
+
+    登録した値は、大文字小文字を区別せず、単語の単位で、長いものから先に探す。
+    """
+    values = _hidden.get() or []
+    for value in sorted({v for v in values if len(v) >= MIN_HIDDEN_CHARS}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", HIDDEN_MARKER, text, flags=re.IGNORECASE)
+    return redact(text)
 
 
 def install_log_redaction() -> None:
-    """Make every new log record pass through `redact`. Calling it again changes nothing.
+    """Make every new log record pass through `make_safe`. Calling it again changes nothing.
 
-    これ以降に作られるログのレコードを、すべて `redact` に通す。もう一度呼んでも何も変わらない。
+    これ以降に作られるログのレコードを、すべて `make_safe` に通す。もう一度呼んでも何も変わらない。
     """
     global _installed
     if _installed:
@@ -44,10 +99,10 @@ def install_log_redaction() -> None:
         いつもどおりレコードを作り、そのメッセージとトレースバックを、伏せたあとの文章に置き換える。
         """
         record = make_record(*args, **kwargs)
-        record.msg = redact(record.getMessage())
+        record.msg = make_safe(record.getMessage())
         record.args = None
         if record.exc_info:
-            record.exc_text = redact("".join(traceback.format_exception(*record.exc_info)).rstrip("\n"))
+            record.exc_text = make_safe("".join(traceback.format_exception(*record.exc_info)).rstrip("\n"))
             record.exc_info = None
         return record
 

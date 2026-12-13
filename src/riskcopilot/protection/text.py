@@ -219,14 +219,34 @@ class TextProtector:
     関数のように呼ぶ: `protector(text, known_values)`。
     """
 
-    def __init__(self, tokenizer: Tokenizer, vault: Vault, detector: Detector | None = None) -> None:
+    def __init__(
+        self,
+        tokenizer: Tokenizer,
+        vault: Vault,
+        detector: Detector | None = None,
+        not_names: Sequence[str] = (),
+    ) -> None:
         """Take the tokenizer, the vault and, optionally, a detector for step 5.
 
+        `not_names` lists texts that the detector must not turn into name tokens although they
+        look like names to a model: the legal names of merchants ("Chaudhry Inc"). They are
+        business data from the reference tables, and the copilot needs to read them.
+
         トークンを作る部品と保管庫を受け取る。5 段目の検出の部品は省略できる。
+
+        `not_names` には、モデルには氏名に見えても、検出の部品が氏名のトークンにしてはいけない文字列を
+        渡す: 加盟店の正式名称（"Chaudhry Inc"）。これは参照データにある事業者の情報で、
+        コパイロットが読める必要がある。
         """
         self._tokenizer = tokenizer
         self._vault = vault
         self._detector = detector
+        names = sorted({name for name in not_names if len(name) >= 3}, key=len, reverse=True)
+        self._not_names = (
+            re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, names)) + r")(?!\w)", re.IGNORECASE)
+            if names
+            else None
+        )
 
     def __call__(self, text: str, known: Sequence[tuple[Kind, str]] = ()) -> TextResult:
         """Protect one text.
@@ -244,10 +264,17 @@ class TextProtector:
         findings = [*self._secrets(text), *self._card_data(text), *self._known(text, known)]
         findings += _patterns(text)
         if self._detector is not None:
+            kept = [m.span() for m in self._not_names.finditer(text)] if self._not_names else []
             findings += [
                 _Finding(s.start, s.end, DETECTOR, s.kind)
                 for s in self._detector.detect(text)
-                if not (s.kind is Kind.NAME and _is_blanked_out(text[s.start : s.end]))
+                if not (
+                    s.kind is Kind.NAME
+                    and (
+                        _is_blanked_out(text[s.start : s.end])
+                        or any(s.start < end and start < s.end for start, end in kept)
+                    )
+                )
             ]
         # Step 6: a name that was recognised in one place is replaced in every other place too.
         # 6 段目: ある場所で氏名だと分かったものは、ほかのすべての場所でも置き換える。

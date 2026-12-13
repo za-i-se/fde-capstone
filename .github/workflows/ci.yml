@@ -14,6 +14,26 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_ENV: ci
+      # The database tests must run here: without a database they fail instead of being skipped.
+      # データベースのテストは、ここでは必ず動かす。データベースがなければ、飛ばさずに失敗させる。
+      REQUIRE_DB: "1"
+      # Password of the throwaway database below. It exists only for the minutes of this job.
+      # 下の使い捨てのデータベースのパスワード。このジョブが動いている数分間しか存在しない。
+      POSTGRES_PASSWORD: ci-only-throwaway
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: riskcopilot
+          POSTGRES_USER: riskcopilot
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U riskcopilot -d riskcopilot"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2

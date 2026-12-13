@@ -58,15 +58,15 @@
 |---|---|---|---|---|---|---|
 | ING-01 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の CSV | P0 | Built | Not started | — |
 | ING-02 | 複数ソースの取り込み: 取引（CSV と streaming JSON） | 取り込み: 取引の streaming JSON（障害テスト RES-06 でも使う） | P2 | Built | Not started | — |
-| ING-03 | 端末・IP ログ（JSON lines） | 取り込み: 端末・IP ログ（JSON lines） | P0 | Built | Not started | — |
-| ING-04 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの CSV | P0 | Built | Not started | — |
-| ING-05 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの XML | P2 | Built | Not started | — |
+| ING-03 | 端末・IP ログ（JSON lines） | 取り込み: 端末・IP ログ（JSON lines） | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
+| ING-04 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの CSV | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
+| ING-05 | カードネットワークのチャージバックファイル（CSV と XML） | 取り込み: チャージバックの XML | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); XML read with defusedxml |
 | ING-06 | 加盟店の証拠（PDF と画像、OCR 経由） | 取り込み: 加盟店の証拠 PDF（文書の形式の1つ） | P0 | Built | Not started | — |
 | ING-07 | 加盟店の証拠（PDF と画像、OCR 経由） | 取り込み: 画像を OCR で読む（少数だけ） | P2 | Partial | Not started | — |
-| ING-08 | 顧客の苦情とメール（テキストと EML） | 取り込み: 苦情のテキスト | P0 | Built | Not started | — |
-| ING-09 | 顧客の苦情とメール（テキストと EML） | 取り込み: EML 形式のメール | P2 | Built | Not started | — |
+| ING-08 | 顧客の苦情とメール（テキストと EML） | 取り込み: 苦情のテキスト | P0 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
+| ING-09 | 顧客の苦情とメール（テキストと EML） | 取り込み: EML 形式のメール | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); [readers.py](../src/riskcopilot/ingestion/readers.py) decodes the mail first |
 | ING-10 | リスクポリシーの文書（PDF） | 取り込み: リスクポリシーの PDF | P2 | Built | Not started | — |
-| ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | Not started | — |
+| ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | In progress | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py); transactions in step 3b, evidence in 3c |
 | FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Not started | — |
 | FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Not started | — |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Not started | — |
@@ -125,13 +125,13 @@
 | SEC-13 | 銀行・ウォレットの ID ‖ 銀行口座番号、IFSC、UPI ID、ウォレット ID ‖ 一貫したトークンにし、同じ口座が、中身を見せずに取引をまたいでつながるようにする。 | 口座・UPI・ウォレットの ID は一貫したトークンにする | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
 | SEC-14 | 個人データ ‖ 顧客名、メール、電話番号、住所 ‖ すべてのソースで一貫した仮名化 | 個人データはすべてのソースで一貫して仮名化 | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [text.py](../src/riskcopilot/protection/text.py), [tests](../tests/protection/); leak rate measured in [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); applied at ingestion in step 3 |
 | SEC-15 | 端末とネットワークの識別子 ‖ 端末の指紋、IP アドレス、サブネット ‖ サブネットを意識したトークン化（同じサブネットのアドレスは同じサブネットトークンを持つ）。不正グループの検出が働き続けるようにする。 | IP は同じサブネットなら同じサブネットトークン（不正グループの検出を保つ） | P0 | Built | In progress | [tokens.py](../src/riskcopilot/protection/tokens.py), [records.py](../src/riskcopilot/protection/records.py), [tests](../tests/protection/); applied at ingestion in step 3 |
-| SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | In progress | [text.py](../src/riskcopilot/protection/text.py), [test_text.py](../tests/protection/test_text.py), [ADR 0008](adr/0008-presidio-for-names-rules-for-the-rest.md); applied at ingestion in step 3 |
+| SEC-16 | シークレット ‖ ログやメールの中の API キー、加盟店の認証情報 ‖ 取り込み時に検出して取り除く。 | シークレットは取り込み時に見つけて取り除く | P2 | Built | Built | [text.py](../src/riskcopilot/protection/text.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | SEC-17 | 決して索引に入れない。 | シークレットを索引に入れない | P2 | Built | Not started | — |
-| SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | In progress | [text.py](../src/riskcopilot/protection/text.py), [test_text.py](../tests/protection/test_text.py), [ADR 0008](adr/0008-presidio-for-names-rules-for-the-rest.md); applied at ingestion in step 3 |
+| SEC-18 | セキュリティイベントを発行する。 | シークレットを見つけたらセキュリティイベントを出す | P2 | Built | Built | security_events table, [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py) |
 | SEC-19 | 信頼できないテキスト ‖ 苦情、メール、加盟店の証拠、OCR の出力 ‖ データとして扱い、決して指示として扱わない。 | 信頼できないテキストは指示ではなくデータとして扱う | P1 | Built | Not started | — |
 | LEAK-01 | すべての出口でのマスキングの検証: 自動の漏えいテストで、平文の機密値が次の場所に現れないことを証明する。(1) LLM のプロンプトと応答 | 漏えいテスト（出口1）: LLM のプロンプトと応答 | P0 | Built | Not started | — |
 | LEAK-02 | (2) embedding とベクトルストアのペイロード | 漏えいテスト（出口2）: embedding とベクトルストア | P0 | Built | Not started | — |
-| LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | In progress | [log_safety.py](../src/riskcopilot/log_safety.py), [test_log_safety.py](../tests/test_log_safety.py); traces in the P1 block |
+| LEAK-03 | (3) ログ、トレース、エラーメッセージ | 漏えいテスト（出口3）: ログ、トレース、エラーメッセージ | P0 | Built | In progress | [log_safety.py](../src/riskcopilot/log_safety.py), [clear_zone.py](../src/riskcopilot/ingestion/clear_zone.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); traces in the P1 block |
 | LEAK-04 | 既知の機密値をテストデータに仕込み、それが決して現れないことをアサートする。 | 既知の機密値をテストデータに仕込み、出てこないことを確かめる | P0 | Built | In progress | [datagen/build.py](../datagen/build.py), [test_records.py](../tests/protection/test_records.py) |
 | LEAK-05 | 目標: 漏えい 0 件 | 目標は漏えい 0 件 | P0 | Built | Not started | — |
 | UNM-01 | マスクの解除は、権限のある役割に対して、UI の中でだけ許される。 | マスク解除は権限のある役割だけ、画面でだけ | P2 | Built | Not started | — |
@@ -234,7 +234,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-14 | DPDP Act 2023 | 準拠: DPDP Act 2023 | D | Designed only | Not started | — |
 | NFR-15 | 完全な監査証跡 | 完全な監査証跡 | P0 | Built | Not started | — |
 | NFR-16 | 信頼性 ‖ イベントを失わない。 | イベントを失わない | P1 | Built | Not started | — |
-| NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | Not started | — |
+| NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | In progress | Idempotent ingestion: [repository.py](../src/riskcopilot/db/repository.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); cases and refunds in later steps |
 | NFR-18 | 操作は idempotent | 操作は idempotent | P1 | Built | Not started | — |
 | NFR-19 | 精度 ‖ 合意したアラート件数（alert budget）で、不正の recall が 80% 以上 | 精度: 決めたアラート件数で recall 80% 以上 | P1 | Built | Not started | — |
 | NFR-20 | ラベルつきのセットで、異議の証拠の完全性が 90% 以上 | 精度: 証拠がそろう割合 90% 以上 | P1 | Built | Not started | — |
@@ -273,12 +273,12 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | SCH-07 | device_id / ip ‖ string ‖ 端末とネットワークの識別子（機密） | 取引: 端末と IP（機密） | P0 | Built | Not started | — |
 | SCH-08 | fraud_score / reason_codes ‖ float / list ‖ スコアと説明 | 取引: スコアと理由コード | P0 | Built | Not started | — |
 | SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | Not started | — |
-| SCH-10 | dispute_id ‖ string ‖ 異議の一意な識別子 | 異議: 異議 ID | P0 | Built | Not started | — |
-| SCH-11 | txn_id ‖ string ‖ 異議の対象の取引 | 異議: 対象の取引 | P0 | Built | Not started | — |
-| SCH-12 | reason_code ‖ string ‖ ネットワークの理由コード（例: 商品が届いていない） | 異議: ネットワークの理由コード | P0 | Built | Not started | — |
-| SCH-13 | received_at / due_at ‖ datetime ‖ 受領日時と回答期限 | 異議: 受領日時と回答期限 | P0 | Built | Not started | — |
-| SCH-14 | evidence_refs ‖ list[str] ‖ ひもづく文書と記録 | 異議: ひもづく文書と記録 | P0 | Built | Not started | — |
-| SCH-15 | status / outcome ‖ enum ‖ open、responded、won、lost | 異議: 状態と結果 | P0 | Built | Not started | — |
+| SCH-10 | dispute_id ‖ string ‖ 異議の一意な識別子 | 異議: 異議 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
+| SCH-11 | txn_id ‖ string ‖ 異議の対象の取引 | 異議: 対象の取引 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
+| SCH-12 | reason_code ‖ string ‖ ネットワークの理由コード（例: 商品が届いていない） | 異議: ネットワークの理由コード | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
+| SCH-13 | received_at / due_at ‖ datetime ‖ 受領日時と回答期限 | 異議: 受領日時と回答期限 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql); network B times converted to UTC ([test_parts.py](../tests/ingestion/test_parts.py)) |
+| SCH-14 | evidence_refs ‖ list[str] ‖ ひもづく文書と記録 | 異議: ひもづく文書と記録 | P0 | Built | In progress | documents.dispute_id; evidence files in step 3c |
+| SCH-15 | status / outcome ‖ enum ‖ open、responded、won、lost | 異議: 状態と結果 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-16 | action_id ‖ UUID ‖ 操作の一意な識別子 | 特権操作: 操作 ID | P0 | Built | Not started | — |
 | SCH-17 | action_type / target ‖ string ‖ 例: M-20431 に対する payout_hold | 特権操作: 種類と対象 | P0 | Built | Not started | — |
 | SCH-18 | amount ‖ decimal ‖ 影響する金額（返金と保留の場合） | 特権操作: 影響する金額 | P0 | Built | Not started | — |
