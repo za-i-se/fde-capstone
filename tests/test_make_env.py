@@ -25,7 +25,8 @@ def make_env(tmp_path, monkeypatch):
     example.write_text(
         "# a comment\nAPP_ENV=local\nPOSTGRES_PASSWORD=generated-by-make-setup\n"
         "APP_DB_PASSWORD=generated-by-make-setup\n"
-        "TOKEN_HMAC_KEY=generated-by-make-setup\nVAULT_ENC_KEY=generated-by-make-setup\n",
+        "TOKEN_HMAC_KEY=generated-by-make-setup\nVAULT_ENC_KEY=generated-by-make-setup\n"
+        "DEMO_USER_PASSWORD=generated-by-make-setup\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(module, "EXAMPLE", example)
@@ -77,3 +78,17 @@ def test_existing_values_are_kept_and_missing_secrets_are_added(make_env, capsys
     before = make_env.TARGET.read_text(encoding="utf-8")
     assert make_env.main() == 0
     assert make_env.TARGET.read_text(encoding="utf-8") == before
+
+
+def test_secret_is_not_glued_to_a_last_line_without_a_line_break(make_env):
+    """A .env whose last line does not end in a line break keeps that value whole.
+
+    最後の行が改行で終わっていない .env でも、その値は、そのまま残る。
+    """
+    make_env.TARGET.write_text("APP_ENV=local\nOTHER_KEY=keep-me-whole", encoding="utf-8")
+
+    assert make_env.main() == 0
+    values = read(make_env.TARGET)
+
+    assert values["OTHER_KEY"] == "keep-me-whole"
+    assert {"POSTGRES_PASSWORD", "DEMO_USER_PASSWORD"} <= set(values)

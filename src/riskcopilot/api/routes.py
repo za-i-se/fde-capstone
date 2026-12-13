@@ -1,0 +1,349 @@
+"""The routes of the API. Each one does three things and nothing else:
+
+    1. find out who is asking (the session cookie), 2. take the input in a checked shape,
+    3. call a function of the application "as" that person, and commit.
+
+No route decides what a person may do. That is decided inside the functions they call, from the
+person's roles, at every call (`Access`), and by the database for privileged actions.
+
+API のルート。どのルートも、3つのことだけをする:
+
+    1. 誰が頼んでいるかを調べる（セッションの Cookie）、2. 入力を、検査済みの形で受け取る、
+    3. アプリの関数を「その人として」呼び、確定する。
+
+その人に何ができるかを、ルートは決めない。決めるのは、ルートが呼ぶ関数の中で、呼び出しのたびに、その人の役割から
+（`Access`）。特権操作については、データベース。
+"""
+
+from collections.abc import Iterator
+from typing import Annotated
+
+import psycopg
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
+
+from riskcopilot.access import notes, sessions, unmask, views
+from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
+from riskcopilot.api.schemas import DecideIn, LoginIn, NoteIn, ProposeIn, ReverseIn, UnmaskIn
+from riskcopilot.api.services import Services
+
+COOKIE = "rc_session"
+CONSOLE_HEADER = "riskcopilot-console"
+router = APIRouter(prefix="/api")
+
+
+def services_of(request: Request) -> Services:
+    """The shared services of this application. / このアプリの共有の部品。"""
+    return request.app.state.services
+
+
+def database(services: Annotated[Services, Depends(services_of)]) -> Iterator[psycopg.Connection]:
+    """A connection for one request: committed when the request ends well, rolled back otherwise.
+
+    リクエスト1件のための接続: リクエストが正常に終われば確定し、そうでなければ取り消す。
+    """
+    with services.pool.connection() as connection:
+        yield connection
+
+
+def from_console(x_requested_with: Annotated[str | None, Header()] = None) -> None:
+    """Refuse a request that changes something unless our own page sent it.
+
+    A browser adds this header only when a script of the same site asks it to, so a form on
+    another site cannot make a logged-in person's browser send such a request (CSRF).
+
+    何かを変えるリクエストは、私たちのページが送ったものでなければ断る。
+    ブラウザがこのヘッダーを付けるのは、同じサイトのスクリプトが頼んだときだけ。だから、ほかのサイトのフォームが、
+    ログイン中の人のブラウザに、こういうリクエストを送らせることはできない（CSRF）。
+    """
+    if x_requested_with != CONSOLE_HEADER:
+        raise HTTPException(status_code=403, detail="This request did not come from the console.")
+
+
+def user(
+    connection: Annotated[psycopg.Connection, Depends(database)],
+    rc_session: Annotated[str | None, Cookie()] = None,
+) -> str:
+    """The ID of the person who is logged in, or the answer 401.
+
+    ログインしている人の ID。ログインしていなければ、401 を返す。
+    """
+    user_id = sessions.user_of(connection, rc_session)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Log in first.")
+    return user_id
+
+
+Db = Annotated[psycopg.Connection, Depends(database)]
+User = Annotated[str, Depends(user)]
+Shared = Annotated[Services, Depends(services_of)]
+Changing = Depends(from_console)
+
+# --- session / セッション ---
+
+
+@router.post("/login", dependencies=[Changing])
+def login(body: LoginIn, response: Response, services: Shared) -> dict:
+    """Check the password and set the session cookie.
+
+    パスワードを確かめ、セッションの Cookie を設定する。
+    """
+    token = sessions.login(services.conninfo, body.user_id, body.password)
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=int(sessions.SESSION_MAX.total_seconds()),
+        httponly=True,
+        samesite="strict",
+        secure=services.settings.app_env not in ("local", "ci"),
+        path="/",
+    )
+    return {"user_id": body.user_id}
+
+
+@router.post("/logout", dependencies=[Changing])
+def logout(response: Response, connection: Db, rc_session: Annotated[str | None, Cookie()] = None) -> dict:
+    """End the session and remove the cookie. / セッションを終わらせ、Cookie を消す。"""
+    sessions.logout(connection, rc_session)
+    connection.commit()
+    response.delete_cookie(COOKIE, path="/")
+    return {}
+
+
+@router.get("/me")
+def me(user_id: User, connection: Db, services: Shared) -> dict:
+    """Who is logged in, and what their roles allow at this moment (the console shows screens by it).
+
+    誰がログインしているかと、いまの時点でその役割が許していること（コンソールが、正しい画面を出すために使う）。
+    """
+    actor = services.access.actor(connection, user_id)
+    name = connection.execute("SELECT display_name FROM users WHERE user_id = %s", (user_id,)).fetchone()[0]
+    return {
+        "user_id": user_id,
+        "display_name": name,
+        "roles": sorted(actor.roles),
+        "permissions": sorted(permissions_of(actor.roles)),
+        "merchant_id": actor.merchant_id,
+    }
+
+
+# --- cases and rings / ケースと不正グループ ---
+
+
+@router.get("/cases")
+def cases(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    mine: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[dict]:
+    """The case queue. / ケースのキュー。"""
+    return views.list_cases(connection, services.access, user_id, limit, mine)
+
+
+@router.get("/cases/{case_id}")
+def case(case_id: int, user_id: User, connection: Db, services: Shared) -> dict:
+    """One case. / ケース1件。"""
+    return views.get_case(connection, services.access, user_id, case_id)
+
+
+@router.post("/cases/{case_id}/assign", dependencies=[Changing])
+def take_case(case_id: int, user_id: User, connection: Db, services: Shared) -> dict:
+    """Take a case oneself. / ケースを、自分の担当にする。"""
+    notes.assign_case(connection, services.access, user_id, case_id)
+    connection.commit()
+    return {"case_id": case_id, "assigned_to": user_id}
+
+
+@router.post("/cases/{case_id}/notes", status_code=201, dependencies=[Changing])
+def add_note(case_id: int, body: NoteIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Add an investigation note; a note with a name or another clear value is refused.
+
+    調査メモを足す。氏名や、そのほかの平文の値を含むメモは、断る。
+    """
+    note_id = notes.add_note(connection, services.access, user_id, case_id, body.body, services.names)
+    connection.commit()
+    return {"note_id": note_id}
+
+
+@router.get("/rings")
+def rings(user_id: User, connection: Db, services: Shared) -> list[dict]:
+    """The fraud rings with their summaries. / 不正グループと、その要約。"""
+    return views.list_rings(connection, services.access, user_id)
+
+
+@router.get("/rings/{ring_id}")
+def ring(ring_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """One ring with its graph. / 不正グループ1つと、そのグラフ。"""
+    return views.get_ring(connection, services.access, user_id, ring_id)
+
+
+# --- disputes and merchants / 異議と加盟店 ---
+
+
+@router.get("/disputes")
+def disputes(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    at_risk: bool = False,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 200,
+) -> list[dict]:
+    """The dispute queue, most urgent first; with `at_risk`, what is overdue or due within 48 hours.
+
+    異議のキュー。急ぐものから。`at_risk` を付けると、期限切れか、48 時間以内に期限が来るもの。
+    """
+    return views.dispute_queue(connection, services.access, user_id, services.now(), at_risk)[:limit]
+
+
+@router.get("/disputes/{dispute_id}")
+def dispute(dispute_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """One dispute with its evidence pack and latest draft. / 異議1件と、証拠の一式、最新の下書き。"""
+    return views.get_dispute(connection, services.access, user_id, dispute_id)
+
+
+@router.post("/disputes/{dispute_id}/draft", dependencies=[Changing])
+def draft(dispute_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """Draft the representment of a dispute. / 異議の反論を下書きする。"""
+    result = views.draft_dispute(
+        connection, services.access, user_id, dispute_id, services.llm, services.search
+    )
+    connection.commit()
+    return result
+
+
+@router.get("/merchants/{merchant_id}")
+def merchant(merchant_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """The profile of a merchant with the refund analysis. / 加盟店のプロフィールと、返金の分析。"""
+    return views.merchant_profile(connection, services.access, user_id, merchant_id, services.now())
+
+
+# --- privileged actions / 特権操作 ---
+
+IdempotencyKey = Annotated[str | None, Header(min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_\-]+$")]
+
+
+@router.get("/actions")
+def actions(user_id: User, connection: Db, services: Shared, waiting: bool = False) -> list[dict]:
+    """The latest actions; with `waiting`, the approval queue of this approver.
+
+    最近の操作。`waiting` を付けると、この承認者の承認キュー。
+    """
+    if waiting:
+        return services.workflow.waiting_for(connection, user_id)
+    return services.workflow.recent(connection, user_id, limit=50)
+
+
+@router.get("/actions/{action_id}")
+def action(action_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """One action with the decisions on it. / 操作1件と、それへの判断。"""
+    return services.workflow.get(connection, user_id, action_id)
+
+
+@router.post("/actions", status_code=201, dependencies=[Changing])
+def propose(
+    body: ProposeIn, user_id: User, connection: Db, services: Shared, idempotency_key: IdempotencyKey = None
+) -> dict:
+    """Propose a privileged action. Sending the same Idempotency-Key again returns the first proposal.
+
+    特権操作を提案する。同じ Idempotency-Key をもう一度送ると、最初の提案が返る。
+    """
+    proposed = services.workflow.propose(
+        connection, user_id, body.action_type, body.target, body.reason, now=services.now(),
+        amount=body.amount, days=body.days, evidence=body.evidence, case_id=body.case_id,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    connection.commit()
+    return proposed
+
+
+@router.post("/actions/{action_id}/approve", dependencies=[Changing])
+def approve(action_id: str, body: DecideIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Approve a proposed action. / 提案された操作を承認する。"""
+    decided = services.workflow.decide(connection, user_id, action_id, True, body.comment)
+    connection.commit()
+    return decided
+
+
+@router.post("/actions/{action_id}/reject", dependencies=[Changing])
+def reject(action_id: str, body: DecideIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Reject a proposed action. / 提案された操作を却下する。"""
+    decided = services.workflow.decide(connection, user_id, action_id, False, body.comment)
+    connection.commit()
+    return decided
+
+
+@router.post("/actions/{action_id}/run", dependencies=[Changing])
+def run(action_id: str, user_id: User, connection: Db, services: Shared) -> dict:
+    """Execute an approved action in the simulator and verify the result.
+
+    承認済みの操作を、シミュレーターで実行し、結果を確認する。
+    """
+    done = services.workflow.execute(connection, user_id, action_id)
+    connection.commit()
+    return done
+
+
+@router.post("/actions/{action_id}/reverse", status_code=201, dependencies=[Changing])
+def reverse(
+    action_id: str,
+    body: ReverseIn,
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    idempotency_key: IdempotencyKey = None,
+) -> dict:
+    """Propose to take back an executed action. / 実行済みの操作を元に戻すことを提案する。"""
+    reversal = services.workflow.propose_reversal(
+        connection, user_id, action_id, body.reason, idempotency_key=idempotency_key
+    )
+    connection.commit()
+    return reversal
+
+
+# --- unmask and audit / マスクの解除と監査ログ ---
+
+
+@router.post("/unmask", dependencies=[Changing])
+def reveal(body: UnmaskIn, user_id: User, services: Shared) -> dict:
+    """Show the clear value behind a token to an entitled person. Only the console has this route.
+
+    The decision and its audit row are made by the database (see `access.unmask`). The value is
+    returned once, with the moment until which the console may keep it on screen.
+
+    権限のある人に、トークンの裏の平文の値を見せる。このルートは、コンソールのもの。コパイロットには、これに当たる道具がない。
+    判断と、その監査ログの行は、データベースが作る（`access.unmask` を参照）。値は1回だけ返し、
+    コンソールが画面に出しておいてよい期限を付ける。
+    """
+    shown = unmask.unmask(
+        services.conninfo, services.vault_key, user_id, body.token, body.reason, body.case_id
+    )
+    return {"token": shown.token, "value": shown.value, "expires_at": shown.expires_at}
+
+
+@router.get("/audit")
+def audit_log(
+    user_id: User, connection: Db, services: Shared, limit: Annotated[int, Query(ge=1, le=500)] = 100
+) -> list[dict]:
+    """The latest audit rows, newest first, for compliance.
+
+    最新の監査ログの行。新しい順。コンプライアンス向け。
+    """
+    services.access.require(connection, user_id, READ_AUDIT_LOG, "audit_log")
+    rows = connection.execute(
+        "SELECT entry_id, occurred_at, actor, action, outcome, resource, amount, reason, detail "
+        "FROM audit_log ORDER BY entry_id DESC LIMIT %s",
+        (limit,),
+    ).fetchall()
+    names = (
+        "entry_id",
+        "occurred_at",
+        "actor",
+        "action",
+        "outcome",
+        "resource",
+        "amount",
+        "reason",
+        "detail",
+    )
+    return [dict(zip(names, row, strict=True)) for row in rows]

@@ -1,6 +1,7 @@
 """Command-line entry point for access control: demo users, the audit log and its check.
 
     uv run python -m riskcopilot.access seed-demo-users   # create the demo users with their roles
+    uv run python -m riskcopilot.access set-demo-passwords  # let them log in (password from .env)
     uv run python -m riskcopilot.access users             # who exists and which roles they hold
     uv run python -m riskcopilot.access audit --limit 20  # the latest audit rows
     uv run python -m riskcopilot.access verify-audit      # check the hash chain of the audit log
@@ -15,9 +16,10 @@ import sys
 import psycopg
 
 from riskcopilot.access.audit import first_broken_entry
-from riskcopilot.access.users import seed_demo_users
+from riskcopilot.access.sessions import set_password
+from riskcopilot.access.users import DEMO_USERS, seed_demo_users
 from riskcopilot.config import get_settings
-from riskcopilot.db.connection import app_conninfo
+from riskcopilot.db.connection import app_conninfo, owner_conninfo
 from riskcopilot.log_safety import install_log_redaction
 
 logger = logging.getLogger("riskcopilot.access")
@@ -31,6 +33,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Users, roles and the audit log.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("seed-demo-users", help="create the demo users with their roles")
+    commands.add_parser("set-demo-passwords", help="give the demo users the password of DEMO_USER_PASSWORD")
     commands.add_parser("users", help="list the users and their roles")
     log = commands.add_parser("audit", help="show the latest audit rows")
     log.add_argument("--limit", type=int, default=20)
@@ -39,7 +42,18 @@ def main() -> int:
 
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    with psycopg.connect(app_conninfo(get_settings())) as connection:
+    settings = get_settings()
+    if args.command == "set-demo-passwords":
+        # Passwords are set as the owner role; the application role cannot change them.
+        # パスワードは、持ち主の役割で設定する。アプリ用の役割は、変えられない。
+        if settings.demo_user_password is None:
+            raise RuntimeError("DEMO_USER_PASSWORD must be set (run `make setup`)")
+        with psycopg.connect(owner_conninfo(settings)) as owner:
+            for user_id, *_ in DEMO_USERS:
+                set_password(owner, user_id, settings.demo_user_password.get_secret_value())
+        logger.info("set the password of %s demo users (the value is in .env, not shown)", len(DEMO_USERS))
+        return 0
+    with psycopg.connect(app_conninfo(settings)) as connection:
         if args.command == "seed-demo-users":
             logger.info("created %s demo users", seed_demo_users(connection))
         elif args.command == "users":

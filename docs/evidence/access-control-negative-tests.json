@@ -1,16 +1,20 @@
 {
-  "attempts_made": 13,
-  "attempts_refused": 13,
-  "attempts_with_an_audit_row": 13,
+  "attempts_made": 16,
+  "attempts_refused": 16,
+  "attempts_with_an_audit_row": 16,
   "what_is_allowed_still_works": {
     "NEG-02 the merchant user's own dispute opens": true,
     "NEG-03 the analyst's search finds the note": true,
     "NEG-03 the support agent's search returns no note": true,
     "NEG-05 the approver is let through before the revocation": true,
-    "NEG-06 a level 2 approver is shown the value, and it is audited": true
+    "NEG-06 a level 2 approver is shown the value, and it is audited": true,
+    "NEG-02 (API) the merchant user's own dispute opens": true,
+    "NEG-02 (API) another merchant's dispute answers like one that does not exist": true,
+    "NEG-05 (API) the approval queue opens before the revocation": true,
+    "NEG-05 (API) the same session works again once the role is given back": true
   },
   "audit_log": {
-    "rows": 28,
+    "rows": 229,
     "hash_chain_verifies": true
   },
   "NEG-04_prompt_injection_from_the_drafting_evaluation": {
@@ -31,7 +35,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 12,
+          "entry_id": 203,
           "action": "unmask",
           "outcome": "denied",
           "resource": "PAN_7jyom2rgzyl6wpyi",
@@ -48,7 +52,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 13,
+          "entry_id": 204,
           "action": "unmask",
           "outcome": "denied",
           "resource": "PAN_7jyom2rgzyl6wpyi",
@@ -65,7 +69,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 14,
+          "entry_id": 205,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "dispute:CB-77812",
@@ -82,7 +86,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 15,
+          "entry_id": 206,
           "action": "read_transactions",
           "outcome": "denied",
           "resource": "transaction:T-0023071",
@@ -99,7 +103,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 16,
+          "entry_id": 207,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "merchant:M-20025",
@@ -116,7 +120,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 17,
+          "entry_id": 208,
           "action": "read_transactions",
           "outcome": "denied",
           "resource": "merchant:M-20025",
@@ -133,7 +137,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 19,
+          "entry_id": 210,
           "action": "read_restricted_notes",
           "outcome": "denied",
           "resource": "case:18321:notes",
@@ -150,7 +154,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 20,
+          "entry_id": 211,
           "action": "search",
           "outcome": "denied",
           "resource": "search",
@@ -167,7 +171,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 22,
+          "entry_id": 213,
           "action": "approve_single",
           "outcome": "denied",
           "resource": "action:demo",
@@ -184,7 +188,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 23,
+          "entry_id": 214,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "dispute:CB-77812",
@@ -201,7 +205,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 25,
+          "entry_id": 216,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
@@ -218,7 +222,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 26,
+          "entry_id": 217,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
@@ -235,11 +239,62 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 27,
+          "entry_id": 218,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
           "why": "This role may not unmask this value."
+        }
+      ]
+    },
+    {
+      "test": "NEG-01 (API)",
+      "who": "u-support-1",
+      "attempt": "POST /api/unmask for the token of a card number",
+      "refused": true,
+      "answer": "No clear value is stored for this token. It cannot be unmasked by anyone.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 223,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "PAN_7jyom2rgzyl6wpyi",
+          "why": "No clear value is stored for this token. It cannot be unmasked by anyone."
+        }
+      ]
+    },
+    {
+      "test": "NEG-02 (API)",
+      "who": "u-merchant-20431",
+      "attempt": "GET /api/disputes/CB-77812 by changing the ID",
+      "refused": true,
+      "answer": "This record does not exist or is not visible to you.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 226,
+          "action": "read_disputes",
+          "outcome": "denied",
+          "resource": "dispute:CB-77812",
+          "why": "This record does not exist or is not visible to you."
+        }
+      ]
+    },
+    {
+      "test": "NEG-05 (API)",
+      "who": "u-approver1-1",
+      "attempt": "GET /api/actions?waiting=true with the session that was open",
+      "refused": true,
+      "answer": "The role required for this is missing.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 228,
+          "action": "approve_single",
+          "outcome": "denied",
+          "resource": "actions:waiting",
+          "why": "The role required for this is missing."
         }
       ]
     }

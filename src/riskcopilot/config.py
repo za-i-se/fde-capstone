@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     app_db_user: str = "riskcopilot_app"
     app_db_password: SecretStr | None = None
 
+    # The password the demo users log in with. Set by `make setup`; never in the repository.
+    # 見本の利用者がログインに使うパスワード。`make setup` が設定する。リポジトリには入れない。
+    demo_user_password: SecretStr | None = None
+
     # The event stream (Redpanda locally): "host:port" of a Kafka-protocol broker.
     # The address is numeric on purpose: "localhost" is tried over IPv6 first, where nothing listens.
     # イベントストリーム（手元では Redpanda）: Kafka のプロトコルを話すブローカーの "ホスト:ポート"。

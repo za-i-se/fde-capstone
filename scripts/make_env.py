@@ -2,8 +2,8 @@
 """Create or complete a local .env with freshly generated secrets.
 
 For every secret in .env.example whose value is the placeholder, a random value is generated:
-the two database passwords (owner and application role), the key that makes tokens and the key
-that encrypts the vault.
+the two database passwords (owner and application role), the key that makes tokens, the key
+that encrypts the vault, and the password the demo users log in with.
 
 It never changes a value that .env already holds: a new token key would change every token, and
 a new vault key would make every stored value unreadable. If .env exists, only the secrets it
@@ -13,7 +13,8 @@ Usage: python3 scripts/make_env.py   (run by `make setup`)
 新しく生成したシークレット入りのローカルの .env を作る。既にあれば、足りないものだけを足す。
 
 .env.example の中で、値が仮の値になっているシークレットごとに、ランダムな値を生成する:
-DB のパスワード2つ（持ち主用とアプリ用）、トークンを作る鍵、保管庫を暗号化する鍵。
+DB のパスワード2つ（持ち主用とアプリ用）、トークンを作る鍵、保管庫を暗号化する鍵、
+見本の利用者がログインに使うパスワード。
 
 .env に既にある値は決して変えない。トークンの鍵を替えると全トークンが変わり、保管庫の鍵を替えると
 保存した値がすべて読めなくなるため。.env があるときは、まだないシークレットだけを末尾に足す。
@@ -37,6 +38,7 @@ GENERATORS = {
     "APP_DB_PASSWORD": lambda: secrets.token_urlsafe(24),
     "TOKEN_HMAC_KEY": lambda: secrets.token_urlsafe(48),
     "VAULT_ENC_KEY": lambda: base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+    "DEMO_USER_PASSWORD": lambda: secrets.token_urlsafe(18),
 }
 
 
@@ -55,7 +57,12 @@ def main() -> int:
         if not missing:
             print(".env already exists and is complete; left unchanged")
             return 0
+        # A file whose last line has no line break would get the first new secret glued to that line.
+        # 最後の行に改行がないファイルでは、足した最初のシークレットが、その行にくっついてしまう。
+        existing = TARGET.read_text(encoding="utf-8")
         with open(TARGET, "a", encoding="utf-8") as f:
+            if existing and not existing.endswith("\n"):
+                f.write("\n")
             f.writelines(f"{name}={GENERATORS[name]()}\n" for name in missing)
         print(f"Added to .env: {', '.join(missing)} (existing values left unchanged)")
         return 0

@@ -1,0 +1,64 @@
+{
+  "as_of": "2026-12-02T00:00:00+00:00",
+  "merchants": 500,
+  "planted": {
+    "M-20431": "operational_issue",
+    "M-20077": "refund_abuse"
+  },
+  "planted_found_with_the_right_cause": 2,
+  "ordinary_merchants": 498,
+  "ordinary_merchants_flagged": 0,
+  "wrongly_flagged": [],
+  "analyses_of_the_planted_merchants": {
+    "M-20431": {
+      "merchant_id": "M-20431",
+      "window_days": 7,
+      "recent_purchases": 254,
+      "recent_refunds": 54,
+      "recent_rate": 0.2126,
+      "earlier_purchases": 967,
+      "earlier_refunds": 73,
+      "earlier_rate": 0.0755,
+      "ratio": 2.82,
+      "above_review_threshold": true,
+      "refunded_customers": 52,
+      "refunds_in_abuse_period": 126,
+      "repeat_customers": 0,
+      "refunds_to_repeat_customers": 0,
+      "refunds_to_ring_customers": 0,
+      "delivery_complaints": 19,
+      "cause": "operational_issue",
+      "explanation": [
+        "In the last 7 days: 54 refunds on 254 card payments (rate 0.213). Before that: 73 on 967 (rate 0.075).",
+        "The rate is 2.82 times the earlier rate, with at least 20 refunds: above the review threshold of POL-015.",
+        "The 54 refunds went to 52 different customers. Of the 126 refunds of the last 30 days, 0 went to customers of a fraud ring and 0 to customers with repeated refunds: the pattern of an operational problem (POL-015).",
+        "19 of these customers complained about a delivery in the same days."
+      ]
+    },
+    "M-20077": {
+      "merchant_id": "M-20077",
+      "window_days": 7,
+      "recent_purchases": 20,
+      "recent_refunds": 8,
+      "recent_rate": 0.4,
+      "earlier_purchases": 84,
+      "earlier_refunds": 26,
+      "earlier_rate": 0.3095,
+      "ratio": 1.29,
+      "above_review_threshold": false,
+      "refunded_customers": 5,
+      "refunds_in_abuse_period": 31,
+      "repeat_customers": 5,
+      "refunds_to_repeat_customers": 27,
+      "refunds_to_ring_customers": 0,
+      "delivery_complaints": 0,
+      "cause": "refund_abuse",
+      "explanation": [
+        "In the last 7 days: 8 refunds on 20 card payments (rate 0.400). Before that: 26 on 84 (rate 0.310).",
+        "The refund rate is below the review threshold of POL-015.",
+        "27 of the 31 refunds of the last 30 days went to 5 customers with 4 or more refunds each (POL-016)."
+      ]
+    }
+  },
+  "passed": true
+}

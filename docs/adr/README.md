@@ -23,5 +23,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md) | One LLM gateway on the provider's SDK; the model writes claims, code checks them against their sources and writes the letter | Accepted |
 | [0016](0016-access-checked-in-one-place-append-only-audit-log-gated-unmask.md) | Access is checked in one place with roles read at every call; an append-only audit log with a hash chain; unmasking through a database gate | Accepted |
 | [0017](0017-privileged-actions-as-state-transitions-enforced-in-the-database.md) | Privileged actions are state transitions whose rules the database enforces; execution through an idempotent simulator; reversal as an action of its own | Accepted |
+| [0018](0018-server-side-sessions-one-json-api-refund-analysis-by-code.md) | Server-side sessions; one JSON API in front of functions that act "as" a person; the cause of a refund spike is counted, not guessed | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

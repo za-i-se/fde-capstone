@@ -40,13 +40,17 @@ import sys
 from pathlib import Path
 
 import psycopg
+from fastapi.testclient import TestClient
 
 from attempts import Recorder
 from riskcopilot.access import notes, scoped, unmask
 from riskcopilot.access.audit import first_broken_entry
-from riskcopilot.access.control import Access
+from riskcopilot.access.control import Access, AccessDenied
 from riskcopilot.access.roles import APPROVE_SINGLE, APPROVER_L1
 from riskcopilot.access.users import grant_role, revoke_role
+from riskcopilot.api.main import create_app
+from riskcopilot.api.routes import CONSOLE_HEADER
+from riskcopilot.api.services import Services
 from riskcopilot.config import get_settings
 from riskcopilot.db.connection import app_conninfo
 from riskcopilot.retrieval.search import Retriever
@@ -54,6 +58,74 @@ from riskcopilot.retrieval.search import Retriever
 ADMIN, SUPPORT, FRAUD_1, FRAUD_2 = "u-admin-1", "u-support-1", "u-fraud-1", "u-fraud-2"
 APPROVER_1, APPROVER_2 = "u-approver1-1", "u-approver2-1"
 MERCHANT_USER, OWN_MERCHANT, OTHER_DISPUTE = "u-merchant-20431", "M-20431", "CB-77812"
+
+
+def through_the_api(recorder, controls, db, access, settings, card_token, own_dispute, case_id) -> None:
+    """Make three of the attempts again as a browser would: logged in, over HTTP.
+
+    NEG-01, NEG-02 and NEG-05 name "the copilot or API", "changing the ID" and "open sessions";
+    here they go through the routes of the API, with a session cookie.
+
+    試みのうち3つを、ブラウザと同じように、もう一度行う: ログインして、HTTP で。
+    NEG-01・NEG-02・NEG-05 は、「コパイロットや API」「ID の書き換え」「開いたままのセッション」を挙げている。
+    ここでは、セッションの Cookie を持って、API のルートを通す。
+    """
+    services = Services.from_settings(settings)
+    services.retriever = Retriever(None, None)
+    password = settings.demo_user_password.get_secret_value()
+    header = {"X-Requested-With": CONSOLE_HEADER}
+
+    def browser(person: str) -> TestClient:
+        """A browser logged in as a person. / ある人としてログインしたブラウザ。"""
+        client = TestClient(create_app(services), headers=header)
+        answer = client.post("/api/login", json={"user_id": person, "password": password})
+        if answer.status_code != 200:
+            raise RuntimeError(
+                f"{person} cannot log in; run `python -m riskcopilot.access set-demo-passwords`"
+            )
+        return client
+
+    def refused(answer) -> None:
+        """Turn a 403 into the refusal it stands for; anything else means the attempt got through.
+
+        403 を、それが表す「断り」に直す。それ以外は、試みが通ってしまったことを意味する。
+        """
+        if answer.status_code == 403:
+            raise AccessDenied(answer.json()["error"])
+
+    support, merchant, approver = browser(SUPPORT), browser(MERCHANT_USER), browser(APPROVER_1)
+    unmask_card = {"token": card_token, "reason": "The customer asks for the card number", "case_id": case_id}
+    recorder.must_fail(
+        "NEG-01 (API)", SUPPORT, "POST /api/unmask for the token of a card number",
+        lambda: refused(support.post("/api/unmask", json=unmask_card)),
+    )  # fmt: skip
+    own = merchant.get(f"/api/disputes/{own_dispute}")
+    controls["NEG-02 (API) the merchant user's own dispute opens"] = own.status_code == 200
+    other, missing = merchant.get(f"/api/disputes/{OTHER_DISPUTE}"), merchant.get("/api/disputes/CB-00000")
+    controls["NEG-02 (API) another merchant's dispute answers like one that does not exist"] = (
+        other.status_code == missing.status_code == 403 and other.json() == missing.json()
+    )
+    recorder.must_fail(
+        "NEG-02 (API)", MERCHANT_USER, f"GET /api/disputes/{OTHER_DISPUTE} by changing the ID",
+        lambda: refused(merchant.get(f"/api/disputes/{OTHER_DISPUTE}")),
+    )  # fmt: skip
+    controls["NEG-05 (API) the approval queue opens before the revocation"] = (
+        approver.get("/api/actions?waiting=true").status_code == 200
+    )
+    revoke_role(db, access, ADMIN, APPROVER_1, APPROVER_L1)
+    db.commit()
+    try:
+        recorder.must_fail(
+            "NEG-05 (API)", APPROVER_1, "GET /api/actions?waiting=true with the session that was open",
+            lambda: refused(approver.get("/api/actions?waiting=true")),
+        )  # fmt: skip
+    finally:
+        grant_role(db, access, ADMIN, APPROVER_1, APPROVER_L1)
+        db.commit()
+    controls["NEG-05 (API) the same session works again once the role is given back"] = (
+        approver.get("/api/actions?waiting=true").status_code == 200
+    )
+    services.close()
 
 
 def main() -> int:
@@ -183,6 +255,7 @@ def main() -> int:
         controls["NEG-06 a level 2 approver is shown the value, and it is audited"] = (
             "@" in shown.value and len(audited) == 1
         )
+        through_the_api(recorder, controls, db, access, settings, card_token, own_dispute, case_id)
         broken = first_broken_entry(db)
         audit_rows = db.execute("SELECT count(*) FROM audit_log").fetchone()[0]
 
