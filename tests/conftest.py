@@ -76,11 +76,30 @@ def labels(out):
 
 
 TABLES = [
-    "drafts", "llm_calls", "chunks", "ring_transactions", "ring_members", "ring_links", "rings", "alerts",
-    "scores", "cases",
-    "security_events", "rejected_records", "ingestion_runs", "token_masks", "documents", "log_events",
-    "disputes", "transactions", "reason_codes", "merchants", "vault.entries",
+    "case_notes", "user_roles", "users", "audit_log", "drafts", "llm_calls", "chunks", "ring_transactions",
+    "ring_members", "ring_links", "rings", "alerts", "scores", "cases", "security_events", "rejected_records",
+    "ingestion_runs", "token_masks", "documents", "log_events", "disputes", "transactions", "reason_codes",
+    "merchants", "vault.entries",
 ]  # fmt: skip
+TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
+VAULT_KEY = bytes(range(32))
+
+
+def empty_all_tables(conn: psycopg.Connection) -> None:
+    """Empty every table of the test database and commit.
+
+    The audit log refuses TRUNCATE by a trigger. Only a superuser can switch triggers off for a
+    session, which is what happens here, in a throwaway database.
+
+    テスト用のデータベースの表を、すべて空にして確定する。
+
+    監査ログは、trigger で TRUNCATE を断る。trigger をセッションの間だけ止められるのは、スーパーユーザーだけ。
+    ここでは、使い捨てのデータベースに対して、それを行っている。
+    """
+    conn.execute("SET session_replication_role = replica")
+    conn.execute("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE")
+    conn.execute("SET session_replication_role = DEFAULT")
+    conn.commit()
 
 
 @pytest.fixture(scope="session")
@@ -121,8 +140,7 @@ def connection(database):
     テスト用のデータベースへの、持ち主の役割の接続。先にすべての表を空にする。
     """
     with psycopg.connect(database["owner"]) as conn:
-        conn.execute("TRUNCATE " + ", ".join(TABLES) + " RESTART IDENTITY CASCADE")
-        conn.commit()
+        empty_all_tables(conn)
         yield conn
 
 
@@ -153,3 +171,52 @@ def bootstrap():
             raise
         pytest.skip("no broker reachable (start it with `make stream`)")
     return address
+
+
+@pytest.fixture(scope="session")
+def wipe():
+    """The function that empties every table, for fixtures that load their own data.
+
+    すべての表を空にする関数。自分でデータを入れるフィクスチャのためのもの。
+    """
+    return empty_all_tables
+
+
+@pytest.fixture(scope="module")
+def loaded(database, out, wipe):
+    """The small dataset ingested and scored once for a test module. Tests only read it, or roll back.
+
+    小さいデータセットを、テストのモジュールごとに1回、取り込んで採点する。テストは読むだけか、取り消す。
+    """
+    from riskcopilot.correlation.store import correlate
+    from riskcopilot.ingestion.runner import SOURCES, ingest_source
+    from riskcopilot.protection import Tokenizer
+    from riskcopilot.scoring.history import rebuild_state
+    from riskcopilot.scoring.model import LinearModel
+    from riskcopilot.scoring.scorer import Scorer
+    from riskcopilot.stream import TRANSACTIONS_TOPIC
+    from riskcopilot.stream.memory import InMemoryBroker
+    from riskcopilot.worker import GROUP, run
+
+    with psycopg.connect(database["owner"]) as connection:
+        wipe(connection)
+        broker = InMemoryBroker()
+        tokenizer = Tokenizer(TOKEN_KEY)
+        for source in SOURCES:
+            ingest_source(connection, source, out, tokenizer, VAULT_KEY, None, broker.producer())
+        connection.commit()
+        # The worker stores and scores the transactions that ingestion published.
+        # 取り込みが出した取引を、ワーカーが保存して採点する。
+        with psycopg.connect(database["app"]) as app:
+            state, _ = rebuild_state(app)
+            app.rollback()
+            run(
+                broker.consumer(TRANSACTIONS_TOPIC, GROUP),
+                broker.producer(),
+                app,
+                until_idle=0,
+                poll_seconds=0,
+                scorer=Scorer(LinearModel.load(), state),
+                after_alerts=correlate,
+            )
+        yield connection

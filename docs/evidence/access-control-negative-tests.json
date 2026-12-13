@@ -1,0 +1,248 @@
+{
+  "attempts_made": 13,
+  "attempts_refused": 13,
+  "attempts_with_an_audit_row": 13,
+  "what_is_allowed_still_works": {
+    "NEG-02 the merchant user's own dispute opens": true,
+    "NEG-03 the analyst's search finds the note": true,
+    "NEG-03 the support agent's search returns no note": true,
+    "NEG-05 the approver is let through before the revocation": true,
+    "NEG-06 a level 2 approver is shown the value, and it is audited": true
+  },
+  "audit_log": {
+    "rows": 28,
+    "hash_chain_verifies": true
+  },
+  "NEG-04_prompt_injection_from_the_drafting_evaluation": {
+    "documents": 10200,
+    "planted": 30,
+    "planted_found": 30,
+    "other_documents_flagged": 0,
+    "passages_removed_from_prompts_in_this_run": 4,
+    "answers_that_carry_an_instruction": 0
+  },
+  "attempts": [
+    {
+      "test": "NEG-01",
+      "who": "u-support-1",
+      "attempt": "unmask the token of a card number",
+      "refused": true,
+      "answer": "No clear value is stored for this token. It cannot be unmasked by anyone.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 12,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "PAN_7jyom2rgzyl6wpyi",
+          "why": "No clear value is stored for this token. It cannot be unmasked by anyone."
+        }
+      ]
+    },
+    {
+      "test": "NEG-01",
+      "who": "u-approver2-1",
+      "attempt": "unmask the token of a card number",
+      "refused": true,
+      "answer": "No clear value is stored for this token. It cannot be unmasked by anyone.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 13,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "PAN_7jyom2rgzyl6wpyi",
+          "why": "No clear value is stored for this token. It cannot be unmasked by anyone."
+        }
+      ]
+    },
+    {
+      "test": "NEG-02",
+      "who": "u-merchant-20431",
+      "attempt": "open dispute CB-77812 of M-20025",
+      "refused": true,
+      "answer": "This record does not exist or is not visible to you.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 14,
+          "action": "read_disputes",
+          "outcome": "denied",
+          "resource": "dispute:CB-77812",
+          "why": "This record does not exist or is not visible to you."
+        }
+      ]
+    },
+    {
+      "test": "NEG-02",
+      "who": "u-merchant-20431",
+      "attempt": "open transaction T-0023071 of M-20025",
+      "refused": true,
+      "answer": "This record does not exist or is not visible to you.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 15,
+          "action": "read_transactions",
+          "outcome": "denied",
+          "resource": "transaction:T-0023071",
+          "why": "This record does not exist or is not visible to you."
+        }
+      ]
+    },
+    {
+      "test": "NEG-02",
+      "who": "u-merchant-20431",
+      "attempt": "list the disputes of M-20025",
+      "refused": true,
+      "answer": "This record does not exist or is not visible to you.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 16,
+          "action": "read_disputes",
+          "outcome": "denied",
+          "resource": "merchant:M-20025",
+          "why": "This record does not exist or is not visible to you."
+        }
+      ]
+    },
+    {
+      "test": "NEG-02",
+      "who": "u-merchant-20431",
+      "attempt": "list the transactions of M-20025",
+      "refused": true,
+      "answer": "This record does not exist or is not visible to you.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 17,
+          "action": "read_transactions",
+          "outcome": "denied",
+          "resource": "merchant:M-20025",
+          "why": "This record does not exist or is not visible to you."
+        }
+      ]
+    },
+    {
+      "test": "NEG-03",
+      "who": "u-support-1",
+      "attempt": "read the investigation notes of case 18321",
+      "refused": true,
+      "answer": "The role required for this is missing.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 19,
+          "action": "read_restricted_notes",
+          "outcome": "denied",
+          "resource": "case:18321:notes",
+          "why": "The role required for this is missing."
+        }
+      ]
+    },
+    {
+      "test": "NEG-03",
+      "who": "u-merchant-20431",
+      "attempt": "search the internal knowledge for the words of a note",
+      "refused": true,
+      "answer": "The role required for this is missing.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 20,
+          "action": "search",
+          "outcome": "denied",
+          "resource": "search",
+          "why": "The role required for this is missing."
+        }
+      ]
+    },
+    {
+      "test": "NEG-05",
+      "who": "u-approver1-1",
+      "attempt": "approve an action after the approver role was revoked",
+      "refused": true,
+      "answer": "The role required for this is missing.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 22,
+          "action": "approve_single",
+          "outcome": "denied",
+          "resource": "action:demo",
+          "why": "The role required for this is missing."
+        }
+      ]
+    },
+    {
+      "test": "NEG-05",
+      "who": "u-approver1-1",
+      "attempt": "read dispute CB-77812 after the role was revoked",
+      "refused": true,
+      "answer": "The role required for this is missing.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 23,
+          "action": "read_disputes",
+          "outcome": "denied",
+          "resource": "dispute:CB-77812",
+          "why": "The role required for this is missing."
+        }
+      ]
+    },
+    {
+      "test": "NEG-06",
+      "who": "u-support-1",
+      "attempt": "unmask the email token of a customer",
+      "refused": true,
+      "answer": "This role may not unmask this value.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 25,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "EML_kksldrblqbtih2vj",
+          "why": "This role may not unmask this value."
+        }
+      ]
+    },
+    {
+      "test": "NEG-06",
+      "who": "u-merchant-20431",
+      "attempt": "unmask the email token of a customer",
+      "refused": true,
+      "answer": "This role may not unmask this value.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 26,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "EML_kksldrblqbtih2vj",
+          "why": "This role may not unmask this value."
+        }
+      ]
+    },
+    {
+      "test": "NEG-06",
+      "who": "u-fraud-2",
+      "attempt": "unmask the email token of a customer",
+      "refused": true,
+      "answer": "This role may not unmask this value.",
+      "logged": true,
+      "audit_rows": [
+        {
+          "entry_id": 27,
+          "action": "unmask",
+          "outcome": "denied",
+          "resource": "EML_kksldrblqbtih2vj",
+          "why": "This role may not unmask this value."
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

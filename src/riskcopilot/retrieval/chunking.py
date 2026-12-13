@@ -3,6 +3,7 @@
     policy      one chunk per section; the header (ID, version, owner) is not searched
     complaint   one chunk, or several cut at paragraph ends when the text is long
     evidence    one chunk per document; an image that could not be read gives none
+    case_note   one chunk per investigation note, restricted to the roles that may read notes
 
 A chunk carries what a search needs to filter on (kind, dispute, merchant, audience) and an ID
 that an answer can cite: "<document ID>#<position>", for example "policy:POL-007#2".
@@ -14,6 +15,7 @@ Pure functions: a document goes in, chunks come out. Nothing here touches a data
     policy      節ごとに1つ。ヘッダー（ID、版、担当部署）は、検索の対象にしない
     complaint   1つ。長い文章は、段落の切れ目でいくつかに切る
     evidence    文書ごとに1つ。読めなかった画像からは、何も作らない
+    case_note   調査メモごとに1つ。メモを読んでよい役割だけに限る
 
 チャンクは、検索が絞り込みに使うもの（種類、異議、加盟店、見てよい範囲）と、答えが出典にできる ID を持つ:
 「文書の ID#位置」。例: "policy:POL-007#2"。
@@ -42,7 +44,7 @@ CHUNKER_VERSION = "1"
 STAFF = "staff"
 CASE_WORK = "case_work"
 RESTRICTED = "restricted"
-AUDIENCE_OF = {"policy": STAFF, "complaint": CASE_WORK, "evidence": CASE_WORK}
+AUDIENCE_OF = {"policy": STAFF, "complaint": CASE_WORK, "evidence": CASE_WORK, "case_note": RESTRICTED}
 
 _TOKEN = re.compile(r"\b(" + "|".join(kind.value for kind in Kind) + r")_[a-z2-7]{16}\b")
 _HEX_AS_LETTERS = str.maketrans("0123456789abcdef", "ghijklmnopqrstuv")

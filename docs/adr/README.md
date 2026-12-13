@@ -21,5 +21,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0013](0013-cases-and-rings-through-conspicuous-links.md) | One open case per customer; rings through conspicuous links; family tokens keep look-alike links | Accepted |
 | [0014](0014-hybrid-search-local-embeddings-vectors-without-text.md) | Hybrid search (full-text and vectors merged by rank) with a local embedding model; the vector database holds no text | Accepted |
 | [0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md) | One LLM gateway on the provider's SDK; the model writes claims, code checks them against their sources and writes the letter | Accepted |
+| [0016](0016-access-checked-in-one-place-append-only-audit-log-gated-unmask.md) | Access is checked in one place with roles read at every call; an append-only audit log with a hash chain; unmasking through a database gate | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

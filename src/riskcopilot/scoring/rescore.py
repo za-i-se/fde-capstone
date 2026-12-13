@@ -49,9 +49,11 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
     """
     scorer = Scorer(model, FeatureState(load_declines(connection)))
     events = list(stored_transactions(connection))
-    # Cases are built from alerts, so they are rebuilt with them.
-    # ケースはアラートから作るものなので、アラートと一緒に作り直す。
-    connection.execute("TRUNCATE alerts, scores, cases")
+    # Scores and alerts are replaced. Open cases stay, with their IDs, assignees and notes, and
+    # only their alerts are counted anew.
+    # スコアとアラートは置き換える。開いているケースは、ID・担当者・メモごと残し、アラートだけを数え直す。
+    connection.execute("TRUNCATE alerts, scores")
+    connection.execute("UPDATE cases SET alerts = 0, max_score = 0 WHERE status = 'open'")
     timings = []
     bands = {"none": 0, "review": 0, "high": 0}
     for event in events:
@@ -61,6 +63,12 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
         timings.append(time.perf_counter() - started)
         save_score(connection, event, score)
         bands[score.band] += 1
+    # A case that no alert came back to is removed, unless a person has worked on it.
+    # アラートが戻ってこなかったケースは消す。ただし、人が作業したケースは残す。
+    connection.execute(
+        "DELETE FROM cases c WHERE c.status = 'open' AND c.alerts = 0 AND c.assigned_to IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM case_notes n WHERE n.case_id = c.case_id)"
+    )
     # The rings count alerts and point to cases, so they are brought up to date with them.
     # 不正グループはアラートを数え、ケースを指すので、それに合わせて最新にする。
     correlate(connection)

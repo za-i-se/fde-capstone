@@ -42,10 +42,16 @@ def add_alert_to_case(
     row = connection.execute(
         "INSERT INTO cases (customer_ref, opened_at, last_alert_at, alerts, max_score) "
         "VALUES (%s, %s, %s, 1, %s) "
+        # A case with no alert was reset for rescoring: its first alert sets times and score afresh.
+        # アラートが 0 件のケースは、採点のやり直しのために数え直している途中: 最初のアラートが、
+        # 時刻とスコアを新しく入れる。
         "ON CONFLICT (customer_ref) WHERE status = 'open' DO UPDATE SET "
         "alerts = cases.alerts + 1, "
-        "last_alert_at = greatest(cases.last_alert_at, EXCLUDED.last_alert_at), "
-        "max_score = greatest(cases.max_score, EXCLUDED.max_score) "
+        "opened_at = CASE WHEN cases.alerts = 0 THEN EXCLUDED.opened_at ELSE cases.opened_at END, "
+        "last_alert_at = CASE WHEN cases.alerts = 0 THEN EXCLUDED.last_alert_at "
+        "ELSE greatest(cases.last_alert_at, EXCLUDED.last_alert_at) END, "
+        "max_score = CASE WHEN cases.alerts = 0 THEN EXCLUDED.max_score "
+        "ELSE greatest(cases.max_score, EXCLUDED.max_score) END "
         "RETURNING case_id",
         (customer_ref, raised_at, raised_at, score),
     ).fetchone()

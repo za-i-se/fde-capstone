@@ -161,6 +161,48 @@ def test_rescoring_rebuilds_the_same_cases(connection, database, broker):
     assert connection.execute("SELECT count(*) FROM alerts WHERE case_id IS NULL").fetchone() == (0,)
 
 
+def test_rescoring_keeps_a_case_with_its_id_and_the_work_people_did_on_it(connection, database, broker):
+    """After scoring again: same case ID, same assignee, same note; an empty case stays only if worked on.
+
+    採点し直したあとも、ケースの ID、担当者、メモは同じ。
+    アラートのなくなったケースは、人が作業したものだけ残る。
+    """
+    work(database, broker)
+    case_id, customer = connection.execute(
+        "SELECT case_id, customer_ref FROM cases ORDER BY case_id LIMIT 1"
+    ).fetchone()
+    connection.execute("INSERT INTO users (user_id, display_name) VALUES ('u-fraud-1', 'Fraud analyst 1')")
+    connection.execute("UPDATE cases SET assigned_to = 'u-fraud-1' WHERE case_id = %s", (case_id,))
+    connection.execute(
+        "INSERT INTO case_notes (note_id, case_id, author, body) "
+        "VALUES ('note:1', %s, 'u-fraud-1', 'Watch.')",
+        (case_id,),
+    )
+    quiet = [
+        connection.execute(
+            "INSERT INTO cases (customer_ref, opened_at, last_alert_at, alerts, max_score, assigned_to) "
+            "VALUES (%s, %s, %s, 1, 0.5, %s) RETURNING case_id",
+            (customer_ref, START, START, assignee),
+        ).fetchone()[0]
+        for customer_ref, assignee in (("CUST-QUIET-WORKED", "u-fraud-1"), ("CUST-QUIET-UNTOUCHED", None))
+    ]
+    before = case_table(connection)
+
+    rescore(connection, LinearModel.load())
+
+    kept = connection.execute(
+        "SELECT case_id, assigned_to, alerts > 0 FROM cases WHERE customer_ref = %s", (customer,)
+    ).fetchone()
+    assert kept == (case_id, "u-fraud-1", True)
+    assert connection.execute("SELECT case_id FROM case_notes").fetchall() == [(case_id,)]
+    assert connection.execute(
+        "SELECT case_id, alerts FROM cases WHERE case_id = ANY(%s)", (quiet,)
+    ).fetchall() == [(quiet[0], 0)]
+    assert [row for row in case_table(connection) if not row[0].startswith("CUST-QUIET")] == [
+        row for row in before if not row[0].startswith("CUST-QUIET")
+    ]
+
+
 def test_worker_role_cannot_close_or_delete_a_case(app_connection, connection):
     """The worker's role opens cases and adds alerts; closing and deleting are not its to do.
 

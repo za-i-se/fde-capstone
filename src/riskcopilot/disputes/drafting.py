@@ -53,6 +53,9 @@ from riskcopilot.retrieval.search import Retriever
 logger = logging.getLogger(__name__)
 
 PURPOSE = "representment_draft"
+# The version of INSTRUCTIONS below. Change it whenever the instructions change; every draft records it.
+# 下の INSTRUCTIONS の版。指示を変えるたびに変える。下書きは、どれもこれを記録する。
+PROMPT_VERSION = "representment-claims-1"
 POLICY_PASSAGES = 4
 COMPLAINTS = 2
 COMPLAINT_CHARS = 1500
@@ -356,7 +359,7 @@ def _store(connection: psycopg.Connection, result: DraftResult) -> None:
 
     connection.execute(
         "INSERT INTO drafts (dispute_id, status, letter, claims, dropped_claims, missing_evidence, sources, "
-        "model, notes) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "model, notes, prompt_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (
             result.dispute_id,
             result.status,
@@ -367,5 +370,6 @@ def _store(connection: psycopg.Connection, result: DraftResult) -> None:
             list(result.sources),
             result.model,
             [result.message, *result.notes] if result.message else list(result.notes),
+            PROMPT_VERSION if result.model else "",
         ),
     )

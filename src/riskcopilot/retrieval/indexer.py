@@ -22,7 +22,7 @@ the last net. A chunk that fails is not indexed, and a security event says so.
 """
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 import psycopg
 from psycopg.rows import dict_row
@@ -48,6 +48,15 @@ ON CONFLICT (chunk_id) DO UPDATE SET
     section = EXCLUDED.section, text = EXCLUDED.text, dispute_id = EXCLUDED.dispute_id,
     merchant_id = EXCLUDED.merchant_id, declared_type = EXCLUDED.declared_type,
     audience = EXCLUDED.audience, content_hash = EXCLUDED.content_hash
+"""
+# Everything that is cut into chunks: the ingested documents, and the investigation notes on cases.
+# チャンクに切るものすべて: 取り込んだ文書と、ケースの調査メモ。
+_DOCUMENTS = """
+SELECT doc_id, kind, subject, body, dispute_id, merchant_id, declared_type, extraction FROM documents
+UNION ALL
+SELECT note_id, 'case_note', 'Investigation note on case ' || case_id, body, NULL, NULL, NULL, 'direct'
+FROM case_notes
+ORDER BY doc_id
 """
 _SELECT = """
 SELECT chunk_id, doc_id, position, kind, title, section, text, dispute_id, merchant_id, declared_type,
@@ -81,10 +90,7 @@ def sync_chunks(connection: psycopg.Connection) -> dict[str, int]:
     counts = {"added": 0, "changed": 0, "unchanged": 0, "removed": 0, "refused": 0}
     wanted, rows = set(), []
     with connection.cursor(row_factory=dict_row) as cursor:
-        documents = cursor.execute(
-            "SELECT doc_id, kind, subject, body, dispute_id, merchant_id, declared_type, extraction "
-            "FROM documents ORDER BY doc_id"
-        ).fetchall()
+        documents = cursor.execute(_DOCUMENTS).fetchall()
     for document in documents:
         for chunk in chunks_of(document):
             if not looks_clean(chunk):
@@ -110,6 +116,28 @@ def sync_chunks(connection: psycopg.Connection) -> dict[str, int]:
     connection.execute("DELETE FROM chunks WHERE chunk_id = ANY(%s)", (stale,))
     counts["removed"] = len(stale)
     return counts
+
+
+def index_document(connection: psycopg.Connection, document: Mapping) -> int:
+    """Cut one document into chunks and store them at once, without waiting for the next full run.
+
+    It makes a text written just now (an investigation note) findable by keyword search at once.
+    Its vectors follow with the next `sync_vectors`. The same last check applies as in a full run.
+    Out: how many chunks were stored.
+
+    文書1件をチャンクに切り、次の全体の実行を待たずに、すぐ保存する。
+
+    いま書かれた文章（調査メモ）が、キーワード検索ですぐ見つかるようになる。ベクトルは、次の `sync_vectors` で
+    追いつく。最後の検査は、全体の実行のときと同じ。出力: 保存したチャンクの数。
+    """
+    chunks = [chunk for chunk in chunks_of(document) if looks_clean(chunk)]
+    rows = [
+        {name: getattr(chunk, name) for name in _COLUMNS} | {"content_hash": chunk.content_hash}
+        for chunk in chunks
+    ]
+    with connection.cursor() as cursor:
+        cursor.executemany(_UPSERT, rows)
+    return len(rows)
 
 
 def _batches(items: list, size: int) -> Iterator[list]:

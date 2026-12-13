@@ -23,12 +23,6 @@ from riskcopilot.stream.memory import InMemoryBroker
 
 TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
 VAULT_KEY = bytes(range(32))
-TABLES = (
-    "drafts, llm_calls, chunks, ring_transactions, ring_members, ring_links, rings, alerts, scores, cases, "
-    "security_events, "
-    "rejected_records, ingestion_runs, token_masks, documents, log_events, disputes, transactions, "
-    "reason_codes, merchants, vault.entries"
-)
 
 
 class WordEmbedder:
@@ -89,7 +83,7 @@ def memory_index():
 
 
 @pytest.fixture(scope="module")
-def indexed(database, out):
+def indexed(database, out, wipe):
     """The documents of the small dataset, ingested, chunked and indexed once for a test module.
 
     The indexing itself runs as the application role. Tests that change data do it on the owner
@@ -102,8 +96,7 @@ def indexed(database, out):
     embedder = WordEmbedder()
     index = VectorIndex(QdrantClient(":memory:"), "chunks", embedder.name, embedder.size)
     with psycopg.connect(database["owner"]) as owner, psycopg.connect(database["app"]) as app:
-        owner.execute(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE")
-        owner.commit()
+        wipe(owner)
         broker = InMemoryBroker()
         tokenizer = Tokenizer(TOKEN_KEY)
         for source in SOURCES:
