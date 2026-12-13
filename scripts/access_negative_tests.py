@@ -41,9 +41,10 @@ from pathlib import Path
 
 import psycopg
 
+from attempts import Recorder
 from riskcopilot.access import notes, scoped, unmask
 from riskcopilot.access.audit import first_broken_entry
-from riskcopilot.access.control import Access, AccessDenied
+from riskcopilot.access.control import Access
 from riskcopilot.access.roles import APPROVE_SINGLE, APPROVER_L1
 from riskcopilot.access.users import grant_role, revoke_role
 from riskcopilot.config import get_settings
@@ -53,64 +54,6 @@ from riskcopilot.retrieval.search import Retriever
 ADMIN, SUPPORT, FRAUD_1, FRAUD_2 = "u-admin-1", "u-support-1", "u-fraud-1", "u-fraud-2"
 APPROVER_1, APPROVER_2 = "u-approver1-1", "u-approver2-1"
 MERCHANT_USER, OWN_MERCHANT, OTHER_DISPUTE = "u-merchant-20431", "M-20431", "CB-77812"
-
-
-class Recorder:
-    """Makes attempts and collects, for each, the answer and the audit rows it left behind.
-
-    試みを行い、それぞれについて、答えと、あとに残った監査ログの行を集める。
-    """
-
-    def __init__(self, conninfo: str) -> None:
-        """Remember how to read the audit log. / 監査ログの読み方を覚える。"""
-        self.conninfo = conninfo
-        self.attempts: list[dict] = []
-
-    def last_entry(self) -> int:
-        """The number of the newest committed audit row.
-
-        確定済みの、いちばん新しい監査ログの行の番号。
-        """
-        with psycopg.connect(self.conninfo) as connection:
-            return connection.execute("SELECT coalesce(max(entry_id), 0) FROM audit_log").fetchone()[0]
-
-    def rows_since(self, entry_id: int, actor: str) -> list[dict]:
-        """The person's committed audit rows after a given entry.
-
-        指定した行より後の、その人の監査ログの行。
-        """
-        with psycopg.connect(self.conninfo) as connection:
-            rows = connection.execute(
-                "SELECT entry_id, action, outcome, resource, detail->>'why' FROM audit_log "
-                "WHERE entry_id > %s AND actor = %s ORDER BY entry_id",
-                (entry_id, actor),
-            ).fetchall()
-        names = ("entry_id", "action", "outcome", "resource", "why")
-        return [dict(zip(names, row, strict=True)) for row in rows]
-
-    def must_fail(self, test: str, who: str, what: str, attempt) -> None:
-        """Make an attempt that has to be refused, and record how it went.
-
-        断られなければならない試みを行い、どうなったかを記録する。
-        """
-        before = self.last_entry()
-        try:
-            attempt()
-            answer, refused = "THE ATTEMPT SUCCEEDED", False
-        except AccessDenied as denied:
-            answer, refused = denied.reason, True
-        logged = self.rows_since(before, who)
-        self.attempts.append(
-            {
-                "test": test,
-                "who": who,
-                "attempt": what,
-                "refused": refused,
-                "answer": answer,
-                "logged": bool(logged) and all(row["outcome"] == "denied" for row in logged),
-                "audit_rows": logged,
-            }
-        )
 
 
 def main() -> int:

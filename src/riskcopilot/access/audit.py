@@ -35,6 +35,9 @@ from psycopg.types.json import Jsonb
 
 DONE = "done"
 DENIED = "denied"
+# A step that could not be carried out, or whose result did not match what was approved.
+# 実行できなかった段階、または、結果が承認された内容と合わなかった段階。
+FAILED = "failed"
 
 _APPEND = "SELECT audit_append(%s, %s, %s, %s, %s::numeric, %s, %s)"
 

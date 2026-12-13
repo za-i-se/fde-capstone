@@ -107,6 +107,11 @@ LEFT JOIN (
     GROUP BY dispute_id
 ) e ON e.dispute_id = d.dispute_id
 WHERE d.status = 'open'
+  AND NOT EXISTS (
+      SELECT 1 FROM actions a
+      WHERE a.action_type = 'representment' AND a.target = d.dispute_id
+        AND a.status IN ('executed', 'verified')
+  )
 """
 
 

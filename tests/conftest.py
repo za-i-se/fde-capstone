@@ -76,10 +76,10 @@ def labels(out):
 
 
 TABLES = [
-    "case_notes", "user_roles", "users", "audit_log", "drafts", "llm_calls", "chunks", "ring_transactions",
-    "ring_members", "ring_links", "rings", "alerts", "scores", "cases", "security_events", "rejected_records",
-    "ingestion_runs", "token_masks", "documents", "log_events", "disputes", "transactions", "reason_codes",
-    "merchants", "vault.entries",
+    "simulator.operations", "case_events", "action_approvals", "actions", "case_notes", "user_roles", "users",
+    "audit_log", "drafts", "llm_calls", "chunks", "ring_transactions", "ring_members", "ring_links", "rings",
+    "alerts", "scores", "cases", "security_events", "rejected_records", "ingestion_runs", "token_masks",
+    "documents", "log_events", "disputes", "transactions", "reason_codes", "merchants", "vault.entries",
 ]  # fmt: skip
 TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
 VAULT_KEY = bytes(range(32))

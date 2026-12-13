@@ -103,6 +103,7 @@ def reset(conninfo: str) -> None:
     """
     with psycopg.connect(conninfo) as connection:
         connection.execute("DROP SCHEMA IF EXISTS vault CASCADE")
+        connection.execute("DROP SCHEMA IF EXISTS simulator CASCADE")
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
 

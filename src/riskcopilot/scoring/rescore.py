@@ -67,7 +67,9 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
     # アラートが戻ってこなかったケースは消す。ただし、人が作業したケースは残す。
     connection.execute(
         "DELETE FROM cases c WHERE c.status = 'open' AND c.alerts = 0 AND c.assigned_to IS NULL "
-        "AND NOT EXISTS (SELECT 1 FROM case_notes n WHERE n.case_id = c.case_id)"
+        "AND NOT EXISTS (SELECT 1 FROM case_notes n WHERE n.case_id = c.case_id) "
+        "AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.case_id = c.case_id) "
+        "AND NOT EXISTS (SELECT 1 FROM case_events e WHERE e.case_id = c.case_id)"
     )
     # The rings count alerts and point to cases, so they are brought up to date with them.
     # 不正グループはアラートを数え、ケースを指すので、それに合わせて最新にする。
