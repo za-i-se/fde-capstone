@@ -1,0 +1,220 @@
+{
+  "split": {
+    "method": "by time: the first 80% of the transactions train, the last 20% test",
+    "train": {
+      "transactions": 48000,
+      "fraud": 7105
+    },
+    "test": {
+      "transactions": 12000,
+      "fraud": 2098
+    },
+    "train_until": "2026-11-26T03:13:01+05:30"
+  },
+  "model_version": "lr-20261126-40f5eb37",
+  "agreed_alerts_per_day": 400,
+  "thresholds": {
+    "review": 0.15,
+    "high": 0.9
+  },
+  "threshold_set_on": "training part only",
+  "train_at_threshold": {
+    "alerts": 9790,
+    "alerts_per_day": 393.3,
+    "fraud": 7105,
+    "fraud_caught": 6178,
+    "recall": 0.8695,
+    "precision": 0.6311
+  },
+  "test_at_threshold": {
+    "alerts": 2725,
+    "alerts_per_day": 447.2,
+    "fraud": 2098,
+    "fraud_caught": 1921,
+    "recall": 0.9156,
+    "precision": 0.705
+  },
+  "recall_target": 0.8,
+  "recall_target_met": true,
+  "alerts_per_fraud": 1.3,
+  "test_by_origin": {
+    "R2": {
+      "fraud": 340,
+      "alerted": 319,
+      "recall": 0.9382
+    },
+    "R4": {
+      "fraud": 131,
+      "alerted": 131,
+      "recall": 1.0
+    },
+    "R5": {
+      "fraud": 1,
+      "alerted": 0,
+      "recall": 0.0
+    },
+    "paysim": {
+      "fraud": 1626,
+      "alerted": 1471,
+      "recall": 0.9047
+    }
+  },
+  "all_period_by_origin_includes_training_data": {
+    "R1": {
+      "fraud": 150,
+      "alerted": 127,
+      "recall": 0.8467
+    },
+    "R2": {
+      "fraud": 340,
+      "alerted": 319,
+      "recall": 0.9382
+    },
+    "R3": {
+      "fraud": 150,
+      "alerted": 150,
+      "recall": 1.0
+    },
+    "R4": {
+      "fraud": 200,
+      "alerted": 196,
+      "recall": 0.98
+    },
+    "R5": {
+      "fraud": 150,
+      "alerted": 0,
+      "recall": 0.0
+    },
+    "paysim": {
+      "fraud": 8213,
+      "alerted": 7307,
+      "recall": 0.8897
+    }
+  },
+  "test_by_budget_threshold_from_training": {
+    "200": {
+      "alerts": 1676,
+      "alerts_per_day": 275.0,
+      "fraud": 2098,
+      "fraud_caught": 1602,
+      "recall": 0.7636,
+      "precision": 0.9558
+    },
+    "300": {
+      "alerts": 2123,
+      "alerts_per_day": 348.4,
+      "fraud": 2098,
+      "fraud_caught": 1826,
+      "recall": 0.8704,
+      "precision": 0.8601
+    },
+    "400": {
+      "alerts": 2758,
+      "alerts_per_day": 452.6,
+      "fraud": 2098,
+      "fraud_caught": 1925,
+      "recall": 0.9175,
+      "precision": 0.698
+    },
+    "500": {
+      "alerts": 3152,
+      "alerts_per_day": 517.3,
+      "fraud": 2098,
+      "fraud_caught": 1969,
+      "recall": 0.9385,
+      "precision": 0.6247
+    }
+  },
+  "test_alerts_per_calendar_day": {
+    "mean": 389.3,
+    "max": 712
+  },
+  "test_legitimate_shared_use_alerted": {
+    "of": 173,
+    "alerted": 16
+  },
+  "rules": {
+    "R_REPEAT_AMOUNT": {
+      "train": {
+        "fired": 3304,
+        "fraud": 3304,
+        "precision": 1.0
+      },
+      "test": {
+        "fired": 829,
+        "fraud": 829,
+        "precision": 1.0
+      }
+    },
+    "R_CARD_TESTING": {
+      "train": {
+        "fired": 0,
+        "fraud": 0,
+        "precision": null
+      },
+      "test": {
+        "fired": 318,
+        "fraud": 318,
+        "precision": 1.0
+      }
+    },
+    "R_MULE_BENEFICIARY": {
+      "train": {
+        "fired": 114,
+        "fraud": 113,
+        "precision": 0.9912
+      },
+      "test": {
+        "fired": 1,
+        "fraud": 0,
+        "precision": 0.0
+      }
+    },
+    "R_SHARED_DEVICE": {
+      "train": {
+        "fired": 180,
+        "fraud": 180,
+        "precision": 1.0
+      },
+      "test": {
+        "fired": 435,
+        "fraud": 435,
+        "precision": 1.0
+      }
+    }
+  },
+  "comparison_at_the_same_number_of_test_alerts": {
+    "rules_and_logistic_regression": {
+      "alerts": 2725,
+      "alerts_per_day": 447.2,
+      "fraud": 2098,
+      "fraud_caught": 1921,
+      "recall": 0.9156,
+      "precision": 0.705
+    },
+    "logistic_regression_only": {
+      "alerts": 2725,
+      "alerts_per_day": 447.2,
+      "fraud": 2098,
+      "fraud_caught": 1618,
+      "recall": 0.7712,
+      "precision": 0.5938
+    },
+    "rules_only_all_that_fired": {
+      "alerts": 1280,
+      "alerts_per_day": 210.1,
+      "fraud": 2098,
+      "fraud_caught": 1279,
+      "recall": 0.6096,
+      "precision": 0.9992
+    },
+    "rules_and_gradient_boosting": {
+      "alerts": 2725,
+      "alerts_per_day": 447.2,
+      "fraud": 2098,
+      "fraud_caught": 1953,
+      "recall": 0.9309,
+      "precision": 0.7167
+    }
+  }
+}

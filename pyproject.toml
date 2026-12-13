@@ -50,13 +50,16 @@ select = ["E", "F", "I", "B", "UP", "S", "T20"]
 # アプリの外にあるコマンドラインの道具は、結果を print で表示する
 "scripts/**" = ["T20"]
 "datagen/**" = ["T20"]
+"training/**" = ["T20"]
 
 [tool.uv]
 # `data` holds the dataset generator's libraries. They are installed for development and CI,
 # and left out of the application image (the Dockerfile uses --no-default-groups).
+# `train` holds what trains the fraud model (scikit-learn). Scoring itself needs none of it.
+# `train` は、不正モデルの訓練に使うもの（scikit-learn）。採点そのものには、どれも要らない。
 # `data` はデータセット生成器のライブラリ。開発と CI では入れ、
 # アプリのイメージには入れない（Dockerfile が --no-default-groups を使う）。
-default-groups = ["dev", "data"]
+default-groups = ["dev", "data", "train"]
 
 [tool.uv.sources]
 en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
@@ -73,4 +76,7 @@ dev = [
     "pypdf>=7.3.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
+]
+train = [
+    "scikit-learn>=1.10.0",
 ]

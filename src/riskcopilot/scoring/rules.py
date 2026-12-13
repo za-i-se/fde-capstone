@@ -27,9 +27,13 @@ REPEAT_AMOUNT_MINUTES = 10
 # カードテスト（POL-014）: この時間内に、1つの端末かサブネットから、この件数の拒否。
 CARD_TESTING_DECLINES = 20
 CARD_TESTING_WINDOW_MINUTES = 30
-# A receiving account that is new to the customer and that this many customers paid within the window.
-# その顧客にとって初めての受け取り口座で、この期間に、この人数の顧客が送金している。
-MULE_SENDERS = 4
+# A transfer to a receiving account that is new to the customer and that this many customers paid
+# within the window. In the training period, 99% of legitimate receiving accounts had at most 5
+# senders in a week; at 8, the rule was right 99 times in 100 (docs/evidence/scoring-evaluation.json).
+# その顧客にとって初めての受け取り口座への送金で、この期間に、この人数の顧客がその口座に送金している。
+# 訓練の期間では、正当な受け取り口座の 99% は、1週間の送金者が 5 人以下だった。8 人にすると、
+# このルールは 100 回のうち 99 回正しかった（docs/evidence/scoring-evaluation.json）。
+MULE_SENDERS = 8
 MULE_WINDOW_DAYS = 7
 # One device used by this many customers within the window. A family device (two people) stays below.
 # この期間に、1台の端末を使った顧客の数。家族の端末（2人）は、これに届かない。
@@ -63,9 +67,13 @@ RULES = [
     ),
     Rule(
         "R_MULE_BENEFICIARY",
-        f"A receiving account new to this customer that {MULE_SENDERS} or more customers paid "
-        f"in {MULE_WINDOW_DAYS} days",
-        lambda f: f["new_beneficiary"] == 1 and f["beneficiary_senders_7d"] >= MULE_SENDERS,
+        f"A transfer to a receiving account new to this customer that {MULE_SENDERS} or more customers "
+        f"paid in {MULE_WINDOW_DAYS} days",
+        lambda f: (
+            f["is_transfer"] == 1
+            and f["new_beneficiary"] == 1
+            and f["beneficiary_senders_7d"] >= MULE_SENDERS
+        ),
     ),
     Rule(
         "R_SHARED_DEVICE",

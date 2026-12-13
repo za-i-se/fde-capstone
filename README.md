@@ -3,7 +3,7 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built. The worker scores every transaction with rules and a model and attaches reason codes (step 4a; the trained model and its evaluation follow in 4b); see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built. The worker scores every transaction with rules and a trained model and attaches reason codes (step 4): on the last 20% of the transactions, never trained on, recall is 0.92 and precision 0.71 at the agreed alert budget; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
@@ -70,6 +70,7 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 |---|---|
 | `make test` | ruff (style, likely bugs, security rules) and pytest |
 | `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
+| `make train` | After `make ingest` and `make worker`: trains the fraud model on the first 80% of the stored transactions (by time), sets the alert threshold on that part, evaluates on the last 20% and writes the model file and [docs/evidence/scoring-evaluation.json](docs/evidence/scoring-evaluation.json). Fails if recall is below 0.80. Then `make rescore` |
 | `uv run python scripts/check_evidence_ingestion.py` | After `make ingest`: compares the stored evidence documents with what is printed in each file and counts sensitive values still readable, exactly or nearly; writes [docs/evidence/evidence-ingestion-check.json](docs/evidence/evidence-ingestion-check.json) |
 | `uv run python scripts/measure_text_protection.py --models en_core_web_sm` | Measures, on the generated dataset, how many sensitive values free-text protection leaves readable (about four minutes); writes [docs/evidence/text-protection-leak-rate.json](docs/evidence/text-protection-leak-rate.json) |
 

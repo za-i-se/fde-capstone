@@ -67,7 +67,7 @@
 | ING-09 | 顧客の苦情とメール（テキストと EML） | 取り込み: EML 形式のメール | P2 | Built | Built | [runner.py](../src/riskcopilot/ingestion/runner.py), [test_ingestion.py](../tests/ingestion/test_ingestion.py); [readers.py](../src/riskcopilot/ingestion/readers.py) decodes the mail first |
 | ING-10 | リスクポリシーの文書（PDF） | 取り込み: リスクポリシーの PDF | P2 | Built | Built | [readers.py](../src/riskcopilot/ingestion/readers.py), [documents.py](../src/riskcopilot/ingestion/documents.py), [test_documents.py](../tests/ingestion/test_documents.py) |
 | ING-11 | これらを共通のイベントモデルと文書モデルに正規化する。 | 共通のイベントモデルと文書モデルにそろえる | P0 | Built | Built | [models.py](../src/riskcopilot/models.py), [mapping.py](../src/riskcopilot/ingestion/mapping.py), [test_transactions.py](../tests/ingestion/test_transactions.py), [test_documents.py](../tests/ingestion/test_documents.py) |
-| FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | In progress | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); scored in the worker ([test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)); trained model and evaluation in step 4b |
+| FRD-01 | ルールと古典的な ML モデルを組み合わせた、リアルタイムの不正スコアリング | ルール + 古典的な ML でリアルタイムに採点 | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [fraud_model.json](../src/riskcopilot/scoring/fraud_model.json), [worker.py](../src/riskcopilot/worker.py), [tests](../tests/scoring/); [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | FRD-02 | すべてのスコアに理由コードを付ける。 | すべてのスコアに理由コード | P0 | Built | Built | [scorer.py](../src/riskcopilot/scoring/scorer.py), [rules.py](../src/riskcopilot/scoring/rules.py), [model.py](../src/riskcopilot/scoring/model.py), [test_scoring.py](../tests/scoring/test_scoring.py); the database refuses a score without a reason code ([0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql), [test_worker_scoring.py](../tests/scoring/test_worker_scoring.py)) |
 | COR-01 | アラートの相関: アラートをケースにまとめる。 | アラートをケースにまとめる | P0 | Built | Not started | — |
 | COR-02 | 口座、カード、端末、IP、加盟店をグラフでつなぎ、不正グループを検出する。 | 口座・カード・端末・IP・加盟店をグラフでつなぎ、不正グループを見つける | P0 | Built | Not started | — |
@@ -102,7 +102,7 @@
 | MRM-01 | 加盟店リスクの監視: 返金、拒否、チャージバックの比率に対する異常検知 | 加盟店リスクの監視（返金・拒否・チャージバックの比率の異常検知）。SQ-03 に答える分だけ作る | P3 | Partial | Not started | — |
 | DRF-01 | 不正モデルのドリフト監視。precision や recall が下がったらアラートを出す。 | 不正モデルのドリフト監視 | P3 | Designed only | Not started | — |
 | EVAL-01 | 評価の枠組み（DeepEval か同等のもの）: | 評価の枠組み（CI の品質ゲートで使う） | P3 | Built | Not started | — |
-| EVAL-02 | 決まったアラート件数（alert budget）での不正の precision と recall | 指標: 決まったアラート件数での precision と recall | P3 | Built | Not started | — |
+| EVAL-02 | 決まったアラート件数（alert budget）での不正の precision と recall | 指標: 決まったアラート件数での precision と recall | P3 | Built | Built | Test part (last 20% by time): recall 0.916, precision 0.705 at the threshold for 400 alerts a day; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Not started | — |
 | EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Not started | — |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Not started | — |
@@ -236,7 +236,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-16 | 信頼性 ‖ イベントを失わない。 | イベントを失わない | P1 | Built | In progress | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py); broker failure tests in the P1 block |
 | NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | In progress | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py), [repository.py](../src/riskcopilot/db/repository.py); cases and refunds in later steps |
 | NFR-18 | 操作は idempotent | 操作は idempotent | P1 | Built | Not started | — |
-| NFR-19 | 精度 ‖ 合意したアラート件数（alert budget）で、不正の recall が 80% 以上 | 精度: 決めたアラート件数で recall 80% 以上 | P1 | Built | Not started | — |
+| NFR-19 | 精度 ‖ 合意したアラート件数（alert budget）で、不正の recall が 80% 以上 | 精度: 決めたアラート件数で recall 80% 以上 | P1 | Built | Built | Recall 0.916 (1,921 of 2,098) at the agreed budget of 400 alerts a day, on transactions never trained on; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | NFR-20 | ラベルつきのセットで、異議の証拠の完全性が 90% 以上 | 精度: 証拠がそろう割合 90% 以上 | P1 | Built | Not started | — |
 | NFR-21 | 回復性 ‖ モデル、ルール、コードの rollback を 15 分以内に、検証つきで | 回復: 15 分以内に rollback し、確認する | P1 | Built | Not started | — |
 | NFR-22 | エンドツーエンドのトレース、セキュリティの監査イベント、リスク指標、ダッシュボード | 可観測性: トレース、監査イベント、リスク指標、ダッシュボード | P1 | Partial | Not started | — |
@@ -272,7 +272,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | SCH-06 | customer_id / merchant_id ‖ string ‖ 仮名化した当事者 | 取引: 仮名化した顧客と加盟店 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
 | SCH-07 | device_id / ip ‖ string ‖ 端末とネットワークの識別子（機密） | 取引: 端末と IP（機密） | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql), [models.py](../src/riskcopilot/models.py) |
 | SCH-08 | fraud_score / reason_codes ‖ float / list ‖ スコアと説明 | 取引: スコアと理由コード | P0 | Built | Built | [0005_scores_and_alerts.sql](../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql) |
-| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | In progress | Labels stay in files outside the database; used by training and evaluation only (step 4b) |
+| SCH-09 | gt_fraud / gt_ring_id ‖ bool / string ‖ 正解ラベル（評価だけに使う） | 取引: 正解ラベル（評価でだけ使う） | P0 | Built | Built | Labels stay in the generator's files; read only by [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md); no table has a label column ([test_fraud_model.py](../tests/training/test_fraud_model.py)) |
 | SCH-10 | dispute_id ‖ string ‖ 異議の一意な識別子 | 異議: 異議 ID | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-11 | txn_id ‖ string ‖ 異議の対象の取引 | 異議: 対象の取引 | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
 | SCH-12 | reason_code ‖ string ‖ ネットワークの理由コード（例: 商品が届いていない） | 異議: ネットワークの理由コード | P0 | Built | Built | [0001_core_tables.sql](../src/riskcopilot/db/migrations/0001_core_tables.sql) |
@@ -295,7 +295,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 |---|---|---|---|---|---|---|
 | SCOPE-00 | これを本物の Forward Deployed Engineering（FDE）の案件として扱う。要件、NFR、セキュリティと回復性の節は、顧客が必要とする本番の目標システムを述べている。実装はプロトタイプのままでよいが、アーキテクチャ、セキュリティの統制、テストの証拠、リリースの文書は、エンタープライズ水準の考え方を示していなければならない。この節が、何を作り、何を証明しなければならないかを決める。 | 実装はプロトタイプでよいが、設計・セキュリティ・証拠・文書は本番水準で考える | RUB | Document | Not started | — |
 | MB-01 | 4 種類以上のソースの取り込み（取引、チャージバックファイル、文書の形式を1つ、加えて苦情か端末ログ） | 必ず作る1: 4 種類以上のソースの取り込み | P0 | Built | Not started | — |
-| MB-02 | 理由コードつきの、ルールと ML による不正スコアリング。ラベルつきの不正グループを 3 つ以上検出する相関 | 必ず作る2: ルール + ML の採点と、3 つ以上のグループを見つける相関 | P0 | Built | Not started | — |
+| MB-02 | 理由コードつきの、ルールと ML による不正スコアリング。ラベルつきの不正グループを 3 つ以上検出する相関 | 必ず作る2: ルール + ML の採点と、3 つ以上のグループを見つける相関 | P0 | Built | In progress | Scoring with reason codes: [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md); ring detection in step 5 |
 | MB-03 | PAN のトークン化、サブネットを意識したマスキング、一貫した仮名化。3 つの出口すべてでの漏えいテスト | 必ず作る3: トークン化・マスキング・仮名化と、3 つの出口の漏えいテスト | P0 | Built | Not started | — |
 | MB-04 | 出典つきの反論（representment）の回答を 2 つ以上下書きする異議コパイロットと、期限の追跡 | 必ず作る4: 出典つきの反論文 2 つ以上と期限の追跡 | P0 | Built | Not started | — |
 | MB-05 | 承認、権限の検証、監査ログを持つ特権操作のワークフロー。2 つ以上の操作について | 必ず作る5: 承認・権限の検証・監査ログのある特権操作 2 つ以上 | P0 | Built | Not started | — |

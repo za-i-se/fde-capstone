@@ -1,7 +1,7 @@
 # Transaction Risk Scoring and Alert Thresholds
 Policy ID: POL-013
-Version: 3.0
-Effective from: 2026-06-01
+Version: 3.1
+Effective from: 2026-11-01
 Owner: Risk Operations
 Applies to: Fraud analysts, engineering
 

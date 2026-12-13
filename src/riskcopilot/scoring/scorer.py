@@ -130,8 +130,23 @@ class Scorer:
         probability, contributions = self.model.explain(features)
         rule_codes = fired(features)
         score = max(probability, RULE_SCORE) if rule_codes else probability
+        # A feature is named as a reason only when it is there: its value is above the average and
+        # a higher value raises the score. A share that is positive merely because something is
+        # absent ("no new receiving account", with a negative weight) would name the wrong reason.
+        # 特徴量を理由として挙げるのは、それが実際にある場合だけ: 値が平均より高く、値が高いほど
+        # スコアが上がるもの。何かが「ない」ことで寄与が正になっただけのもの（重みが負で、
+        # 「新しい受け取り口座がない」など）を挙げると、間違った理由を示すことになる。
+        raising = {
+            name
+            for name, mean, weight in zip(
+                self.model.features, self.model.means, self.model.weights, strict=True
+            )
+            if weight > 0 and features[name] > mean
+        }
         strongest = sorted(contributions.items(), key=lambda item: item[1], reverse=True)
-        model_codes = [FEATURE_CODES[name] for name, share in strongest if share >= MIN_CONTRIBUTION]
+        model_codes = [
+            FEATURE_CODES[name] for name, share in strongest if share >= MIN_CONTRIBUTION and name in raising
+        ]
         codes = list(dict.fromkeys([*rule_codes, *model_codes[:MODEL_REASONS]])) or [NO_SIGNAL]
         if score >= self.model.high_threshold:
             band = "high"

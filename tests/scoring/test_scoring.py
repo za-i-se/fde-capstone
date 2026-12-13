@@ -186,9 +186,11 @@ def test_each_rule_fires_at_its_threshold_and_not_below():
     assert rules.fired(quiet | {"subnet_declines_30m": 19}) == []
     assert rules.fired(quiet | {"subnet_declines_30m": 20}) == ["R_CARD_TESTING"]
     assert rules.fired(quiet | {"device_declines_30m": 20}) == ["R_CARD_TESTING"]
-    assert rules.fired(quiet | {"new_beneficiary": 1, "beneficiary_senders_7d": 3}) == []
-    assert rules.fired(quiet | {"new_beneficiary": 1, "beneficiary_senders_7d": 4}) == ["R_MULE_BENEFICIARY"]
-    assert rules.fired(quiet | {"new_beneficiary": 0, "beneficiary_senders_7d": 9}) == []
+    mule = {"is_transfer": 1, "new_beneficiary": 1, "beneficiary_senders_7d": 8}
+    assert rules.fired(quiet | mule | {"beneficiary_senders_7d": 7}) == []
+    assert rules.fired(quiet | mule) == ["R_MULE_BENEFICIARY"]
+    assert rules.fired(quiet | mule | {"new_beneficiary": 0}) == []
+    assert rules.fired(quiet | mule | {"is_transfer": 0}) == []
     assert rules.fired(quiet | {"device_customers_7d": 3}) == []
     assert rules.fired(quiet | {"device_customers_7d": 4}) == ["R_SHARED_DEVICE"]
 
@@ -273,7 +275,8 @@ def test_score_always_has_a_reason_and_a_quiet_transaction_says_so():
     変わったところのない取引は、低いスコアと、「リスクを上げるものがない」というコードを受け取る。
     """
     scorer = Scorer(LinearModel.load(), FeatureState())
-    score = scorer.score(txn(1, amount=Decimal("300.00")))
+    scorer.observe(txn(1, amount=Decimal("250.00"), txn_type="cash_in"))
+    score = scorer.score(txn(2, minutes=600, amount=Decimal("300.00"), txn_type="cash_in"))
 
     assert score.band == "none"
     assert score.reason_codes == (NO_SIGNAL,)
@@ -332,3 +335,20 @@ def test_scoring_loads_no_llm_language_model_or_ingestion_code():
     loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)  # noqa: S603
 
     assert loaded.stdout.strip() == "[]"
+
+
+def test_reason_names_only_what_is_present_in_the_transaction():
+    """A card payment without a receiving account is never explained by "new receiving account".
+
+    The model gives a positive share to the absence of some features; such a share is not a reason.
+
+    受け取り口座のないカードの支払いが、「新しい受け取り口座」で説明されることはない。
+
+    モデルは、ある特徴量が「ない」ことにも正の寄与を与える。そういう寄与は、理由にはしない。
+    """
+    scorer = Scorer(LinearModel.load(), FeatureState())
+    score = scorer.score(txn(1, amount=Decimal("300.00")))
+
+    assert "M_NEW_BENEFICIARY" not in score.reason_codes
+    assert "M_REPEATED_AMOUNT" not in score.reason_codes
+    assert score.reason_codes

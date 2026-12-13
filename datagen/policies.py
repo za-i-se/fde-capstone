@@ -81,9 +81,11 @@ POLICY_VALUES = {
     # この時間内に、この件数のアラートが同じ対象を共有していたら、不正グループとして報告する。
     "ring_min_alerts": 10,
     "ring_window_hours": 24,
-    # Alert bands of the risk score (0 to 1).
-    # リスクスコア（0〜1）のアラートの区分。
-    "score_review": 0.70,
+    # Alert bands of the risk score (0 to 1). The review threshold is the one in the model file
+    # (src/riskcopilot/scoring/fraud_model.json); a test keeps the two equal.
+    # リスクスコア（0〜1）のアラートの区分。見直しのしきい値は、モデルのファイル
+    # （src/riskcopilot/scoring/fraud_model.json）にあるものと同じ。テストで、2つが等しいことを保つ。
+    "score_review": 0.15,
     "score_high": 0.90,
     # Retention, in days or years. Logs are kept for one year: the DPDP Rules 2025 ask for logs and
     # the personal data they concern to be retained for at least a year (rules 6 and 8).
