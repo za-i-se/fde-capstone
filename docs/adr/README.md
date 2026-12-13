@@ -14,5 +14,6 @@ One file per decision: context, options considered, decision, trade-offs. A deci
 | [0008](0008-presidio-for-names-rules-for-the-rest.md) | Free text is protected by rules first; Presidio finds names; replacement is our own | Accepted |
 | [0009](0009-psycopg-sql-migrations-two-roles.md) | psycopg 3 with plain SQL migrations; two database roles; idempotent ingestion through a clear zone | Accepted |
 | [0010](0010-stream-first-transactions-idempotent-worker.md) | Transactions go through the stream first; the worker stores them idempotently | Accepted |
+| [0011](0011-reading-documents-pdf-tables-and-strict-ocr.md) | Documents are read table-aware; OCR text is protected strictly; names come from the case | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

@@ -229,6 +229,48 @@ def to_complaint(fields: dict) -> Document:
         sender_phone_token=blank_to_none(fields.get("customer.phone")),
         subject=fields.get("subject"),
         body=fields["body"],
+        extraction="mime" if fields.get("channel") == "email" else "direct",
+    )
+
+
+def to_evidence(fields: dict) -> Document:
+    """One merchant evidence file as a document linked to its dispute.
+
+    The body is the protected text of the PDF or of the OCR result. An image that could not be
+    read has a fixed marker as its body and the extraction "unreadable".
+
+    加盟店の証拠のファイル1つを、その異議にひもづいた文書にする。
+
+    本文は、PDF の文章または OCR の結果を保護したもの。読めなかった画像は、決まった目印が本文になり、
+    読み取りの方法は "unreadable" になる。
+    """
+    return Document(
+        doc_id=f"evidence:{fields['evidence_id']}",
+        kind="evidence",
+        source_id=fields["evidence_id"],
+        format=fields["format"],
+        received_at=utc(fields["uploaded_at"]),
+        body=fields.get("body") or fields.get("body_from_ocr") or "[image not read: OCR is not available]",
+        dispute_id=fields["dispute_id"],
+        merchant_id=fields["merchant_id"],
+        declared_type=fields["declared_type"],
+        extraction=fields["extraction"],
+    )
+
+
+def to_policy(fields: dict) -> Document:
+    """One policy as a document. Its header (ID, version, owner) is part of the body's first lines.
+
+    ポリシー1本を、文書にする。ヘッダー（ID、版、担当部署）は、本文の最初の数行に入っている。
+    """
+    return Document(
+        doc_id=f"policy:{fields['policy_id']}",
+        kind="policy",
+        source_id=fields["policy_id"],
+        format="pdf",
+        subject=fields["title"],
+        body=fields["body"],
+        extraction="pdf",
     )
 
 

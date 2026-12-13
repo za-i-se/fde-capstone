@@ -162,6 +162,7 @@ class Document(Model):
     dispute_id: str | None = None
     merchant_id: str | None = None
     declared_type: str | None = None
+    extraction: Literal["direct", "mime", "pdf", "ocr", "unreadable"] = "direct"
 
 
 class Merchant(Model):

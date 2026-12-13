@@ -3,14 +3,14 @@
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
 An AI copilot prototype for payment fraud detection and chargeback dispute operations.
 
-**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (steps 3a and 3b: reference data, disputes, logs and complaints into PostgreSQL; transactions through Redpanda and a worker) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built; see the [build order](docs/plan/slice-plan.ja.md). Ingestion, scoring and the copilot are not implemented yet. The current state of every requirement is in the [requirements matrix](docs/requirements.md).
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
 
 ## Setup
 
-Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`.
+Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`. Optional: [Tesseract](https://github.com/tesseract-ocr/tesseract) to read the scanned evidence images (without it they are registered as unreadable).
 
 ```bash
 make setup   # install dependencies, create .env with generated secrets (two database passwords, token key, vault key)
@@ -70,6 +70,7 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 |---|---|
 | `make test` | ruff (style, likely bugs, security rules) and pytest |
 | `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
+| `uv run python scripts/check_evidence_ingestion.py` | After `make ingest`: compares the stored evidence documents with what is printed in each file and counts sensitive values still readable, exactly or nearly; writes [docs/evidence/evidence-ingestion-check.json](docs/evidence/evidence-ingestion-check.json) |
 | `uv run python scripts/measure_text_protection.py --models en_core_web_sm` | Measures, on the generated dataset, how many sensitive values free-text protection leaves readable (about four minutes); writes [docs/evidence/text-protection-leak-rate.json](docs/evidence/text-protection-leak-rate.json) |
 
 The same checks run in GitHub Actions on every push ([ci.yml](.github/workflows/ci.yml)).

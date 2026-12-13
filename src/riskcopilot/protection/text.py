@@ -10,6 +10,14 @@ Free text can hold any sensitive value anywhere. Every text goes through the sam
                         fingerprint, postal address                        -> their token
   5. detector           what a trained model finds (names, more phones)   -> their token
   6. repeats            a name found by step 4 or 5, wherever else it is written -> same token
+  7. strict only        what still looks like a damaged identifier, email or IP     -> removed
+
+Step 7 is used for text read by OCR. OCR misreads a character or two of a long value or puts a
+space into it ("viraj.kohli87351 @mail.example", "100.67.1 77.164", a fingerprint with one wrong
+letter). The damaged value then matches no pattern and would be stored almost in clear. In strict
+mode the rule is: when in doubt, remove. Words that mix letters and digits, long runs of digits,
+email addresses with a space at the "@" and dotted numbers with stray spaces or commas are taken
+out. Some harmless words are lost with them; that is the price of not trusting the characters.
 
 Steps 1 to 4 and 6 are plain rules written here. Step 5 is optional and comes from outside (Microsoft
 Presidio, see presidio_detector.py), so that this module can be imported without loading a
@@ -29,7 +37,15 @@ the leak rate; it is never assumed to be zero.
 1. シークレット（取り除き、イベントを出す）、2. カードのデータ（番号はトークンに、CVV と有効期限は
 取り除く）、3. 同じレコードの決まった項目にある値、4. パターン（メール、UPI、電話、IP、IFSC、口座、
 ウォレット、端末の指紋、住所、ラベルつきの氏名）、5. 学習済みのモデルが見つけるもの（氏名など）、
-6. 4・5 段で見つけた氏名が、ほかの場所にも書かれている箇所（同じトークンにする）。
+6. 4・5 段で見つけた氏名が、ほかの場所にも書かれている箇所（同じトークンにする）、
+7.（strict のときだけ）壊れた識別子・メール・IP にまだ見えるもの（取り除く）。
+
+7 段目は、OCR で読んだ文章に使う。OCR は、長い値の1〜2文字を読み間違えたり、途中に空白を入れたり
+する（"viraj.kohli87351 @mail.example"、"100.67.1 77.164"、1文字違う指紋）。壊れた値は
+どのパターンにも合わなくなり、ほとんど平文のまま保存されてしまう。strict での決まりは
+「疑わしければ取り除く」: 文字と数字が混ざった語、数字の長い並び、"@" のところに空白が入った
+メールアドレス、空白やカンマが紛れ込んだ点区切りの数字を取り除く。害のない語も一緒に失われるが、
+それは、文字を信用しないことの代償。
 
 1〜4 と 6 は、ここに書いた単純な規則。5 は省略でき、外から渡す（Microsoft Presidio。
 presidio_detector.py を参照）。そのため、このモジュールは言語モデルを読み込まずに import できる。
@@ -52,7 +68,23 @@ from riskcopilot.protection.vault import Vault
 
 # Step numbers double as priorities: where two findings overlap, the lower number wins.
 # 段の番号は、そのまま優先順位になる。見つけたものが重なったら、番号の小さいほうが勝つ。
-SECRET, CARD, KNOWN, PATTERN, DETECTOR, REPEAT = 1, 2, 3, 4, 5, 6
+SECRET, CARD, KNOWN, PATTERN, DETECTOR, REPEAT, LEFTOVER = 1, 2, 3, 4, 5, 6, 7
+# 7. What strict mode removes. Our own record IDs ("T-0004341", "ORD-1950417", "TRK7787321375")
+# are left alone: the part after a hyphen is not looked at, and tracking numbers are excepted.
+# 7. strict で取り除くもの。こちらのレコードの ID（"T-0004341"、"ORD-1950417"、"TRK7787321375"）には
+# 手を付けない: ハイフンのあとは見ず、追跡番号は例外にしてある。
+LEFTOVERS = [
+    # an email address with a space at the "@" / "@" のところに空白が入ったメールアドレス
+    re.compile(r"[\w.+\-]{2,}(?:\s+@\s*|\s*@\s+)[\w\-]+(?:\.[\w\-]+)+"),
+    # four or more groups of digits separated by dots, commas or stray spaces; not an amount
+    # 点・カンマ・紛れ込んだ空白で区切られた、4つ以上の数字のまとまり。金額は除く
+    re.compile(r"(?<![\d.,])(?<!Rs\. )\d{1,3}(?:(?:\s?[.,]\s?|\s)\d{1,3}){3,5}(?![\d])"),
+    # a word of four or more characters that mixes letters and digits
+    # 文字と数字が混ざった、4文字以上の語
+    re.compile(r"(?<![\w\-])(?!TRK\d+\b)(?=[0-9A-Za-z]*\d)(?=[0-9A-Za-z]*[A-Za-z])[0-9A-Za-z]{4,}(?!\w)"),
+    # a run of eight or more digits / 8桁以上の数字の並び
+    re.compile(r"(?<![\w\-])\d{8,}(?!\w)"),
+]
 
 # 1. Secrets. Each entry: (kind of secret, pattern, the group that holds the secret itself).
 # 1. シークレット。各項目は（シークレットの種類、パターン、シークレットそのものが入るグループ）。
@@ -248,15 +280,18 @@ class TextProtector:
             else None
         )
 
-    def __call__(self, text: str, known: Sequence[tuple[Kind, str]] = ()) -> TextResult:
+    def __call__(self, text: str, known: Sequence[tuple[Kind, str]] = (), strict: bool = False) -> TextResult:
         """Protect one text.
 
-        In: the clear text, and the sensitive values of the same record's structured fields.
+        In: the clear text, the sensitive values of the same record's structured fields, and
+        `strict` for text whose characters cannot be trusted (OCR): step 7 then removes what looks
+        like the rest of an identifier.
         Out: a `TextResult`. Nothing of the clear text is logged or put into an error.
 
         文章1つを保護する。
 
-        入力: 平文の文章と、同じレコードの決まった項目にある機密の値。
+        入力: 平文の文章、同じレコードの決まった項目にある機密の値、そして `strict`。
+        `strict` は、文字を信用できない文章（OCR）に使う。7 段目が、識別子の残りに見えるものを取り除く。
         出力: `TextResult`。平文の文章は、ログにもエラーにも一切出さない。
         """
         if not text:
@@ -271,7 +306,12 @@ class TextProtector:
                 if not (
                     s.kind is Kind.NAME
                     and (
-                        _is_blanked_out(text[s.start : s.end])
+                        # A name does not run over a line break; a model that says so has joined
+                        # the end of one line to the start of the next.
+                        # 氏名が改行をまたぐことはない。モデルがそう言うときは、ある行の終わりと
+                        # 次の行の始まりをつなげてしまっている。
+                        "\n" in text[s.start : s.end]
+                        or _is_blanked_out(text[s.start : s.end])
                         or any(s.start < end and start < s.end for start, end in kept)
                     )
                 )
@@ -283,6 +323,12 @@ class TextProtector:
         }
         repeats = self._known(text, [(Kind.NAME, name) for name in sorted(names)])
         findings += [_Finding(f.start, f.end, REPEAT, f.kind) for f in repeats]
+        if strict:
+            findings += [
+                _Finding(m.start(), m.end(), LEFTOVER, marker="[unreadable value removed]")
+                for pattern in LEFTOVERS
+                for m in pattern.finditer(text)
+            ]
         return self._replace(text, _without_overlaps(findings))
 
     @staticmethod

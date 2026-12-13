@@ -57,13 +57,22 @@ from riskcopilot.ingestion.mapping import (
     to_complaint,
     to_dispute_a,
     to_dispute_b,
+    to_evidence,
     to_log_event,
     to_merchant,
+    to_policy,
     to_reason_code,
     to_transaction_from_csv,
     to_transaction_from_stream,
 )
-from riskcopilot.ingestion.readers import CsvReader, EmlFolderReader, JsonLinesReader, XmlReader
+from riskcopilot.ingestion.readers import (
+    CsvReader,
+    EmlFolderReader,
+    EvidenceReader,
+    JsonLinesReader,
+    PolicyReader,
+    XmlReader,
+)
 from riskcopilot.models import Model
 from riskcopilot.protection import Detector, Protector, TextProtector, Tokenizer, UnprotectedFieldError
 from riskcopilot.protection.records import sensitive_values
@@ -90,6 +99,14 @@ class Source:
     # Where the models go: straight to the database, or to the event stream (transactions).
     # 型の行き先: データベースに直接か、イベントストリーム（取引）か。
     sink: str = "database"
+    # Whether the language model looks for names in this source's text. Not for our own policies:
+    # they hold no customer data, and a model would take department names for people.
+    # このソースの文章の中の氏名を、言語モデルで探すかどうか。自社のポリシーでは探さない。
+    # 顧客のデータを含まず、モデルが部署の名前を人の名前と取り違えるため。
+    name_model: bool = True
+    # Whether a record belongs to a dispute whose account holder is already known (see `_protect`).
+    # レコードが、口座の名義がすでに分かっている異議に属するかどうか（`_protect` を参照）。
+    of_dispute: bool = False
 
 
 SOURCES = [
@@ -124,6 +141,8 @@ SOURCES = [
         to_complaint,
     ),
     Source("complaints_eml", "complaints/eml", EmlFolderReader(), "complaints_text", to_complaint),
+    Source("evidence", "evidence", EvidenceReader(), "evidence", to_evidence, of_dispute=True),
+    Source("policies", "policies", PolicyReader(), "policies", to_policy, name_model=False),
     Source(
         "transactions_csv",
         "transactions.csv",
@@ -219,7 +238,8 @@ def ingest_source(
     # Merchant names come from the reference data ingested before; they are not personal names.
     # 加盟店の名称は、先に取り込んだ参照データから取る。これは個人の氏名ではない。
     merchants = [row[0] for row in connection.execute("SELECT legal_name FROM merchants")]
-    protector = Protector(tokenizer, vault, TextProtector(tokenizer, vault, detector, merchants))
+    names = detector if source.name_model else None
+    protector = Protector(tokenizer, vault, TextProtector(tokenizer, vault, names, merchants))
     events: Counter[str] = Counter()
     outbox: list[tuple[str, bytes]] = []
     try:
@@ -227,7 +247,9 @@ def ingest_source(
             report.read += 1
             try:
                 model, protected = in_clear_zone(
-                    source.name, position, lambda hidden, item=item: _protect(source, protector, item, hidden)
+                    source.name,
+                    position,
+                    lambda hidden, item=item: _protect(source, protector, item, hidden, connection, vault),
                 )
                 if source.sink == "stream":
                     outbox.append((model.customer_ref, model.model_dump_json().encode()))
@@ -303,16 +325,40 @@ def _publish(producer: Producer, outbox: list[tuple[str, bytes]], source: Source
         raise IngestionAborted(f"{kind} while publishing {source.name} to the event stream")
 
 
-def _protect(source: Source, protector: Protector, item, hidden: list[str]):
+def _protect(
+    source: Source,
+    protector: Protector,
+    item,
+    hidden: list[str],
+    connection: psycopg.Connection,
+    vault: PostgresVault,
+):
     """The work done inside the clear zone for one item: parse, hide from logs, protect, map.
+
+    For a document that belongs to a dispute, the name of the dispute's account holder is added
+    to the values to look for. The network file gave us that name when the dispute was ingested;
+    it is read back from the vault here, inside the clear zone, by the process that holds the
+    vault key anyway. A merchant's note that mentions the customer with no label and in a way the
+    language model does not recognise is caught by this.
 
     Out: (the common model, the protected record with its masks and events).
 
     項目1つについて、平文の範囲の中で行う処理: 解析、ログから伏せる、保護、型への詰め替え。
 
+    異議に属する文書では、その異議の口座の名義を「探す値」に足す。この名義は、異議を取り込んだときに
+    ネットワークのファイルから得ている。ここでは、もともと保管庫の鍵を持っているプロセスが、
+    平文の範囲の中で、保管庫から読み戻す。加盟店のメモが、ラベルなしで、しかも言語モデルが
+    見分けられない書き方で顧客に触れていても、これで拾える。
+
     出力:（共通の型、マスクとイベントを持つ保護したレコード）。
     """
     record = source.reader.parse(item)
+    if source.of_dispute:
+        holder = connection.execute(
+            "SELECT holder_name_token FROM disputes WHERE dispute_id = %s", (record["dispute_id"],)
+        ).fetchone()
+        if holder and holder[0]:
+            record["names_in_pack"] = [*record["names_in_pack"], vault.reveal(holder[0])]
     hidden += sensitive_values(source.rules, record)
     protected = protector.protect(source.rules, record)
     return source.to_model(protected.fields), protected

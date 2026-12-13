@@ -9,10 +9,12 @@ dependencies = [
     "defusedxml>=0.7.1",
     "en-core-web-sm",
     "fastapi>=0.168.0",
+    "pdfplumber>=0.11.11",
     "phonenumbers>=9.0.45",
     "presidio-analyzer>=2.2.366",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pytesseract>=0.3.13",
     "uvicorn[standard]>=0.56.0",
 ]
 

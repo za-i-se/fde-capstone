@@ -8,6 +8,7 @@ Every source has a table that says what happens to each of its fields:
     instrument   a field that holds a card, a UPI ID, a wallet or an account, depending on another field
     beneficiary  "account/IFSC" or a UPI ID
     text         free text; it is handed to the text protector (text.py)
+    known        values that are only used to find themselves in the record's text; not stored
 
 A field without a rule is an error. A column that someone adds to a source later can therefore
 not reach the database unprotected: the pipeline stops until a rule is written for it.
@@ -21,7 +22,8 @@ Beside a tokenised field `x`, the clear parts are written as `x_bin`, `x_last4`,
 ソースごとに、各項目をどうするかを書いた表を持つ（上の一覧）:
 keep（機密でなく、分析に要る）、drop（取り除き、保存しない）、token（トークンに置き換え、
 害のない平文の部分を横に足す）、instrument（別の項目しだいで、カード・UPI・ウォレット・口座の
-どれかが入る項目）、beneficiary（「口座/IFSC」か UPI ID）、text（自由な文章。text.py の部品に渡す）。
+どれかが入る項目）、beneficiary（「口座/IFSC」か UPI ID）、text（自由な文章。text.py の部品に渡す）、
+known（そのレコードの文章の中で同じ値を探すためだけに使う値。保存しない）。
 
 規則のない項目はエラーにする。あとから誰かがソースに列を足しても、保護されないまま
 データベースに届くことはない。その項目の規則を書くまで、処理は止まる。
@@ -30,7 +32,7 @@ keep（機密でなく、分析に要る）、drop（取り除き、保存しな
 トークンにした項目 `x` の横には、平文の部分が `x_bin`、`x_last4`、`x_bank`、`x_subnet` として入る。
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from riskcopilot.protection.text import TextResult
@@ -39,7 +41,7 @@ from riskcopilot.protection.vault import Vault
 
 # What protects a text: (text, the sensitive values already found in the same record) -> result.
 # 文章を保護するもの:（文章、同じレコードで既に見つかっている機密の値）→ 結果。
-ProtectText = Callable[[str, Sequence[tuple[Kind, str]]], TextResult]
+ProtectText = Callable[..., TextResult]
 METHOD_KIND = {"card": Kind.PAN, "upi": Kind.UPI, "wallet": Kind.WALLET, "netbanking": Kind.ACCOUNT}
 
 
@@ -54,10 +56,14 @@ class Rule:
     kind: Kind | None = None
     method_field: str | None = None
     event: str | None = None
+    strict: bool = False
 
 
 KEEP = Rule("keep")
 TEXT = Rule("text")
+# Text read by OCR: its characters cannot be trusted, so leftovers of identifiers are removed too.
+# OCR で読んだ文章。文字を信用できないので、識別子の残りも取り除く。
+TEXT_FROM_OCR = Rule("text", strict=True)
 BENEFICIARY = Rule("beneficiary")
 DROP = Rule("drop")
 # A CVV must never have reached us. Removing one is counted as a security event (POL-007).
@@ -71,6 +77,18 @@ def token(kind: Kind) -> Rule:
     その項目を、指定した種類のトークンに置き換える規則。
     """
     return Rule("token", kind=kind)
+
+
+def known(kind: Kind) -> Rule:
+    """A rule for a field that lists values to look for in the record's text; the field is not stored.
+
+    Example: the names found in the other documents of the same dispute's evidence pack.
+
+    そのレコードの文章の中で探す値を並べた項目の規則。項目そのものは保存しない。
+
+    例: 同じ異議の証拠の、ほかの文書で見つかった氏名。
+    """
+    return Rule("known", kind=kind)
 
 
 def instrument(method_field: str) -> Rule:
@@ -210,6 +228,32 @@ RULES: dict[str, dict[str, Rule]] = {
         "subject": TEXT,
         "body": TEXT,
     },
+    "evidence": {
+        "evidence_id": KEEP,
+        "dispute_id": KEEP,
+        "merchant_id": KEEP,
+        "uploaded_at": KEEP,
+        "file_name": KEEP,
+        "declared_type": KEEP,
+        "format": KEEP,
+        "extraction": KEEP,
+        "body": TEXT,
+        "body_from_ocr": TEXT_FROM_OCR,
+        "names_in_pack": known(Kind.NAME),
+    },
+    # Policies are written by the company itself and hold no customer data. Their text still goes
+    # through the rules (a secret or a card number pasted into a policy would be removed).
+    # ポリシーは会社自身が書いたもので、顧客のデータを含まない。それでも文章は規則に通す
+    # （ポリシーにシークレットやカード番号が貼り付けられていたら、取り除く）。
+    "policies": {
+        "policy_id": KEEP,
+        "title": KEEP,
+        "version": KEEP,
+        "effective_from": KEEP,
+        "owner": KEEP,
+        "file_name": KEEP,
+        "body": TEXT,
+    },
     "reason_codes": {
         "network": KEEP,
         "reason_code": KEEP,
@@ -247,9 +291,10 @@ def sensitive_values(source: str, record: dict) -> list[str]:
         rule = rules.get(name)
         if value in (None, "") or (rule is not None and rule.action == "keep"):
             continue
-        values.append(str(value))
-        if rule is not None and rule.kind is Kind.NAME:
-            values += str(value).split()
+        for item in value if isinstance(value, list) else [value]:
+            values.append(str(item))
+            if rule is not None and rule.kind is Kind.NAME:
+                values += str(item).split()
     return values
 
 
@@ -361,6 +406,8 @@ class Protector:
                     result.events.append(SecurityEvent(rule.event, source, name))
             elif rule.action == "text":
                 texts.append(name)
+            elif rule.action == "known":
+                known += [(rule.kind, str(item)) for item in value]
             elif rule.action == "beneficiary":
                 self._beneficiary(name, str(value), result, known)
             else:
@@ -375,7 +422,7 @@ class Protector:
         # Text is protected last, when every sensitive value of the record is known.
         # 文章は最後に保護する。その時点で、レコードの機密の値がすべて分かっている。
         for name in texts:
-            text = self._protect_text(str(flat[name]), known)
+            text = self._protect_text(str(flat[name]), known, strict=rules[name].strict)
             result.fields[name] = text.text
             result.masks.update(text.masks)
             result.events += [SecurityEvent(e.kind, source, name, e.detail) for e in text.events]

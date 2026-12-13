@@ -206,7 +206,15 @@ def load_texts(out: Path) -> list[dict]:
         candidates = set(by_customer[customer_ref])
         candidates |= {("ADDRESS", a) for a in re.findall(r"ddress(?: on file)?: (.+)", document["text"])}
         truth = present(document["text"], candidates)
-        texts.append({"source": "evidence", "text": document["text"], "known": [], "truth": truth})
+        texts.append(
+            {
+                "source": "evidence",
+                "text": document["text"],
+                "known": [],
+                "truth": truth,
+                "file_name": document["file_name"],
+            }
+        )
 
     for line in (out / "device_gateway_logs.jsonl").read_text().splitlines():
         message = json.loads(line).get("message", "")

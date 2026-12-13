@@ -1,0 +1,118 @@
+{
+  "total": {
+    "present": 970,
+    "left": 0,
+    "part_left": 0,
+    "near": 0
+  },
+  "by_kind": {
+    "pdf:ADDRESS": {
+      "present": 125,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:DEVICE": {
+      "present": 113,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:EMAIL": {
+      "present": 139,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:IP": {
+      "present": 111,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:NAME": {
+      "present": 173,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:PHONE": {
+      "present": 161,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:ADDRESS": {
+      "present": 15,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:DEVICE": {
+      "present": 18,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:EMAIL": {
+      "present": 18,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:IP": {
+      "present": 18,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:NAME": {
+      "present": 15,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:PAN": {
+      "present": 2,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:PHONE": {
+      "present": 15,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:PAN": {
+      "present": 8,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:UPI": {
+      "present": 24,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "pdf:WALLET": {
+      "present": 6,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:UPI": {
+      "present": 8,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    },
+    "ocr:WALLET": {
+      "present": 1,
+      "left": 0,
+      "part_left": 0,
+      "near": 0
+    }
+  }
+}

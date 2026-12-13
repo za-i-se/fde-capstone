@@ -97,7 +97,7 @@ def test_every_source_arrives_with_the_counts_of_the_manifest(connection, out):
 
     assert rows("disputes") == counts["disputes"]
     assert rows("log_events") == counts["log_lines"]
-    assert rows("documents") == counts["complaints"]
+    assert rows("documents") == counts["complaints"] + counts["evidence_files"] + counts["policies"]
     assert rows("merchants") == counts["merchants"]
     assert rows("reason_codes") == 14
     assert reports["chargebacks_network_a"].duplicates == (

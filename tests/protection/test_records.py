@@ -160,7 +160,7 @@ def test_text_protector_receives_the_known_values_of_the_record(tokenizer, vault
 
     seen = {}
 
-    def spy(text, known):
+    def spy(text, known, strict=False):
         """A text protector that remembers what it was given.
 
         渡されたものを覚えておく、文章を保護する部品の代役。
@@ -307,17 +307,15 @@ def test_only_reversible_kinds_reach_the_vault(sources, protector, vault):
 
 
 def test_rule_tables_only_use_known_actions():
-    """Every rule in every table is one of the six actions, and token rules name a kind.
+    """Every rule in every table is one of the seven actions; token and known rules name a kind.
 
-    どの表のどの規則も、6つの動作のどれかで、token の規則には種類が指定されている。
+    どの表のどの規則も、7つの動作のどれかで、token と known の規則には種類が指定されている。
     """
+    actions = {"keep", "drop", "token", "text", "instrument", "beneficiary", "known"}
     for source, rules in RULES.items():
         for name, rule in rules.items():
-            assert rule.action in {"keep", "drop", "token", "text", "instrument", "beneficiary"}, (
-                source,
-                name,
-            )
-            assert (rule.kind is not None) == (rule.action == "token"), (source, name)
+            assert rule.action in actions, (source, name)
+            assert (rule.kind is not None) == (rule.action in ("token", "known")), (source, name)
             if rule.action == "instrument":
                 assert rule.method_field in rules, (source, name)
 

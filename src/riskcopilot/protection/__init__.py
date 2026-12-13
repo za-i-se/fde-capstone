@@ -57,7 +57,7 @@ __all__ = [
 TEXT_WITHHELD = "[text withheld: free-text protection is not available]"
 
 
-def withhold_text(text: str, known: Sequence[tuple[Kind, str]] = ()) -> TextResult:
+def withhold_text(text: str, known: Sequence[tuple[Kind, str]] = (), strict: bool = False) -> TextResult:
     """The fallback for free text: keep none of it.
 
     Used where no text protector is given. A text field is then replaced by a fixed marker, so
