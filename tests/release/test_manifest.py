@@ -72,6 +72,7 @@ def test_code_that_matches_its_manifest_has_no_differences(written):
     assert manifest["commit"] == "0123abc" and manifest["gates"] == {"functional": "run 1"}
     assert release.differences(manifest, release.components(bare())) == []
     assert release.check_at_startup(bare()) is None
+    assert bare(release_manifest="").release_manifest is None
 
 
 def test_another_threshold_model_rule_or_prompt_is_a_difference(written, tmp_path, monkeypatch):

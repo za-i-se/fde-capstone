@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test scan-dependencies scan-secrets check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -17,6 +17,14 @@ lint: ## Static checks (style, likely bugs, security rules) / 静的検査（書
 
 test: lint ## Lint, then run the test suite / lint のあと、テストを実行する
 	uv run pytest
+
+scan-dependencies: ## Look up every locked dependency in the vulnerability databases; fails on a known vulnerability / lock した依存をすべて脆弱性のデータベースで調べる。既知の脆弱性があれば失敗する
+	mkdir -p .cache
+	uv export --frozen --no-hashes --no-emit-project --format requirements-txt -q -o .cache/requirements-audit.txt
+	uvx pip-audit@2.9.0 -r .cache/requirements-audit.txt --disable-pip --no-deps
+
+scan-secrets: ## Search the whole git history for secrets (Gitleaks in a container); fails when one is found / git の履歴の全体からシークレットを探す（コンテナの Gitleaks）。見つかれば失敗する
+	docker run --rm --user 0 -v "$(CURDIR)":/repo:ro ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml --redact --no-banner
 
 check-reqs: ## Check the requirements matrix against the brief / 要件の対応表を課題文と突き合わせる
 	uv run python scripts/check_requirements.py

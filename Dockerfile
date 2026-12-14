@@ -20,7 +20,14 @@ FROM python:3.12-slim
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# The manifest of the release this image is (written by CI after every gate has passed). A process
+# started from the image compares itself with it and does not start when they differ. An image
+# built by hand has no manifest, and no check.
+# このイメージがどのリリースかを表す一覧（CI が、すべてのゲートを通ったあとに書く）。イメージから起動した
+# プロセスは、自分を一覧と比べ、違っていれば起動しない。手でビルドしたイメージには一覧がなく、確認もしない。
+ARG RELEASE_MANIFEST=""
+COPY release-manifest.jso[n] /app/
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 RELEASE_MANIFEST=${RELEASE_MANIFEST}
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "riskcopilot.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

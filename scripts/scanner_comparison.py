@@ -196,6 +196,7 @@ READERS = {
         sum(len(found) for found in r["results"].values()),
     ),
     "gitleaks": lambda r: (stems(i["File"] for i in r), len(r)),
+    "gitleaks + own rule": lambda r: (stems(i["File"] for i in r), len(r)),
     "trufflehog": lambda r: (
         stems(i["SourceMetadata"]["Data"]["Filesystem"]["file"] for i in r if "SourceMetadata" in i),
         sum(1 for i in r if "SourceMetadata" in i),
@@ -313,6 +314,13 @@ CANDIDATES = {
             docker(LEAKS, "dir", "secrets", *GITLEAKS, writes_report=True),
             docker(LEAKS, "dir", ".", *GITLEAKS, writes_report=True),
         ),
+        # The default rules plus the one rule of our own in .gitleaks.toml (copied next to the cases).
+        # 標準のルールに、.gitleaks.toml の自前のルール1つを足したもの（例の隣に写して使う）。
+        "gitleaks + own rule": (
+            True,
+            docker(LEAKS, "dir", "secrets", "--config", ".gitleaks.toml", *GITLEAKS, writes_report=True),
+            docker(LEAKS, "dir", ".", "--config", ".gitleaks.toml", *GITLEAKS, writes_report=True),
+        ),
         "trufflehog": (
             True,
             docker(HOG, "filesystem", "secrets", "--json", "--no-update", "--no-verification"),
@@ -343,6 +351,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         planted = Path(scratch) / "planted"
         plant(planted)
+        shutil.copy(REPO / ".gitleaks.toml", planted / ".gitleaks.toml")
         deps = Path(scratch) / "repository-requirements.txt"
         exported = subprocess.run(  # noqa: S603
             ["uv", "export", "--frozen", "--no-hashes", "--no-emit-project", "--format", "requirements-txt"],  # noqa: S607

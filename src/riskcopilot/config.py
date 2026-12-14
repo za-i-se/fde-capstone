@@ -14,7 +14,7 @@ Secrets are never given a default value here.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AwareDatetime, SecretStr
+from pydantic import AwareDatetime, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -90,6 +90,15 @@ class Settings(BaseSettings):
     # このプロセスが属するリリースの一覧（`riskcopilot.release` を参照）。設定されていれば、API とワーカーは
     # 起動のときに自分を一覧と比べ、違っていれば起動しない。開発者の手元とテストでは、設定しない。
     release_manifest: Path | None = None
+
+    @field_validator("release_manifest", mode="before")
+    @classmethod
+    def _empty_means_none(cls, value: object) -> object:
+        """An empty RELEASE_MANIFEST means "no manifest" (an image built without one sets it to "").
+
+        空の RELEASE_MANIFEST は、「一覧なし」を意味する（一覧なしでビルドしたイメージは、"" を設定する）。
+        """
+        return None if value == "" else value
 
 
 @lru_cache

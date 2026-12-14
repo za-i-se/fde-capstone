@@ -1,30 +1,87 @@
 name: ci
 
+# The release pipeline. Three gates run side by side; a release (the image and its manifest) is
+# built only when all three have passed. A change that fails a gate ends there.
+#
+#   functional   lint, the tests of ingestion, scoring, correlation, deadlines, approvals, API, copilot
+#   security     static analysis, dependency scan, secret scan, and the security tests: data
+#                protection, access control, the leak tests of every exit, prompt injection
+#   quality      the measured thresholds: recall and precision, rings, evidence, backed claims
+#
+# Which test belongs to which gate is decided in one place, tests/conftest.py.
+#
+# リリースのパイプライン。3つのゲートが並んで動く。リリース（イメージと、その一覧）は、3つとも通ったときにだけ
+# 作る。どれかのゲートで落ちた変更は、そこで止まる。
+#
+#   functional   lint と、取り込み・採点・相関・期限・承認・API・コパイロットのテスト
+#   security     静的解析、依存のスキャン、シークレットのスキャン、そして、セキュリティのテスト:
+#                データの保護、アクセス制御、すべての出口の漏えいテスト、prompt injection
+#   quality      測ったしきい値: recall と precision、不正グループ、証拠、出典に支えられた主張
+#
+# どのテストがどのゲートに属するかは、tests/conftest.py の1か所で決める。
+
 on:
   push:
-    branches: [main, capstone]
+    # `gate-demo/*` branches hold changes that are meant to be stopped by one gate (the evidence
+    # that the gates stop what they should).
+    # `gate-demo/*` のブランチは、ゲートに止められるはずの変更を置く場所（ゲートが止めるべきものを止める証拠）。
+    branches: [main, capstone, "gate-demo/**"]
   pull_request:
 
 permissions:
   contents: read
+
+env:
+  APP_ENV: ci
+  # The database tests must run here: without a database they fail instead of being skipped.
+  # データベースのテストは、ここでは必ず動かす。データベースがなければ、飛ばさずに失敗させる。
+  REQUIRE_DB: "1"
+  # Password of the throwaway databases below. They exist only for the minutes of a job.
+  # 下の使い捨てのデータベースのパスワード。ジョブが動いている数分間しか存在しない。
+  POSTGRES_PASSWORD: ci-only-throwaway
 
 jobs:
   functional-gate:
     name: Functional gate
     runs-on: ubuntu-latest
     env:
-      APP_ENV: ci
-      # The database tests must run here: without a database they fail instead of being skipped.
-      # データベースのテストは、ここでは必ず動かす。データベースがなければ、飛ばさずに失敗させる。
-      REQUIRE_DB: "1"
-      # Password of the throwaway database below. It exists only for the minutes of this job.
-      # 下の使い捨てのデータベースのパスワード。このジョブが動いている数分間しか存在しない。
-      POSTGRES_PASSWORD: ci-only-throwaway
-      # The tests on the real event stream must run here too: without a broker they fail.
-      # 本物のイベントストリームを使うテストも、ここでは必ず動かす。ブローカーがなければ失敗させる。
+      # The tests on the real event stream, the real vector database and the real embedding model
+      # must run here: without them they fail.
+      # 本物のイベントストリーム、本物のベクトル DB、本物の embedding のモデルを使うテストは、ここでは
+      # 必ず動かす。なければ失敗させる。
       REQUIRE_STREAM: "1"
-      # So must the tests on the real vector database and the real embedding model.
-      # 本物のベクトル DB と、本物の embedding のモデルを使うテストも、同じ。
+      REQUIRE_VECTORS: "1"
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: riskcopilot
+          POSTGRES_USER: riskcopilot
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U riskcopilot -d riskcopilot"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Functional tests
+        run: uv run pytest -m "not security and not quality"
+      - name: Requirements matrix matches the brief
+        run: uv run python scripts/check_requirements.py
+
+  security-gate:
+    name: Security gate
+    runs-on: ubuntu-latest
+    env:
+      REQUIRE_STREAM: "1"
       REQUIRE_VECTORS: "1"
       # The tests of the console's scripts run in Node (preinstalled on the runner); without it they fail.
       # コンソールのスクリプトのテストは、Node で動かす（ランナーに入っている）。なければ失敗させる。
@@ -45,37 +102,81 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The secret scan reads the whole history, not only the latest commit.
+          # シークレットのスキャンは、最新の commit だけでなく、履歴の全体を読む。
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Which scanners, and why these: docs/adr/0021 and docs/evidence/scanner-comparison.json.
+      # どのスキャナーを、なぜ選んだか: docs/adr/0021 と docs/evidence/scanner-comparison.json。
+      - name: Static analysis (security rules)
+        run: uv run ruff check --select S .
+      - name: Dependency scan
+        run: make scan-dependencies
+      - name: Secret scan
+        run: make scan-secrets
+      - name: Security tests (data protection, access control, leak tests, prompt injection)
+        run: uv run pytest -m security
+
+  quality-gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: riskcopilot
+          POSTGRES_USER: riskcopilot
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U riskcopilot -d riskcopilot"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          services: "false"
+      - name: Quality thresholds (recall, precision, rings, evidence, backed claims)
+        run: uv run pytest -m quality
+
+  release:
+    name: Build the release
+    # Only what passed every gate becomes a release, and only from the two release branches.
+    # すべてのゲートを通ったものだけが、リリースになる。作るのは、2つのリリース用のブランチからだけ。
+    needs: [functional-gate, security-gate, quality-gate]
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'capstone')
+    runs-on: ubuntu-latest
+    env:
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      IMAGE: riskcopilot:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.15"
-      # Tesseract reads the scanned evidence images (OCR). Without it those tests would be skipped.
-      # Tesseract は、スキャンした証拠の画像を読む（OCR）。なければ、そのテストは飛ばされてしまう。
-      - name: Install Tesseract
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
       - name: Install dependencies (exact versions from uv.lock)
         run: uv sync --frozen
-      # The event stream and the vector database, started from the same Compose definition that is used locally.
-      # (A GitHub "service" cannot pass the start command that Redpanda needs.)
-      # イベントストリームとベクトル DB。手元で使うのと同じ Compose の定義から起動する。
-      # （GitHub の "service" では、Redpanda に必要な起動コマンドを渡せない。）
-      - name: Start Redpanda and Qdrant
-        run: docker compose up -d redpanda qdrant --wait
-        env:
-          # Compose reads the whole file; this value belongs to a service that is not started here.
-          # Compose はファイル全体を読む。この値は、ここでは起動しないサービスのもの。
-          APP_DB_PASSWORD: not-used-in-ci
-      # The embedding model (66 MB) is downloaded on first use; the cache spares the download next time.
-      # embedding のモデル（66 MB）は、最初に使うときにダウンロードされる。キャッシュがあれば、次からは省ける。
-      - name: Cache the embedding model
-        uses: actions/cache@v6.1.0
+      - name: Write the release manifest
+        run: >-
+          uv run python -m riskcopilot.release build
+          --commit "$GITHUB_SHA" --image "$IMAGE"
+          --gate "functional=$RUN" --gate "security=$RUN" --gate "quality=$RUN"
+          --out release-manifest.json
+      - name: Build the image with its manifest inside
+        run: docker build --build-arg RELEASE_MANIFEST=/app/release-manifest.json -t "$IMAGE" .
+      # The image must be the release its manifest names: the same check every process makes at start.
+      # イメージは、一覧が指すリリースそのものでなければならない: どのプロセスも起動のときに行う確認と同じ。
+      - name: The image is what its manifest says
+        run: docker run --rm "$IMAGE" python -m riskcopilot.release verify /app/release-manifest.json
+      - name: Record the image
+        run: docker image inspect "$IMAGE" --format '{{.Id}}' | tee image-id.txt
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          path: .cache/embedding-models
-          key: embedding-bge-small-en-v1.5-onnx-q
-      - name: Lint
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-      - name: Tests
-        run: uv run pytest
-      - name: Requirements matrix matches the brief
-        run: uv run python scripts/check_requirements.py
+          name: release-${{ github.sha }}
+          path: |
+            release-manifest.json
+            image-id.txt

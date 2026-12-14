@@ -39,3 +39,6 @@ models/*.joblib
 
 # Private notes (never committed) / 自分用のメモ（コミットしない）
 private/
+
+# Release manifest written by CI (see riskcopilot.release) / CI が書くリリースの一覧（riskcopilot.release を参照）
+release-manifest.json

@@ -1,0 +1,25 @@
+# Secret scan of the security gate (see docs/adr/0021 and docs/evidence/scanner-comparison.json).
+# The default rules of Gitleaks, plus one rule of our own for what they missed in the comparison:
+# a password written into a file as a quoted value.
+# セキュリティのゲートの、シークレットのスキャン（docs/adr/0021 と docs/evidence/scanner-comparison.json を参照）。
+# Gitleaks の標準のルールに、比較で見落としたもののための自前のルールを1つ足す:
+# 引用符つきの値としてファイルに書かれたパスワード。
+title = "riskcopilot"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "password-assignment"
+description = "A password or secret written into a file as a quoted value"
+regex = '''(?i)\b[a-z0-9_]*(?:password|passwd|secret)[a-z0-9_]*\s*[=:]\s*["']([^"'\s]{8,})["']'''
+secretGroup = 1
+keywords = ["password", "passwd", "secret"]
+
+# Made-up values on purpose: the fixtures of the tests (card numbers, keys and passwords that the
+# protection layer must catch) and the pieces from which the scanner comparison builds its cases.
+# わざと置いた作り物の値: テストの材料（保護の層が見つけるべき、カード番号・鍵・パスワード）と、
+# スキャナーの比較が例を組み立てるための部品。
+[allowlist]
+description = "Made-up values in tests and in the scanner comparison"
+paths = ['''^tests/''', '''^scripts/scanner_comparison\.py$''']
