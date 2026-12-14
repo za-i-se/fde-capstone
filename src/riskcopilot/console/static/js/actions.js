@@ -14,8 +14,10 @@
  */
 
 import { get, newKey, post } from "./api.js";
-import { busy, facts, fill, h, message, section, table } from "./dom.js";
-import { money, plain, when, words } from "./format.js";
+import { busy, chips, facts, fill, h, lead, message, moment, section, table } from "./dom.js";
+import { money, plain, shortWhen, when, words } from "./format.js";
+import { address } from "./listing.js";
+import { referenceLink } from "./reference.js";
 
 // Which action types each permission lets a person propose (the server's table decides; this
 // one only fills the list of the form).
@@ -55,6 +57,17 @@ export function sendProposal(proposal, key) {
 }
 
 /**
+ * What an action is called. An action that takes another one back is named as that.
+ * Example: a payout hold -> "Payout hold"; its reversal -> "Reversal of payout hold".
+ *
+ * 操作の呼び名。別の操作を元に戻す操作は、そうと分かる名前にする。
+ */
+export function actionName(action) {
+  const name = words(action.action_type);
+  return action.reverses ? `Reversal of ${name.toLowerCase()}` : name;
+}
+
+/**
  * What approvals an action needs, as a sentence. Example: "2 approvals, one of them level 2".
  *
  * 操作に必要な承認を、文にする。
@@ -73,7 +86,7 @@ function needs(action) {
  * どの承認が要るか。保存された操作にも、コパイロットの下書きにも使う。
  */
 export function actionCard(action) {
-  const title = `${words(action.action_type)} on ${action.target}`;
+  const title = `${actionName(action)} on ${action.target}`;
   const status = action.status && action.status !== "not_created" ? action.status : "draft";
   const impact = Object.entries(action.impact || {}).map(([name, value]) => [words(name), plain(value)]);
   const decisions = (action.decisions || []).map((decision) =>
@@ -95,7 +108,6 @@ export function actionCard(action) {
       ["Requested by", action.requested_by],
       ["Needs", needs(action)],
       ["Basis", action.approval_basis],
-      ["Limits version", action.policy_version],
       ["Approved by", (action.approved_by || []).join(", ")],
       ["Case", action.case_id ? h("a", { href: `#cases/${action.case_id}` }, action.case_id) : null],
       ["Reverses", action.reverses ? h("a", { href: `#actions/${action.reverses}` }, action.reverses) : null],
@@ -104,12 +116,13 @@ export function actionCard(action) {
       ["Verified", when(action.verified_at)],
     ]),
     h("h5", null, "Evidence"),
-    h("ul", { class: "refs" }, (action.evidence || []).map((reference) => h("li", null, h("code", null, reference)))),
+    h("ul", { class: "refs" }, (action.evidence || []).map((reference) => h("li", null, referenceLink(reference)))),
     h("h5", null, "Impact"),
     facts(impact),
     h("h5", null, "How it is taken back"),
     h("p", null, action.rollback_plan),
     decisions.length ? [h("h5", null, "Decisions"), h("ul", null, decisions)] : null,
+    action.policy_version ? h("p", { class: "hint" }, `Approval limits in force: ${action.policy_version}.`) : null,
   );
 }
 
@@ -133,7 +146,7 @@ function waitingCard(action, reload) {
   async function decide(button, approving) {
     const path = approving ? `/api/actions/${action.action_id}/approve` : `/api/actions/${action.action_id}/reject`;
     const decided = await busy(button, status, () => post(path, { comment: comment.value }));
-    if (decided) reload(`${words(action.action_type)} on ${action.target}: ${approving ? "approval recorded" : "rejected"} (now ${decided.status}).`);
+    if (decided) reload(`${actionName(action)} on ${action.target}: ${approving ? "approval recorded" : "rejected"} (now ${decided.status}).`);
   }
 
   const approve = h("button", { type: "button", class: "primary", onclick: () => decide(approve, true) }, "Approve");
@@ -216,9 +229,9 @@ async function detail(main, me, actionId) {
           );
         },
       },
-      "Run in the simulator",
+      "Execute",
     );
-    steps.push(run);
+    steps.push(run, h("span", { class: "hint" }, "Prototype: the payment systems behind this button are simulated."));
   }
   if (proposable(me).includes(action.action_type) && action.status === "verified" && !action.reverses) {
     let key = newKey();
@@ -246,26 +259,30 @@ async function detail(main, me, actionId) {
   }
   fill(
     main,
-    h("p", null, h("a", { href: "#actions" }, "← All actions")),
+    h("p", { class: "crumb" }, h("a", { href: "#actions" }, "← Approvals")),
     actionCard(action),
     steps.length ? h("div", { class: "row" }, steps) : null,
     status,
   );
 }
 
+const STATUSES = ["proposed", "approved", "verified", "rejected", "reversed"];
+
 /**
- * The approvals screen. In: the element to draw into, the logged-in person, the rest of the address.
+ * The approvals screen. In: the element to draw into, the logged-in person, the rest of the
+ * address, the list state from the address, and a message to show on top.
  *
- * 承認の画面。入力: 描く先の要素、ログインしている人、アドレスの残りの部分。
+ * 承認の画面。入力: 描く先の要素、ログインしている人、アドレスの残りの部分、アドレスの中の一覧の状態、
+ * 上に出すメッセージ。
  */
-export async function render(main, me, [actionId] = [], note = "") {
+export async function render(main, me, [actionId] = [], params = new URLSearchParams(), note = "") {
   if (actionId) return detail(main, me, actionId);
 
   /**
    * Draw the screen again with a message on top. / メッセージを上に付けて、画面を描き直す。
    */
-  const reload = (text) => render(main, me, [], text);
-  const blocks = [note ? message("ok", note) : null];
+  const reload = (text) => render(main, me, [], params, text);
+  const blocks = [h("h2", null, "Approvals"), note ? message("ok", note) : null];
   if (me.permissions.includes("approve_single")) {
     const waiting = await get("/api/actions?waiting=true");
     blocks.push(
@@ -281,22 +298,31 @@ export async function render(main, me, [actionId] = [], note = "") {
   if (types.length) {
     blocks.push(h("details", { class: "block" }, h("summary", null, "New proposal"), proposalForm(types, reload)));
   }
-  const recent = await get("/api/actions");
+  const status = STATUSES.includes(params.get("status")) ? params.get("status") : "";
+  const listed = await get(`/api/actions?limit=200${status ? `&status=${status}` : ""}`);
   blocks.push(
     section(
-      "Latest actions",
+      "All actions",
+      h(
+        "div",
+        { class: "toolbar" },
+        chips([
+          { label: "All", href: "#actions", on: !status },
+          ...STATUSES.map((name) => ({ label: words(name), href: address("actions", params, { status: status === name ? null : name }), on: status === name })),
+        ]),
+        h("span", { class: "hint" }, `${listed.length} shown, newest first.`),
+      ),
       table(
         [
-          { title: "Action", cell: (row) => h("a", { href: `#actions/${row.action_id}` }, words(row.action_type)) },
-          { title: "Target", cell: (row) => h("code", null, row.target) },
-          { title: "Amount", class: "number", cell: (row) => money(row.amount) },
+          { title: "Action", cell: (row) => lead(h("a", { href: `#actions/${row.action_id}` }, actionName(row)), h("code", null, row.target)) },
+          { title: "Amount", class: "number strong", cell: (row) => money(row.amount) },
           { title: "Status", cell: (row) => h("span", { class: `badge status-${row.status}` }, words(row.status)) },
-          { title: "Requested by", cell: (row) => row.requested_by },
-          { title: "Approved by", cell: (row) => (row.approved_by || []).join(", ") },
-          { title: "Proposed", cell: (row) => when(row.proposed_at) },
+          { title: "Requested by", cell: (row) => h("span", { class: "person" }, row.requested_by) },
+          { title: "Approved by", cell: (row) => (row.approved_by || []).map((who) => h("span", { class: "person" }, who)) },
+          { title: "Proposed", cell: (row) => moment(shortWhen(row.proposed_at), when(row.proposed_at)) },
         ],
-        recent,
-        "No actions yet.",
+        listed,
+        "No action matches.",
       ),
     ),
   );

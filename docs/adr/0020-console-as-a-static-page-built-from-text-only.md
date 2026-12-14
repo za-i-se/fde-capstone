@@ -41,25 +41,41 @@ Everything the console shows was written by someone else: investigation notes, t
 | What | Result |
 |---|---|
 | Added dependencies and build steps | 0 and 0 (the image is unchanged except for 15 files in the package) |
-| Size of the console | 15 files, 89 kB as written (28 kB compressed); 2,125 lines with comments in two languages |
-| First load | 15 requests, all to this site, about 93 kB; page ready in 71 ms on the local machine |
+| Size of the console | 17 files, 131 kB as written (40 kB compressed); 3,064 lines with comments in two languages |
+| First load | 17 requests, all to this site, 136 kB; page ready in 24 ms on the local machine |
 | Requests to other sites | 0 (the policy would refuse them; a test fails on any outside address in the files) |
 | Walk-through in a browser, by role | fraud analyst, approver, support agent, merchant user, compliance: every step as expected ([console-browser-check.md](../evidence/console-browser-check.md)) |
 | Chat to executed action | "Place a payout hold on merchant M-20431" gave a draft (317,527.98 over 7 days, one approver); sent with a double click: one proposal; approved by another person; executed once and verified |
 | Unmask | refused for a case not assigned to the analyst (recorded); shown after the case was taken, with a count-down from 4:59; gone after leaving the screen and coming back |
 | What each role is offered | support agent: no dispute workbench, no approvals, notes hidden; merchant user: the dispute workbench with 50 disputes, all of its own merchant, another merchant's dispute refused; compliance: approvals (reading) and the audit log |
-| Tests | 9 on serving and on the content of the files (one of them runs the 18 tests of the logic in Node); 4 of the 9 fail when a script is given `innerHTML`, browser storage, a call to an unknown route and a function without a comment |
+| Tests | 9 on serving and on the content of the files (one of them runs the 26 tests of the logic in Node); 4 of the 9 fail when a script is given `innerHTML`, browser storage, a call to an unknown route and a function without a comment |
 
 A defect the real server showed and the tests had not: the log safety net removed the arguments of every log record, and the web server's formatters read them again, so each request printed a logging error instead of its access line. The server's records now keep their arguments, each redacted on its own ([log_safety.py](../../src/riskcopilot/log_safety.py)); a test formats an access line, a start-up line and a line with an email address with the server's own formatters.
+
+## Revised after the first use (2026-12-14)
+
+The first version was used by its owner the same day and found wanting: every screen was one table, nothing showed how much work was waiting, the reasons of a score were shown as codes (`M_NEW_BENEFICIARY`), and the case list showed its first 100 rows in an order nobody could change, of which 3,043 had the same score. The console was reworked. The decisions above stand (static page, text only, one caller of the API, the content policy without exceptions); these were added:
+
+- **A person sorts and filters the lists; the console does not rank for them.** A fixed "priority" was considered and dropped. Cases sort by score, alerts, amount in alerts, last alert or opening time, and filter by "in a ring", "unassigned", "mine" and "high risk"; disputes sort by urgency, deadline, amount or merchant, and filter by deadline bucket and missing evidence; actions and audit rows filter by status and outcome.
+- **Sorting, filtering and paging happen on the server.** There are 5,800 open cases; the browser gets one page of 50 and the count of what matches. Only five (cases) and four (disputes) fixed names can be sorted by: a request cannot put its own text into the query, and a test sends `sort=c.max_score;--` and gets 422.
+- **The state of a list lives in the address.** A sort header, a filter and a page link are ordinary links (`#cases?in_ring=1&sort=amount`), and the screen is drawn from the address alone, so back, reload and a copied link show the same list. [listing.js](../../src/riskcopilot/console/static/js/listing.js) holds this logic without touching the page and is tested in Node.
+- **Numbers first.** Each list has its counts on top (open, high risk, in a ring, unassigned, mine; overdue, due in 48 hours, later, evidence missing), and each count is the link to the list filtered to it. The menu at the side carries the counts that ask for attention. They come from one route (`/api/overview`) that leaves out what the person's roles do not include.
+- **The chosen row is shown next to the list**, with what it is, why it is there and the next steps, so that a person need not open a record to decide whether to open it.
+- **Codes are shown as words, and the server owns the words.** The meanings of the reason codes come from the scoring code through `/api/reference`; references (`dispute:CB-73976`) are shown by kind and ID and link to their screen; a reversal is called a reversal; the sources of a copilot statement are named after what was looked up ("Merchant profile") instead of `T1`.
+- **The copilot is a panel at the side of every screen**, not a screen of its own. It can be opened about the case or dispute on screen, stays while the person moves between screens, and is emptied on logout.
+- **Score bars are drawn with SVG attributes**, because a width set through an inline style would need an exception in the content policy.
+
+Checked again in a browser afterwards: [console-browser-check.md](../evidence/console-browser-check.md).
 
 ## Trade-offs
 
 - **Not compared with a framework by building both.** The numbers above are for this console only. The choice rests on having nothing to build, nothing from outside, and one place that decides access.
 - **The screens are checked by hand in a browser, not by an automated browser test.** The tests cover serving, the rules for the files, and the logic. A screen that is drawn wrong is found by the walk-through, not by CI.
 - **The page builds its elements itself**, so there is more code per screen than a framework would need, and the look is plain. The console is in English.
+- **The score at the top of the case list is the same for thousands of cases.** The fraud in the public dataset this prototype is built on has one regular shape, so the model is certain about it (and right: 829 of 829 in the test part). Sorting and filtering let a person choose an order; they do not make the score more informative.
 - **The ring graph uses a fixed layout** (links inside, customers around them, at most 60 customers). For a ring where every customer shares the same links, the lines cross heavily; selecting a link shows its lines only.
 - **Timers stop when the browser suspends the page**, so a clear value can stay in a suspended tab past five minutes; it is removed when the tab runs again. The server never re-sends it.
-- **The files are not compressed or cached** (`Cache-Control: no-store` on everything). That is about 93 kB per load, acceptable on an internal network; a deployment behind a gateway would cache the static files by version.
+- **The files are not compressed or cached** (`Cache-Control: no-store` on everything). That is 136 kB per load, acceptable on an internal network; a deployment behind a gateway would cache the static files by version.
 - **A browser extension, or a person with the developer tools, sees what the person may see.** The console cannot protect a value from the person it was shown to; the audit row is the control there.
 
 ## Where in the code
@@ -68,9 +84,11 @@ A defect the real server showed and the tests had not: the log safety net remove
 - [src/riskcopilot/console/static/js/app.js](../../src/riskcopilot/console/static/js/app.js): login, navigation, which screens are offered
 - [src/riskcopilot/console/static/js/api.js](../../src/riskcopilot/console/static/js/api.js): the only caller of the API; the console header; idempotency keys
 - [src/riskcopilot/console/static/js/dom.js](../../src/riskcopilot/console/static/js/dom.js): elements from text only
+- [src/riskcopilot/console/static/js/listing.js](../../src/riskcopilot/console/static/js/listing.js): the state of a list in the address; [reference.js](../../src/riskcopilot/console/static/js/reference.js): codes as words
+- [src/riskcopilot/access/views.py](../../src/riskcopilot/access/views.py): `list_cases`, `case_summary`, `dispute_queue`, `dispute_summary`, `overview` (sorting, filters, counts)
 - [src/riskcopilot/console/static/js/unmask.js](../../src/riskcopilot/console/static/js/unmask.js): `tokenChip`, `hideAll`
 - [src/riskcopilot/console/static/js/cases.js](../../src/riskcopilot/console/static/js/cases.js), [rings.js](../../src/riskcopilot/console/static/js/rings.js), [ring_layout.js](../../src/riskcopilot/console/static/js/ring_layout.js), [disputes.js](../../src/riskcopilot/console/static/js/disputes.js), [actions.js](../../src/riskcopilot/console/static/js/actions.js), [chat.js](../../src/riskcopilot/console/static/js/chat.js), [audit.js](../../src/riskcopilot/console/static/js/audit.js): the screens
 - [src/riskcopilot/api/main.py](../../src/riskcopilot/api/main.py): `/`, `/static`, the content security policy
 - [src/riskcopilot/log_safety.py](../../src/riskcopilot/log_safety.py): the web server's log records
 - [tests/console/test_console.py](../../tests/console/test_console.py): serving, the rules for the files, the routes the console calls
-- [tests/console/](../../tests/console/): `format.test.mjs`, `ring_layout.test.mjs`, `api.test.mjs`
+- [tests/console/](../../tests/console/): `format.test.mjs`, `listing.test.mjs`, `ring_layout.test.mjs`, `api.test.mjs`

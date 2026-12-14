@@ -89,3 +89,78 @@ export function remainingMs(expiresAt, now, limitMs = 5 * 60 * 1000) {
   if (Number.isNaN(until)) return limitMs;
   return Math.max(0, Math.min(until, limitMs));
 }
+
+/**
+ * A count with digit grouping. Example: 5800 -> "5,800"; null -> "".
+ *
+ * 件数を、桁区切りつきで。
+ */
+export function count(value) {
+  return value === null || value === undefined ? "" : Number(value).toLocaleString("en-US");
+}
+
+// The kinds of record a reference can point to, and the screen that shows each (if any).
+// 参照が指せる記録の種類と、それを見せる画面（あれば）。
+const REFERENCE_KINDS = {
+  policy: ["Policy", null],
+  dispute: ["Dispute", "disputes"],
+  case: ["Case", "cases"],
+  ring: ["Fraud ring", "rings"],
+  action: ["Action", "actions"],
+  evidence: ["Evidence document", null],
+  complaint: ["Complaint", null],
+  record: ["Our record", null],
+  note: ["Investigation note", null],
+};
+
+/**
+ * A reference as a person reads it, and the address of its screen when there is one.
+ * Example: "dispute:CB-73976" -> {text: "Dispute CB-73976", href: "#disputes/CB-73976"};
+ *          "policy:POL-004" -> {text: "Policy POL-004", href: null}; "x" -> {text: "x", href: null}.
+ *
+ * 参照を、人が読む形にする。画面があれば、そのアドレスも返す。
+ */
+export function describeReference(reference) {
+  const text = String(reference ?? "");
+  const cut = text.indexOf(":");
+  const kind = REFERENCE_KINDS[text.slice(0, cut)];
+  if (cut < 1 || !kind) return { text, href: null };
+  const id = text.slice(cut + 1);
+  return { text: `${kind[0]} ${id}`, href: kind[1] ? `#${kind[1]}/${encodeURIComponent(id)}` : null };
+}
+
+/**
+ * A line of an action's history as a sentence.
+ * Example: "block_card on PAN_7jyo: verified" -> "Block card on PAN_7jyo — verified"; other text stays.
+ *
+ * 操作の履歴の1行を、文にする。
+ */
+export function eventText(summary) {
+  const found = /^([a-z_]+) on (\S+): ([a-z_]+)$/.exec(String(summary ?? ""));
+  return found ? `${words(found[1])} on ${found[2]} — ${words(found[3]).toLowerCase()}` : String(summary ?? "");
+}
+
+/**
+ * The share of a score as a whole number of hundredths, for drawing a bar. Example: 0.7234 -> 72; 1.2 -> 100.
+ *
+ * スコアを、棒を描くための 0〜100 の整数にする。
+ */
+export function percent(value) {
+  const share = Math.round(Number(value) * 100);
+  return Number.isFinite(share) ? Math.max(0, Math.min(100, share)) : 0;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * A moment in a short form for a list, in UTC. Example: "2026-12-01T23:37:38Z" -> "1 Dec, 23:37"; null -> "".
+ *
+ * 一覧のための、時点の短い書き方。UTC。
+ */
+export function shortWhen(iso) {
+  if (!iso) return "";
+  const moment = new Date(iso);
+  if (Number.isNaN(moment.getTime())) return String(iso);
+  const time = moment.toISOString().slice(11, 16);
+  return `${moment.getUTCDate()} ${MONTHS[moment.getUTCMonth()]}, ${time}`;
+}

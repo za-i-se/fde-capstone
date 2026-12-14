@@ -1,11 +1,12 @@
 /**
- * The start of the console: login, the frame with the navigation, and which screen is on.
+ * The start of the console: login, the frame (menu at the side, the screen, the copilot panel),
+ * and which screen is on.
  *
  * Which screens a person gets follows from `/api/me` (the permissions of their roles at this
  * moment). That only decides what is offered: every screen reads through the API, and the API
  * checks the person again at every call.
  *
- * コンソールの入口: ログイン、ナビゲーションつきの枠、どの画面を出しているか。
+ * コンソールの入口: ログイン、枠（横のメニュー、画面、コパイロットの欄）、どの画面を出しているか。
  *
  * どの画面を出すかは、`/api/me`（その時点の役割が許していること）から決める。これは、何を並べるかを決めるだけ:
  * どの画面も API を通して読み、API は、呼び出しのたびに、その人をもう一度確かめる。
@@ -17,18 +18,28 @@ import * as audit from "./audit.js";
 import * as cases from "./cases.js";
 import * as chat from "./chat.js";
 import * as disputes from "./disputes.js";
-import { busy, fill, h, message } from "./dom.js";
+import { busy, fill, h, icon, message } from "./dom.js";
+import { count, words } from "./format.js";
+import { parseAddress } from "./listing.js";
+import * as reference from "./reference.js";
 import * as rings from "./rings.js";
 import { hideAll } from "./unmask.js";
 
-// A screen is offered when the person holds one of the permissions in `needs`.
-// 画面は、本人が `needs` の権限のどれかを持っているときに出す。
+// A screen is offered when the person holds one of the permissions in `needs`. `badge` picks the
+// number shown next to it from the overview, with a tone when the number asks for attention.
+// 画面は、本人が `needs` の権限のどれかを持っているときに出す。`badge` は、横に出す数字を概要から選ぶ
+// （注意が要る数字には、色を付ける）。
 const SCREENS = [
-  { id: "cases", title: "Case queue", needs: ["read_cases"], render: cases.render },
+  { id: "cases", title: "Cases", needs: ["read_cases"], render: cases.render, badge: (o) => (o.cases ? [o.cases.open, ""] : null) },
   { id: "rings", title: "Fraud rings", needs: ["read_cases"], render: rings.render },
-  { id: "disputes", title: "Dispute workbench", needs: ["read_disputes", "read_own_merchant"], render: disputes.render },
-  { id: "actions", title: "Approvals", needs: ["read_actions"], render: actions.render },
-  { id: "chat", title: "Copilot", needs: ["use_copilot"], render: chat.render },
+  {
+    id: "disputes",
+    title: "Disputes",
+    needs: ["read_disputes", "read_own_merchant"],
+    render: disputes.render,
+    badge: (o) => (o.disputes ? [o.disputes.overdue + o.disputes.due_soon, "bad"] : null),
+  },
+  { id: "actions", title: "Approvals", needs: ["read_actions"], render: actions.render, badge: (o) => (o.waiting ? [o.waiting, "warn"] : null) },
   { id: "audit", title: "Audit log", needs: ["read_audit_log"], render: audit.render },
 ];
 
@@ -37,7 +48,7 @@ let me = null;
 let drawing = 0;
 
 /**
- * The screens this person is offered. Example: a merchant user -> only the dispute workbench.
+ * The screens this person is offered. Example: a merchant user -> only the disputes.
  *
  * この人に出す画面。
  */
@@ -53,7 +64,8 @@ function offered() {
 function showLogin(note = "") {
   me = null;
   hideAll();
-  chat.forget();
+  chat.unmount();
+  reference.clear();
   const user = h("input", { type: "text", required: true, maxlength: 64, autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
   const password = h("input", { type: "password", required: true, maxlength: 256, autocomplete: "current-password" });
   const enter = h("button", { type: "submit", class: "primary" }, "Log in");
@@ -63,8 +75,8 @@ function showLogin(note = "") {
     h(
       "main",
       { class: "login" },
-      h("h1", null, "Risk Operations Console"),
-      h("p", { class: "hint" }, "Payment fraud and dispute operations. Prototype with synthetic data."),
+      h("h1", null, "Risk operations"),
+      h("p", { class: "hint" }, "Payment fraud and disputes. Prototype with synthetic data."),
       note ? message("hint", note) : null,
       h(
         "form",
@@ -88,21 +100,53 @@ function showLogin(note = "") {
 }
 
 /**
- * Draw the screen named by the address (#cases/18321 -> the cases screen with ["18321"]).
- * Clear values that are on screen are removed first. An answer that arrives after the person
- * moved on is ignored.
+ * Fetch the numbers next to the menu and write them. A failure leaves the menu without numbers.
  *
- * アドレスが指す画面を描く（#cases/18321 → ケースの画面に ["18321"]）。
+ * メニューの横の数字を取ってきて、書く。失敗したら、数字なしのメニューのままにする。
+ */
+async function refreshBadges() {
+  let overview;
+  try {
+    overview = await get("/api/overview");
+  } catch {
+    return;
+  }
+  if (!me) return;
+  for (const screen of offered()) {
+    const holder = document.getElementById(`badge-${screen.id}`);
+    const badge = screen.badge ? screen.badge(overview) : null;
+    if (!holder) continue;
+    if (badge && badge[0] > 0) {
+      fill(holder, count(badge[0]));
+      holder.setAttribute("class", `nav-count ${badge[1]}`);
+    } else {
+      fill(holder);
+    }
+  }
+}
+
+/**
+ * Draw the screen named by the address (#cases/18321 -> the cases screen with ["18321"];
+ * #cases?sort=amount -> the case list sorted by amount). Clear values on screen are removed
+ * first. An answer that arrives after the person moved on is ignored.
+ *
+ * アドレスが指す画面を描く（#cases/18321 → ケースの画面に ["18321"]、#cases?sort=amount → 金額順の一覧）。
  * 画面に出ている平文の値は、先に取り除く。本人がほかの画面に移ったあとで届いた答えは、無視する。
  */
 async function route() {
   if (!me) return;
   hideAll();
   const screens = offered();
-  const [id, ...rest] = decodeURIComponent(location.hash.replace(/^#/, "")).split("/");
+  const { id, rest, params } = parseAddress(location.hash);
+  if (id === "chat") {
+    // An address of the copilot (from a link or an earlier version) opens the panel instead.
+    // コパイロットのアドレス（リンクや、以前の版のもの）は、代わりに欄を開く。
+    chat.open(rest[0] || undefined);
+    history.replaceState(null, "", `#${screens.length ? screens[0].id : ""}`);
+  }
   const screen = screens.find((candidate) => candidate.id === id) || screens[0];
   const main = document.getElementById("screen");
-  for (const link of document.querySelectorAll("nav a")) {
+  for (const link of document.querySelectorAll("nav.menu a")) {
     if (screen && link.getAttribute("href") === `#${screen.id}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -110,11 +154,12 @@ async function route() {
     fill(main, message("hint", "No screen of this console belongs to your role."));
     return;
   }
+  refreshBadges();
   const turn = ++drawing;
-  const holder = h("div");
-  fill(main, message("hint", "Loading…"));
+  const holder = h("div", { class: "screen-body" });
+  if (!main.firstChild) fill(main, message("hint", "Loading…"));
   try {
-    await screen.render(holder, me, rest);
+    await screen.render(holder, me, rest, params);
     if (turn === drawing) fill(main, holder);
   } catch (error) {
     if (turn === drawing && me) fill(main, message("error", error.message));
@@ -129,7 +174,7 @@ async function route() {
 async function logout(button, status) {
   const done = await busy(button, status, () => post("/api/logout"));
   if (done === undefined) return;
-  location.hash = "";
+  history.replaceState(null, "", "#");
   showLogin("You are logged out.");
 }
 
@@ -147,18 +192,43 @@ async function start() {
     if (error.status !== 401) showLogin(error.message);
     return;
   }
+  await reference.load();
   const status = h("span", { class: "inline-status" });
-  const leave = h("button", { type: "button", class: "small", onclick: () => logout(leave, status) }, "Log out");
+  const leave = h("button", { type: "button", class: "nav-item plain", onclick: () => logout(leave, status) }, icon("logout"), "Log out");
+  const drawer = h("aside", { id: "copilot", class: "drawer", hidden: true, "aria-label": "Copilot" });
+  chat.mount(drawer, me);
+  const ask = chat.available()
+    ? h("button", { type: "button", class: "nav-item plain", onclick: () => chat.toggle() }, icon("copilot"), "Copilot")
+    : null;
   fill(
     root,
     h(
-      "header",
-      { class: "top" },
-      h("strong", null, "Risk Operations Console"),
-      h("nav", { "aria-label": "Screens" }, offered().map((screen) => h("a", { href: `#${screen.id}` }, screen.title))),
-      h("span", { class: "who" }, `${me.display_name} (${me.roles.join(", ")})${me.merchant_id ? ` — ${me.merchant_id}` : ""}`, status, leave),
+      "div",
+      { class: "shell" },
+      h(
+        "aside",
+        { class: "side" },
+        h("div", { class: "brand" }, "Risk operations"),
+        h(
+          "nav",
+          { class: "menu", "aria-label": "Screens" },
+          offered().map((screen) =>
+            h("a", { class: "nav-item", href: `#${screen.id}` }, icon(screen.id), h("span", { class: "nav-title" }, screen.title), h("span", { id: `badge-${screen.id}`, class: "nav-count" })),
+          ),
+        ),
+        ask,
+        h(
+          "div",
+          { class: "who" },
+          h("strong", null, me.display_name),
+          h("span", { class: "hint" }, `${me.roles.map(words).join(", ")}${me.merchant_id ? ` · ${me.merchant_id}` : ""}`),
+          leave,
+          status,
+        ),
+      ),
+      h("main", { id: "screen" }),
+      drawer,
     ),
-    h("main", { id: "screen" }),
   );
   route();
 }

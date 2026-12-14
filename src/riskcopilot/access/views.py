@@ -26,13 +26,14 @@ from psycopg.rows import dict_row
 from riskcopilot.access import notes, scoped
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
+    APPROVE_SINGLE,
     PROPOSE_REPRESENTMENT,
     READ_CASES,
     READ_DISPUTES,
     READ_RESTRICTED_NOTES,
     READ_TRANSACTIONS,
 )
-from riskcopilot.disputes.deadlines import at_risk, work_queue
+from riskcopilot.disputes.deadlines import work_queue
 from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.disputes.evidence import assemble
 from riskcopilot.llm.gateway import LlmGateway
@@ -59,21 +60,119 @@ def _rows(connection: psycopg.Connection, query: str, parameters: tuple = ()) ->
 # --- cases / ケース ---
 
 
-def list_cases(
-    connection: psycopg.Connection, access: Access, user_id: str, limit: int = 50, mine: bool = False
-) -> list[dict]:
-    """The open cases, highest score first; with `mine`, only those assigned to this person.
+# What the case list can be sorted by, and the column behind each name. Only these names reach
+# the query, so a request can never put its own text into the ORDER BY.
+# ケースの一覧を並べ替えられる項目と、その裏の列。問い合わせに入るのは、この名前だけ。
+# だから、リクエストが自分の文字列を ORDER BY に入れることはできない。
+CASE_SORTS = {
+    "score": "c.max_score",
+    "alerts": "c.alerts",
+    "amount": "alert_amount",
+    "last_alert": "c.last_alert_at",
+    "opened": "c.opened_at",
+}
+_CASE_FILTER = (
+    "c.status = 'open' AND (NOT %(mine)s OR c.assigned_to = %(user)s) "
+    "AND (NOT %(in_ring)s OR c.ring_id IS NOT NULL) AND (NOT %(unassigned)s OR c.assigned_to IS NULL) "
+    "AND (NOT %(high)s OR EXISTS (SELECT 1 FROM alerts h WHERE h.case_id = c.case_id AND h.band = 'high'))"
+)
 
-    開いているケースを、スコアの高い順に返す。`mine` を付けると、この人が担当するものだけ。
+
+def list_cases(
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    limit: int = 50,
+    mine: bool = False,
+    *,
+    sort: str = "score",
+    descending: bool = True,
+    in_ring: bool = False,
+    unassigned: bool = False,
+    high: bool = False,
+    offset: int = 0,
+) -> list[dict]:
+    """The open cases, sorted and filtered as the person asked; by default the highest score first.
+
+    In: how many and from which position; what to sort by (a name of `CASE_SORTS`) and in which
+    direction; filters: only mine, only cases in a ring, only unassigned ones, only cases with a
+    high-band alert. Out: the cases, each with the total amount of its alerted transactions
+    (`alert_amount`) and up to three reason codes (`reasons`): rules that fired first, then the
+    most frequent ones; the code that only names the type of transaction is left out.
+    Example: sort="amount", in_ring=True -> the ring cases with the most money at stake first.
+
+    開いているケースを、本人が頼んだとおりに並べ、絞り込んで返す。既定は、スコアの高い順。
+
+    入力: 件数と開始位置、並べ替えの項目（`CASE_SORTS` の名前）と向き、絞り込み（自分の担当だけ、
+    不正グループに属するものだけ、担当がいないものだけ、high のアラートがあるものだけ）。
+    出力: ケース。それぞれに、アラートが出た取引の金額の合計（`alert_amount`）と、
+    理由コードを 3 つまで（`reasons`）付ける: 当たったルールが先、そのあとは多い順。
+    取引の種類を言うだけのコードは、入れない。
     """
     access.require(connection, user_id, READ_CASES, "cases")
-    return _rows(
-        connection,
-        "SELECT case_id, customer_ref, status, opened_at, last_alert_at, alerts, max_score, ring_id, "
-        "assigned_to FROM cases WHERE status = 'open' AND (NOT %s OR assigned_to = %s) "
-        "ORDER BY max_score DESC, last_alert_at DESC, case_id LIMIT %s",
-        (mine, user_id, limit),
+    if sort not in CASE_SORTS:
+        raise ValueError(f"unknown sort {sort!r}")
+    direction = "DESC" if descending else "ASC"
+    # The only parts of this text that vary are `_CASE_FILTER` (fixed) and a column of `CASE_SORTS`.
+    # この文の中で変わるのは、`_CASE_FILTER`（固定の文）と、`CASE_SORTS` の列の名前だけ。
+    query = (
+        "SELECT c.case_id, c.customer_ref, c.status, c.opened_at, c.last_alert_at, "  # noqa: S608
+        "c.alerts, c.max_score, "
+        "c.ring_id, c.assigned_to, coalesce(s.amount, 0) AS alert_amount, "
+        "(SELECT coalesce(array_agg(code ORDER BY rule DESC, n DESC, code), '{}') FROM ("
+        " SELECT r AS code, count(*) AS n, r LIKE 'R\\_%%' AS rule FROM alerts a, unnest(a.reason_codes) r "
+        " WHERE a.case_id = c.case_id AND r <> 'M_TRANSACTION_TYPE' "
+        " GROUP BY r ORDER BY rule DESC, n DESC, r LIMIT 3) top) AS reasons "
+        "FROM cases c LEFT JOIN (SELECT a.case_id, sum(t.amount) AS amount FROM alerts a "
+        " JOIN transactions t USING (txn_id) GROUP BY a.case_id) s USING (case_id) "
+        f"WHERE {_CASE_FILTER} "
+        f"ORDER BY {CASE_SORTS[sort]} {direction}, c.max_score DESC, c.last_alert_at DESC, c.case_id "
+        "LIMIT %(limit)s OFFSET %(offset)s"
     )
+    with connection.cursor(row_factory=dict_row) as cursor:
+        return cursor.execute(
+            query,
+            {
+                "mine": mine, "user": user_id, "in_ring": in_ring, "unassigned": unassigned, "high": high,
+                "limit": limit, "offset": offset,
+            },
+        ).fetchall()  # fmt: skip
+
+
+def case_summary(
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    *,
+    mine: bool = False,
+    in_ring: bool = False,
+    unassigned: bool = False,
+    high: bool = False,
+) -> dict:
+    """How many open cases there are: in all, by kind, and matching the given filters.
+
+    Out: {"open", "high", "in_ring", "unassigned", "mine", "matching"}. `matching` is the size of
+    the list that `list_cases` pages through with the same filters.
+
+    開いているケースの件数: 全体、種類ごと、そして、渡された絞り込みに合うもの。
+    `matching` は、同じ絞り込みで `list_cases` がページに分けて返す一覧の、全体の件数。
+    """
+    access.require(connection, user_id, READ_CASES, "cases")
+    # The only inserted part is the fixed text of `_CASE_FILTER`.
+    # 差し込まれるのは、`_CASE_FILTER` の固定の文だけ。
+    query = (
+        "SELECT count(*) AS open, "  # noqa: S608
+        "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM alerts h WHERE h.case_id = c.case_id "
+        "                               AND h.band = 'high')) AS high, "
+        "count(*) FILTER (WHERE c.ring_id IS NOT NULL) AS in_ring, "
+        "count(*) FILTER (WHERE c.assigned_to IS NULL) AS unassigned, "
+        "count(*) FILTER (WHERE c.assigned_to = %(user)s) AS mine, "
+        f"count(*) FILTER (WHERE {_CASE_FILTER}) AS matching "
+        "FROM cases c WHERE c.status = 'open'"
+    )
+    parameters = {"mine": mine, "user": user_id, "in_ring": in_ring, "unassigned": unassigned, "high": high}
+    with connection.cursor(row_factory=dict_row) as cursor:
+        return cursor.execute(query, parameters).fetchone()
 
 
 def get_case(connection: psycopg.Connection, access: Access, user_id: str, case_id: int) -> dict:
@@ -193,24 +292,117 @@ def get_ring(connection: psycopg.Connection, access: Access, user_id: str, ring_
 # --- disputes / 異議 ---
 
 
+# What the dispute queue can be sorted by. "urgency" is the order of `work_queue`: overdue first,
+# then by deadline.
+# 異議の一覧を並べ替えられる項目。"urgency" は `work_queue` の順（期限切れが先、そのあと期限の近い順）。
+DISPUTE_SORTS = ("urgency", "due", "amount", "merchant")
+DISPUTE_BUCKETS = ("overdue", "due_soon", "later")
+
+
+def _queue(connection: psycopg.Connection, now: datetime, bucket: str | None, incomplete: bool) -> list:
+    """The open disputes in urgency order, narrowed to a bucket and to those with missing evidence.
+
+    開いている異議を、急ぐ順に。区分と、証拠が足りないものに絞る。
+    """
+    return [
+        item
+        for item in work_queue(connection, now)
+        if (bucket is None or item.bucket == bucket) and (not incomplete or not item.evidence_complete)
+    ]
+
+
 def dispute_queue(
-    connection: psycopg.Connection, access: Access, user_id: str, now: datetime, only_at_risk: bool = False
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    now: datetime,
+    only_at_risk: bool = False,
+    *,
+    sort: str = "urgency",
+    descending: bool = False,
+    bucket: str | None = None,
+    incomplete: bool = False,
 ) -> list[dict]:
-    """The open disputes, most urgent first; with `only_at_risk`, those overdue or due within 48 hours.
+    """The open disputes, sorted and filtered as asked; by default the most urgent first.
 
-    A merchant user gets the disputes of their own merchant instead (without deadlines buckets).
+    In: the moment to treat as now; `only_at_risk` for those overdue or due within 48 hours; what
+    to sort by (a name of `DISPUTE_SORTS`) and the direction; a bucket ("overdue", "due_soon",
+    "later"); `incomplete` for those with required evidence missing.
+    A merchant user gets the disputes of their own merchant instead (without deadline buckets).
 
-    開いている異議を、急ぐものから返す。
+    開いている異議を、頼まれたとおりに並べ、絞り込んで返す。既定は、急ぐものから。
     `only_at_risk` を付けると、期限切れか、48 時間以内に期限が来るものだけ。
     加盟店ユーザーには、代わりに、自分の加盟店の異議を返す。
     """
     if not access.actor(connection, user_id).may(READ_DISPUTES):
         return scoped.list_disputes(connection, access, user_id)
-    items = at_risk(connection, now) if only_at_risk else work_queue(connection, now)
+    if sort not in DISPUTE_SORTS or (bucket is not None and bucket not in DISPUTE_BUCKETS):
+        raise ValueError("unknown sort or bucket")
+    items = _queue(connection, now, bucket, incomplete)
+    if only_at_risk:
+        items = [item for item in items if item.bucket != "later"]
+    keys = {"due": lambda i: i.due_at, "amount": lambda i: i.amount, "merchant": lambda i: i.merchant_id}
+    if sort in keys:
+        items = sorted(items, key=keys[sort], reverse=descending)
+    elif descending:
+        items = items[::-1]
     return [
         asdict(item) | {"evidence_complete": item.evidence_complete, "hours_left": round(item.hours_left, 1)}
         for item in items
     ]
+
+
+def dispute_summary(
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    now: datetime,
+    *,
+    bucket: str | None = None,
+    incomplete: bool = False,
+) -> dict:
+    """How many open disputes there are: in all, by deadline bucket, with missing evidence, and matching.
+
+    Out: {"open", "overdue", "due_soon", "later", "incomplete", "matching"}.
+
+    開いている異議の件数: 全体、期限の区分ごと、証拠が足りないもの、絞り込みに合うもの。
+    """
+    access.require(connection, user_id, READ_DISPUTES, "disputes")
+    everything = work_queue(connection, now)
+    counts = {name: sum(1 for item in everything if item.bucket == name) for name in DISPUTE_BUCKETS}
+    return {
+        "open": len(everything),
+        **counts,
+        "incomplete": sum(1 for item in everything if not item.evidence_complete),
+        "matching": len(_queue(connection, now, bucket, incomplete)),
+    }
+
+
+def overview(connection: psycopg.Connection, access: Access, user_id: str, now: datetime) -> dict:
+    """The few numbers the console shows next to its menu: only those this person may see.
+
+    Nothing is refused or recorded here: a part the person's roles do not include is left out.
+    Out: {"cases": {...}} for those who read cases, {"disputes": {...}} for those who read
+    disputes, {"waiting": n} for approvers.
+
+    コンソールがメニューの横に出す、少しの数字。その人に見えるものだけ。
+    ここでは、断りも記録もしない: 役割に含まれない部分は、入れないだけ。
+    """
+    actor = access.actor(connection, user_id)
+    numbers: dict = {}
+    if actor.may(READ_CASES):
+        numbers["cases"] = case_summary(connection, access, user_id)
+    if actor.may(READ_DISPUTES):
+        numbers["disputes"] = dispute_summary(connection, access, user_id, now)
+    if actor.may(APPROVE_SINGLE):
+        waiting = connection.execute(
+            "SELECT count(*) FROM actions a WHERE a.status = 'proposed' AND a.requested_by <> %s "
+            "AND NOT EXISTS (SELECT 1 FROM action_approvals d WHERE d.action_id = a.action_id "
+            "                AND d.approver = %s)",
+            (user_id, user_id),
+        ).fetchone()[0]
+        numbers["waiting"] = waiting
+    return numbers
 
 
 def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, dispute_id: str) -> dict:

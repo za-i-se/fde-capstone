@@ -16,16 +16,26 @@ API のルート。どのルートも、3つのことだけをする:
 """
 
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 
 from riskcopilot.access import notes, sessions, unmask, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
-from riskcopilot.api.schemas import ChatIn, DecideIn, LoginIn, NoteIn, ProposeIn, ReverseIn, UnmaskIn
+from riskcopilot.api.schemas import (
+    ActionType,
+    ChatIn,
+    DecideIn,
+    LoginIn,
+    NoteIn,
+    ProposeIn,
+    ReverseIn,
+    UnmaskIn,
+)
 from riskcopilot.api.services import Services
 from riskcopilot.copilot import memory
+from riskcopilot.scoring.scorer import REASONS
 
 COOKIE = "rc_session"
 CONSOLE_HEADER = "riskcopilot-console"
@@ -127,7 +137,28 @@ def me(user_id: User, connection: Db, services: Shared) -> dict:
     }
 
 
+@router.get("/overview")
+def overview(user_id: User, connection: Db, services: Shared) -> dict:
+    """The numbers next to the console's menu, as far as this person may see them.
+
+    コンソールのメニューの横に出す数字。その人に見える範囲で。
+    """
+    return views.overview(connection, services.access, user_id, services.now())
+
+
+@router.get("/reference")
+def reference(user_id: User) -> dict:
+    """What the codes on screen mean, in words: the reasons behind a risk score.
+
+    画面に出るコードの意味を、言葉で: リスクスコアの理由。
+    """
+    return {"reasons": REASONS}
+
+
 # --- cases and rings / ケースと不正グループ ---
+
+
+CaseSort = Literal["score", "alerts", "amount", "last_alert", "opened"]
 
 
 @router.get("/cases")
@@ -136,10 +167,38 @@ def cases(
     connection: Db,
     services: Shared,
     mine: bool = False,
+    in_ring: bool = False,
+    unassigned: bool = False,
+    high: bool = False,
+    sort: CaseSort = "score",
+    order: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> list[dict]:
-    """The case queue. / ケースのキュー。"""
-    return views.list_cases(connection, services.access, user_id, limit, mine)
+    """The open cases, sorted and filtered as asked. / 開いているケース。頼まれたとおりに並べ、絞り込む。"""
+    return views.list_cases(
+        connection, services.access, user_id, limit, mine, sort=sort, descending=order == "desc",
+        in_ring=in_ring, unassigned=unassigned, high=high, offset=offset,
+    )  # fmt: skip
+
+
+@router.get("/cases/summary")
+def cases_summary(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    mine: bool = False,
+    in_ring: bool = False,
+    unassigned: bool = False,
+    high: bool = False,
+) -> dict:
+    """How many open cases there are, by kind and matching the filters.
+
+    開いているケースの件数。種類ごとと、絞り込みに合うもの。
+    """
+    return views.case_summary(
+        connection, services.access, user_id, mine=mine, in_ring=in_ring, unassigned=unassigned, high=high
+    )
 
 
 @router.get("/cases/{case_id}")
@@ -182,19 +241,52 @@ def ring(ring_id: str, user_id: User, connection: Db, services: Shared) -> dict:
 # --- disputes and merchants / 異議と加盟店 ---
 
 
+DisputeSort = Literal["urgency", "due", "amount", "merchant"]
+DisputeBucket = Literal["overdue", "due_soon", "later"]
+
+
 @router.get("/disputes")
 def disputes(
     user_id: User,
     connection: Db,
     services: Shared,
     at_risk: bool = False,
+    incomplete: bool = False,
+    bucket: DisputeBucket | None = None,
+    sort: DisputeSort = "urgency",
+    order: Literal["asc", "desc"] = "asc",
     limit: Annotated[int, Query(ge=1, le=2000)] = 200,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> list[dict]:
-    """The dispute queue, most urgent first; with `at_risk`, what is overdue or due within 48 hours.
+    """The dispute queue, sorted and filtered as asked.
 
-    異議のキュー。急ぐものから。`at_risk` を付けると、期限切れか、48 時間以内に期限が来るもの。
+    With `at_risk`, what is overdue or due within 48 hours.
+
+    異議のキュー。頼まれたとおりに並べ、絞り込む。
+    `at_risk` を付けると、期限切れか、48 時間以内に期限が来るもの。
     """
-    return views.dispute_queue(connection, services.access, user_id, services.now(), at_risk)[:limit]
+    found = views.dispute_queue(
+        connection, services.access, user_id, services.now(), at_risk, sort=sort,
+        descending=order == "desc", bucket=bucket, incomplete=incomplete,
+    )  # fmt: skip
+    return found[offset : offset + limit]
+
+
+@router.get("/disputes/summary")
+def disputes_summary(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    incomplete: bool = False,
+    bucket: DisputeBucket | None = None,
+) -> dict:
+    """How many open disputes there are, by deadline and matching the filters.
+
+    開いている異議の件数。期限の区分ごとと、絞り込みに合うもの。
+    """
+    return views.dispute_summary(
+        connection, services.access, user_id, services.now(), bucket=bucket, incomplete=incomplete
+    )
 
 
 @router.get("/disputes/{dispute_id}")
@@ -224,15 +316,26 @@ def merchant(merchant_id: str, user_id: User, connection: Db, services: Shared) 
 IdempotencyKey = Annotated[str | None, Header(min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_\-]+$")]
 
 
-@router.get("/actions")
-def actions(user_id: User, connection: Db, services: Shared, waiting: bool = False) -> list[dict]:
-    """The latest actions; with `waiting`, the approval queue of this approver.
+ActionStatus = Literal["proposed", "approved", "executed", "verified", "rejected", "reversed"]
 
-    最近の操作。`waiting` を付けると、この承認者の承認キュー。
+
+@router.get("/actions")
+def actions(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    waiting: bool = False,
+    status: ActionStatus | None = None,
+    action_type: ActionType | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[dict]:
+    """The latest actions, by status or type if asked; with `waiting`, the approval queue of this approver.
+
+    最近の操作。頼まれれば、状態や種類で絞る。`waiting` を付けると、この承認者の承認キュー。
     """
     if waiting:
         return services.workflow.waiting_for(connection, user_id)
-    return services.workflow.recent(connection, user_id, limit=50)
+    return services.workflow.recent(connection, user_id, limit, status=status, action_type=action_type)
 
 
 @router.get("/actions/{action_id}")
@@ -347,7 +450,11 @@ def reveal(body: UnmaskIn, user_id: User, services: Shared) -> dict:
 
 @router.get("/audit")
 def audit_log(
-    user_id: User, connection: Db, services: Shared, limit: Annotated[int, Query(ge=1, le=500)] = 100
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    outcome: Literal["done", "denied", "failed"] | None = None,
 ) -> list[dict]:
     """The latest audit rows, newest first, for compliance.
 
@@ -356,8 +463,8 @@ def audit_log(
     services.access.require(connection, user_id, READ_AUDIT_LOG, "audit_log")
     rows = connection.execute(
         "SELECT entry_id, occurred_at, actor, action, outcome, resource, amount, reason, detail "
-        "FROM audit_log ORDER BY entry_id DESC LIMIT %s",
-        (limit,),
+        "FROM audit_log WHERE (%s::text IS NULL OR outcome = %s) ORDER BY entry_id DESC LIMIT %s",
+        (outcome, outcome, limit),
     ).fetchall()
     names = (
         "entry_id",

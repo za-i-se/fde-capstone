@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
 import { ApiError, call, describe, newKey, onSignedOut, post } from "../../src/riskcopilot/console/static/js/api.js";
+import { actionName } from "../../src/riskcopilot/console/static/js/actions.js";
+import { sourceName } from "../../src/riskcopilot/console/static/js/chat.js";
 
 const realFetch = globalThis.fetch;
 let sent = [];
@@ -76,4 +78,14 @@ test("an idempotency key fits what the server accepts, and two keys differ / 冪
   const key = newKey();
   assert.match(key, /^[A-Za-z0-9_-]{8,80}$/);
   assert.notEqual(key, newKey());
+});
+
+test("codes on screen are named for people / 画面に出るコードには、人に分かる名前を付ける", () => {
+  const tools = [{ source: "T1", tool: "merchant_profile" }, { source: "T2", tool: "some_new_tool" }];
+  assert.equal(sourceName("T1", tools), "Merchant profile");
+  assert.equal(sourceName("T2", tools), "Some new tool");
+  assert.equal(sourceName("Q", tools), "Your question");
+  assert.equal(sourceName("T9", tools), "T9");
+  assert.equal(actionName({ action_type: "payout_hold", reverses: null }), "Payout hold");
+  assert.equal(actionName({ action_type: "payout_hold", reverses: "abc" }), "Reversal of payout hold");
 });

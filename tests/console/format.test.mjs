@@ -6,13 +6,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hoursLeft, money, plain, remainingMs, score, when, words } from "../../src/riskcopilot/console/static/js/format.js";
+import { count, describeReference, eventText, hoursLeft, money, percent, plain, remainingMs, score, shortWhen, when, words } from "../../src/riskcopilot/console/static/js/format.js";
 
 test("a moment is written in UTC, and an empty one as nothing / 時点は UTC で書き、空なら何も書かない", () => {
   assert.equal(when("2026-12-01T23:37:38Z"), "2026-12-01 23:37 UTC");
   assert.equal(when("2026-12-05T06:00:00+05:30"), "2026-12-05 00:30 UTC");
   assert.equal(when(null), "");
   assert.equal(when("not a date"), "not a date");
+  assert.equal(shortWhen("2026-12-01T23:37:38Z"), "1 Dec, 23:37");
+  assert.equal(shortWhen("2026-11-22T18:54:00+05:30"), "22 Nov, 13:24");
+  assert.equal(shortWhen(null), "");
 });
 
 test("an amount keeps every digit, however large / 金額は、どれだけ大きくても、桁を落とさない", () => {
@@ -44,4 +47,19 @@ test("a clear value stays at most five minutes, whatever the server says / 平�
   assert.equal(remainingMs("2026-12-14T11:00:00Z", now), 300000);
   assert.equal(remainingMs("2026-12-14T09:59:00Z", now), 0);
   assert.equal(remainingMs("nonsense", now), 300000);
+});
+
+test("a reference is shown as its kind and ID, with its screen when there is one / 参照は、種類と ID で見せる。画面があれば、そのアドレスも", () => {
+  assert.deepEqual(describeReference("dispute:CB-73976"), { text: "Dispute CB-73976", href: "#disputes/CB-73976" });
+  assert.deepEqual(describeReference("policy:POL-004"), { text: "Policy POL-004", href: null });
+  assert.deepEqual(describeReference("case:18321"), { text: "Case 18321", href: "#cases/18321" });
+  assert.deepEqual(describeReference("something else"), { text: "something else", href: null });
+});
+
+test("a history line and counts read as words / 履歴の行と件数は、言葉として読める", () => {
+  assert.equal(eventText("block_card on PAN_7jyom2rgzyl6wpyi: verified"), "Block card on PAN_7jyom2rgzyl6wpyi — verified");
+  assert.equal(eventText("The role required for this is missing."), "The role required for this is missing.");
+  assert.equal(count(5800), "5,800");
+  assert.equal(count(null), "");
+  assert.deepEqual([percent(0.7234), percent(1.2), percent(-1), percent("x")], [72, 100, 0, 0]);
 });

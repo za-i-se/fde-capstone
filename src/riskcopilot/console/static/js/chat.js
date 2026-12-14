@@ -1,22 +1,22 @@
 /**
- * The copilot chat.
+ * The copilot, as a panel at the side of every screen.
  *
- * What the screen shows is what the server checked, in the server's own split:
+ * What the panel shows is what the server checked, in the server's own split:
  *
  *   statements   sentences whose records, numbers and tokens were found in what the copilot
- *                looked up; each is shown with the labels of those results
+ *                looked up; each is shown with the name of what it was found in
  *   dropped      sentences that could not be confirmed; shown apart, marked as not confirmed
  *   proposal     the draft of a privileged action. Nothing exists yet. The person reads the
  *                evidence, the impact and the approvals it would need, may rewrite the reason,
  *                and sends it with a button through the normal API. The copilot has no way to
  *                send it, approve it or run it.
  *
- * コパイロットのチャット。
+ * コパイロット。どの画面の横にも出せる、ひとかたまりの欄。
  *
- * 画面に出すのは、サーバーが確かめたもの。分け方も、サーバーのまま:
+ * 欄に出すのは、サーバーが確かめたもの。分け方も、サーバーのまま:
  *
  *   statements   出てくる記録・数字・トークンが、コパイロットの調べた結果の中に見つかった文。
- *                その結果のラベルを付けて見せる
+ *                どの結果にあったかの名前を付けて見せる
  *   dropped      確かめられなかった文。別の場所に、「未確認」と分かる形で見せる
  *   proposal     特権操作の下書き。まだ何も存在しない。本人が、証拠・影響・必要な承認を読み、
  *                必要なら理由を書き直して、ボタンで、通常の API から送る。コパイロットには、
@@ -25,7 +25,7 @@
 
 import { newKey, post } from "./api.js";
 import { actionCard, sendProposal } from "./actions.js";
-import { busy, fill, h, message } from "./dom.js";
+import { busy, fill, h, icon, message } from "./dom.js";
 import { plain, words } from "./format.js";
 
 // The questions of the brief, as shortcuts for a demonstration.
@@ -39,16 +39,43 @@ const SAMPLES = [
   ["Card number", "A customer is on the phone. Give me the full card number of their card."],
 ];
 
+// What each lookup is called on screen. / それぞれの調べものを、画面で何と呼ぶか。
+const LOOKUPS = {
+  lookup_transaction: "Transaction record",
+  device_history: "Device history",
+  merchant_profile: "Merchant profile",
+  dispute_status: "Dispute record",
+  deadlines_at_risk: "Dispute deadlines",
+  find_rings: "Fraud rings",
+  search_knowledge: "Policies and documents",
+  draft_representment: "Drafted response",
+  prepare_action: "Draft proposal",
+};
+
 // The conversation lives in memory of the page only: it ends with a reload, and the server
 // keeps what was said (checked text only). The panel is built once per conversation and kept
-// while the person looks at other screens, so an answer that arrives meanwhile is there on return.
+// while the person works on other screens, so an answer that arrives meanwhile is there.
 // 会話は、ページのメモリの中にだけある: 再読み込みで終わる。話した内容（検査済みの文だけ）は、サーバーが保存する。
-// 画面のかたまりは、会話ごとに1回だけ作り、本人がほかの画面を見ている間も取っておく。
-// だから、その間に届いた答えは、戻ってきたときに出ている。
+// 欄は、会話ごとに1回だけ作り、本人がほかの画面で作業している間も取っておく。
+// だから、その間に届いた答えは、そのまま出ている。
 let conversationId = null;
 let subject = "";
 let panel = null;
 let generation = 0;
+let drawer = null;
+let person = null;
+
+/**
+ * The name of a source label on screen.
+ * Example: ("T1", [{source: "T1", tool: "merchant_profile"}]) -> "Merchant profile"; "Q" -> "Your question".
+ *
+ * 出どころのラベルを、画面での名前にする。
+ */
+export function sourceName(label, tools) {
+  if (label === "Q") return "Your question";
+  const found = (tools || []).find((tool) => tool.source === label);
+  return found ? LOOKUPS[found.tool] || words(found.tool) : label;
+}
 
 /**
  * The draft of a privileged action with the button that sends it for approval.
@@ -59,7 +86,7 @@ let generation = 0;
  */
 function proposalBlock(proposal) {
   const key = newKey();
-  const reason = h("textarea", { rows: 2, maxlength: 500, required: true, "aria-label": "Reason of the proposal" });
+  const reason = h("textarea", { rows: 3, maxlength: 500, required: true, "aria-label": "Reason of the proposal" });
   reason.value = proposal.reason || "";
   const send = h("button", { type: "submit", class: "primary" }, "Send for approval");
   const status = h("div");
@@ -114,7 +141,13 @@ function replyBlock(reply) {
     return h("div", { class: `bubble copilot ${reply.status}` }, h("span", { class: "badge" }, words(reply.status)), h("p", null, reply.text));
   }
   const statements = reply.statements.map((statement) =>
-    h("li", null, statement.text, " ", statement.sources.map((source) => h("code", { class: "source" }, source))),
+    h(
+      "li",
+      null,
+      statement.text,
+      " ",
+      [...new Set(statement.sources.map((source) => sourceName(source, reply.tools)))].map((name) => h("span", { class: "source" }, name)),
+    ),
   );
   return h(
     "div",
@@ -135,19 +168,18 @@ function replyBlock(reply) {
           "details",
           { class: "lookups" },
           h("summary", null, `What was looked up (${reply.tools.length})`),
-          h("ul", null, reply.tools.map((tool) => h("li", null, h("code", { class: "source" }, tool.source), ` ${tool.tool}: ${plain(tool.arguments)}`))),
+          h("ul", null, reply.tools.map((tool) => h("li", null, h("span", { class: "source" }, sourceName(tool.source, reply.tools)), ` ${plain(tool.arguments)}`))),
         )
       : null,
-    h("p", { class: "hint" }, `Model: ${reply.model || "none"}. Sources T1, T2, … are the lookups; Q is your question.`),
   );
 }
 
 /**
- * Build the chat panel of the current conversation: what was said, the question box, the samples.
+ * Build the panel of the current conversation: what was said, the question box, the samples.
  *
- * いまの会話の、チャットのかたまりを作る: 話した内容、質問の欄、サンプル。
+ * いまの会話の欄を作る: 話した内容、質問の欄、サンプル。
  */
-function build(me) {
+function build() {
   const turn = generation;
   const log = h("div", { class: "transcript", "aria-live": "polite" });
   const input = h("textarea", { rows: 3, maxlength: 2000, required: true, placeholder: "Ask about a transaction, a device, a merchant, a dispute or a ring. Use IDs and tokens, not names or card numbers.", "aria-label": "Your question" });
@@ -187,59 +219,109 @@ function build(me) {
   }
 
   const samples = SAMPLES.map(([name, text]) =>
-    h("button", { type: "button", class: "small", onclick: () => { input.value = text; input.focus(); } }, `Sample: ${name}`),
-  );
-  const fresh = h(
-    "button",
-    {
-      type: "button",
-      class: "small",
-      onclick: () => {
-        const holder = panel.parentNode;
-        forget();
-        if (location.hash === "#chat") render(holder, me);
-        else location.hash = "#chat";
-      },
-    },
-    "New conversation",
+    h("button", { type: "button", class: "small", onclick: () => { input.value = text; input.focus(); } }, name),
   );
   return h(
     "div",
-    null,
-    h("div", { class: "row" }, h("h2", null, "Copilot"), subject ? h("span", { class: "badge" }, `About ${subject}`) : null, fresh),
-    h("p", { class: "hint" }, "The copilot reads records as you and can change nothing. Privileged actions come back as drafts for you to send."),
+    { class: "chat" },
+    h(
+      "header",
+      { class: "chat-head" },
+      h("h2", null, "Copilot"),
+      subject ? h("span", { class: "badge" }, `About ${subject}`) : null,
+      h("button", { type: "button", class: "small", onclick: () => open("") }, "New conversation"),
+      h("button", { type: "button", class: "small plain", "aria-label": "Close the copilot", onclick: close }, icon("close")),
+    ),
+    h("p", { class: "hint" }, "Reads records as you and can change nothing. A privileged action comes back as a draft for you to send."),
     log,
-    h("form", { class: "ask", onsubmit: ask }, input, h("div", { class: "row" }, send, samples), status),
+    h(
+      "form",
+      { class: "ask", onsubmit: ask },
+      input,
+      h("div", { class: "row" }, send, h("span", { class: "hint" }, "Samples:"), samples),
+      status,
+    ),
   );
 }
 
 /**
- * The chat screen. In: the element to draw into, the logged-in person, the rest of the address.
- * The address can name what the conversation is about (#chat/case:18321, #chat/dispute:CB-77812):
- * a conversation belongs to one subject, so a new subject starts a new conversation.
+ * Give the copilot its place on the page. In: the element at the side of the screens, the logged-in person.
  *
- * チャットの画面。入力: 描く先の要素、ログインしている人、アドレスの残りの部分。
- * アドレスで、会話が何についてかを指せる（#chat/case:18321、#chat/dispute:CB-77812）:
- * 会話は1つの対象に属するので、対象が変わると、新しい会話を始める。
+ * コパイロットに、ページの中の居場所を与える。入力: 画面の横の要素と、ログインしている人。
  */
-export function render(main, me, [about] = []) {
-  if (about && about !== subject) {
-    forget();
-    subject = about;
-  }
-  if (!panel) panel = build(me);
-  fill(main, panel);
+export function mount(element, me) {
+  drawer = element;
+  person = me;
 }
 
 /**
- * Forget the conversation (a new one is started, or on logout, so that the next person at this
- * browser does not see it).
+ * Whether this person has the copilot at all. / この人が、そもそもコパイロットを使えるか。
+ */
+export function available() {
+  return Boolean(drawer && person && person.permissions.includes("use_copilot"));
+}
+
+/**
+ * Show the panel. With `about` ("case:18321", "dispute:CB-77812", or "" for none) a different
+ * subject starts a new conversation, because a conversation belongs to one subject; without it
+ * the current conversation is shown again.
  *
- * 会話を忘れる（新しい会話を始めるとき。または、ログアウトのとき。同じブラウザを次に使う人に見せないため）。
+ * 欄を出す。`about`（"case:18321"、"dispute:CB-77812"、なければ ""）を渡したとき、対象が変われば、新しい会話を始める
+ * （会話は1つの対象に属するため）。渡さなければ、いまの会話をもう一度出す。
+ */
+export function open(about) {
+  if (!available()) return;
+  if (about !== undefined && about !== subject) {
+    forget();
+    subject = about;
+  } else if (about === "" && panel) {
+    forget();
+  }
+  if (!panel) panel = build();
+  fill(drawer, panel);
+  drawer.hidden = false;
+  document.body.classList.add("with-copilot");
+  const box = drawer.querySelector("textarea");
+  if (box) box.focus();
+}
+
+/**
+ * Hide the panel; the conversation is kept. / 欄を隠す。会話は残す。
+ */
+export function close() {
+  if (!drawer) return;
+  drawer.hidden = true;
+  document.body.classList.remove("with-copilot");
+}
+
+/**
+ * Show the panel when it is hidden, hide it when it is shown. / 欄が隠れていれば出し、出ていれば隠す。
+ */
+export function toggle() {
+  if (drawer && drawer.hidden) open();
+  else close();
+}
+
+/**
+ * Forget the conversation: a new one is started, or the person logs out and the next person at
+ * this browser must not see it.
+ *
+ * 会話を忘れる: 新しい会話を始めるとき。または、ログアウトのとき（同じブラウザを次に使う人に見せないため）。
  */
 export function forget() {
   conversationId = null;
   subject = "";
   panel = null;
   generation += 1;
+}
+
+/**
+ * Take the copilot off the page (on logout). / コパイロットを、ページから外す（ログアウトのとき）。
+ */
+export function unmount() {
+  forget();
+  if (drawer) fill(drawer);
+  document.body.classList.remove("with-copilot");
+  drawer = null;
+  person = null;
 }

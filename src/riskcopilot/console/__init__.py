@@ -6,16 +6,18 @@ what a person may do is never decided here.
 
     static/index.html        the empty frame of the page
     static/console.css       all styling (the page carries no inline style)
-    static/js/app.js         login, navigation, which screens a person gets
+    static/js/app.js         login, the frame (menu, screen, copilot panel), which screens a person gets
     static/js/api.js         the one place that calls the API
     static/js/dom.js         building elements from text only (never from HTML strings)
-    static/js/format.js      dates, amounts and labels as text
+    static/js/format.js      dates, amounts, labels and references as text
+    static/js/listing.js     the state of a list (sorting, filters, page) kept in the address
+    static/js/reference.js   what the codes on screen mean, in words
     static/js/unmask.js      showing a clear value for at most five minutes
-    static/js/cases.js       case queue
+    static/js/cases.js       cases: the list and one case
     static/js/rings.js       fraud rings and the graph (layout in ring_layout.js)
-    static/js/disputes.js    dispute workbench
-    static/js/actions.js     approval queue and privileged actions
-    static/js/chat.js        copilot chat
+    static/js/disputes.js    disputes: the work list and one dispute
+    static/js/actions.js     approvals and privileged actions
+    static/js/chat.js        the copilot panel
     static/js/audit.js       audit log (compliance)
 
 コンソール: 静的なページ1つと、そのスクリプト。API のプロセスが配る。

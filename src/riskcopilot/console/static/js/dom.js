@@ -83,18 +83,21 @@ export function fill(node, ...children) {
 }
 
 /**
- * A table. `columns` is a list of {title, cell, class}; `cell` takes a row and returns text or a node.
+ * A table. `columns` is a list of {title, cell, class}; `title` is text or a node (a sort link),
+ * `cell` takes a row and returns text or a node. `rowProps` may give each row attributes and
+ * handlers (a class for the selected row, a click).
  * Out: a <table>, or a hint when there are no rows.
  * Example: table([{title: "Case", cell: (row) => row.case_id}], rows, "No open cases.")
  *
- * 表。`columns` は {title, cell, class} の並び。`cell` は行を受け取り、文字かノードを返す。
- * 出力: <table>。行がなければ、その旨の文。
+ * 表。`columns` は {title, cell, class} の並び。`title` は文字かノード（並べ替えのリンク）、
+ * `cell` は行を受け取り、文字かノードを返す。`rowProps` で、行ごとに属性や処理を付けられる
+ * （選んだ行のクラス、クリック）。出力: <table>。行がなければ、その旨の文。
  */
-export function table(columns, rows, empty = "Nothing to show.") {
+export function table(columns, rows, empty = "Nothing to show.", rowProps = null) {
   if (!rows.length) return h("p", { class: "hint" }, empty);
   const head = h("tr", null, columns.map((column) => h("th", { class: column.class, scope: "col" }, column.title)));
   const body = rows.map((row) =>
-    h("tr", null, columns.map((column) => h("td", { class: column.class }, column.cell(row)))),
+    h("tr", rowProps ? rowProps(row) : null, columns.map((column) => h("td", { class: column.class }, column.cell(row)))),
   );
   return h("div", { class: "table-wrap" }, h("table", null, h("thead", null, head), h("tbody", null, body)));
 }
@@ -149,4 +152,152 @@ export async function busy(button, status, work) {
   } finally {
     button.disabled = false;
   }
+}
+
+// The drawings of the icons: [element, attributes] for a 24 by 24 picture, drawn as lines.
+// アイコンの絵: 24×24 の絵のための [要素, 属性]。線で描く。
+const ICONS = {
+  cases: [["path", { d: "M4 6h16M4 12h16M4 18h10" }]],
+  rings: [
+    ["circle", { cx: 6, cy: 12, r: 2.5 }],
+    ["circle", { cx: 18, cy: 6, r: 2.5 }],
+    ["circle", { cx: 18, cy: 18, r: 2.5 }],
+    ["path", { d: "M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" }],
+  ],
+  disputes: [["path", { d: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" }]],
+  actions: [["path", { d: "M4 4h16v16H4zM8 12l3 3 5-6" }]],
+  copilot: [["path", { d: "M4 5h16v11H10l-5 4v-4H4z" }]],
+  audit: [
+    ["circle", { cx: 12, cy: 12, r: 9 }],
+    ["path", { d: "M12 7v5l3 2" }],
+  ],
+  logout: [["path", { d: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9" }]],
+  close: [["path", { d: "M6 6l12 12M18 6L6 18" }]],
+};
+
+/**
+ * A small line icon. It is decoration: the text next to it says what the control does.
+ * Example: icon("cases").
+ *
+ * 小さな線のアイコン。飾りなので、何をする部品かは、隣の文字が伝える。
+ */
+export function icon(name) {
+  const parts = (ICONS[name] || []).map(([tag, attrs]) => s(tag, attrs));
+  return s("svg", { viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" }, parts);
+}
+
+/**
+ * A row of numbers at a glance. `items` is a list of {label, value, tone, href, on}; with
+ * `href` a tile is a link (to the list filtered to that number), `on` marks the filter in use.
+ * Example: tiles([{label: "Open cases", value: "5,800"}, {label: "Overdue", value: 40, tone: "bad"}]).
+ *
+ * ひと目で分かる数字の並び。`items` は {label, value, tone, href, on} の並び。
+ * `href` があるタイルはリンク（その数字で絞り込んだ一覧へ）。`on` は、いま使っている絞り込みを示す。
+ */
+export function tiles(items) {
+  return h(
+    "div",
+    { class: "tiles" },
+    items.map((item) =>
+      h(
+        item.href ? "a" : "div",
+        { class: `tile${item.tone ? ` ${item.tone}` : ""}${item.on ? " on" : ""}`, href: item.href, "aria-current": item.on ? "true" : null },
+        h("span", { class: "tile-label" }, item.label),
+        h("strong", { class: "tile-value" }, item.value),
+      ),
+    ),
+  );
+}
+
+/**
+ * A row of filters as links. `items` is a list of {label, href, on}; `on` marks the ones in use.
+ * Example: chips([{label: "All", href: "#cases", on: true}, {label: "In a ring", href: "#cases?in_ring=1"}]).
+ *
+ * 絞り込みを、リンクの並びで。`items` は {label, href, on} の並び。`on` は、いま使っているものを示す。
+ */
+export function chips(items) {
+  return h(
+    "div",
+    { class: "chips", role: "group", "aria-label": "Filters" },
+    items.map((item) => h("a", { class: item.on ? "chip on" : "chip", href: item.href, "aria-current": item.on ? "true" : null }, item.label)),
+  );
+}
+
+/**
+ * The title of a sortable column: a link that sorts by it, with an arrow when the list is sorted by it.
+ * In: the title, the address to go to, and "asc", "desc" or null.
+ *
+ * 並べ替えのできる列の見出し: その列で並べ替えるリンク。いまその列で並んでいれば、矢印を付ける。
+ */
+export function sortTitle(title, href, direction) {
+  const state = direction === "asc" ? "ascending" : direction === "desc" ? "descending" : null;
+  return h(
+    "a",
+    { class: `sort${direction ? " on" : ""}`, href, title: state ? `Sorted ${state}. Select to turn round.` : "Select to sort" },
+    title,
+    direction ? h("span", { class: "arrow", "aria-hidden": "true" }, direction === "asc" ? " ▲" : " ▼") : null,
+  );
+}
+
+/**
+ * The links to the page before and after, with what the page shows.
+ * In: the text ("51–100 of 3,043"), the address of the page before and of the page after (null when there is none).
+ *
+ * 前のページと次のページへのリンクと、そのページが出している範囲。
+ */
+export function pager(text, before, after) {
+  return h(
+    "nav",
+    { class: "pager", "aria-label": "Pages" },
+    before ? h("a", { class: "button", href: before }, "← Previous") : h("span", { class: "button off" }, "← Previous"),
+    h("span", { class: "hint" }, text),
+    after ? h("a", { class: "button", href: after }, "Next →") : h("span", { class: "button off" }, "Next →"),
+  );
+}
+
+/**
+ * A score as a short bar with its number. The bar is drawn with SVG attributes, because the page
+ * allows no inline style. Example: scoreBar(0.72, 72, "0.720").
+ *
+ * スコアを、短い棒と数字で。棒は SVG の属性で描く（このページは、インラインのスタイルを許していないため）。
+ */
+export function scoreBar(share, text, tone = "") {
+  return h(
+    "span",
+    { class: "score" },
+    s(
+      "svg",
+      { viewBox: "0 0 100 6", class: "bar", preserveAspectRatio: "none", "aria-hidden": "true" },
+      s("rect", { x: 0, y: 0, width: 100, height: 6, rx: 3, class: "track" }),
+      s("rect", { x: 0, y: 0, width: share, height: 6, rx: 3, class: `fill ${tone}` }),
+    ),
+    h("span", { class: "score-text" }, text),
+  );
+}
+
+/**
+ * The first cell of a list row: what the row is, in two lines. The title carries the link and
+ * any marks (a "Ring" badge); the line below says the most useful thing about it.
+ * Example: lead(h("a", {href: "#cases/1"}, "Case 1"), "The same amount twice", badge).
+ *
+ * 一覧の行の最初のセル: その行が何であるかを、2行で。上の行にリンクと印（「Ring」のバッジなど）、
+ * 下の行に、その行についていちばん役に立つことを書く。
+ */
+export function lead(title, below, ...marks) {
+  return h(
+    "div",
+    { class: "lead" },
+    h("div", { class: "lead-title" }, title, marks),
+    below ? h("div", { class: "lead-sub", title: typeof below === "string" ? below : null }, below) : null,
+  );
+}
+
+/**
+ * A moment in the short form of a list, with the full moment as a tooltip.
+ * In: the short text and the full text. Example: moment("1 Dec, 23:37", "2026-12-01 23:37 UTC").
+ *
+ * 一覧用の短い時点。完全な時点は、ツールチップに出す。
+ */
+export function moment(short, full) {
+  return h("time", { class: "nowrap", title: full }, short);
 }

@@ -13,44 +13,146 @@
 
 import { get, newKey, post } from "./api.js";
 import { proposable, sendProposal } from "./actions.js";
-import { busy, facts, fill, h, message, section, table } from "./dom.js";
-import { hoursLeft, money, when, words } from "./format.js";
+import * as chat from "./chat.js";
+import { busy, chips, facts, fill, h, lead, message, moment, pager, section, sortTitle, table, tiles } from "./dom.js";
+import { count, describeReference, hoursLeft, money, shortWhen, when, words } from "./format.js";
+import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
+
+const BUCKETS = { overdue: "Overdue", due_soon: "Due in 48 hours", later: "Later" };
 
 /**
- * The queue. Staff see urgency and missing evidence; a merchant user sees their own disputes.
- *
- * キュー。社員には、急ぎの度合いと足りない証拠を見せる。加盟店ユーザーには、自分の異議を見せる。
+ * The short view of one dispute next to the list. / 一覧の横に出す、異議1件の要点。
  */
-async function list(main, me, atRisk) {
-  const staff = me.permissions.includes("read_disputes");
-  const disputes = await get(`/api/disputes?limit=200${atRisk ? "&at_risk=true" : ""}`);
-  const toggle = h("input", { type: "checkbox", checked: atRisk, onchange: () => list(main, me, toggle.checked) });
-  const columns = [
-    { title: "Dispute", cell: (row) => h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id) },
-    { title: "Merchant", cell: (row) => h("code", null, row.merchant_id) },
-    { title: "Reason", cell: (row) => `${row.reason_code} ${words(row.category || row.reason_text)}` },
-    { title: "Amount", class: "number", cell: (row) => money(row.amount, row.currency) },
-    { title: "Due", cell: (row) => when(row.due_at) },
-  ];
-  if (staff) {
-    columns.push(
-      { title: "Time left", cell: (row) => h("span", { class: `badge bucket-${row.bucket}` }, hoursLeft(row.hours_left)) },
-      { title: "Missing evidence", cell: (row) => (row.evidence_complete ? "complete" : row.missing_evidence.map(words).join(", ")) },
-    );
-  } else {
-    columns.push({ title: "Status", cell: (row) => words(row.status) });
+function summary(found) {
+  const steps = [h("a", { class: "button primary", href: `#disputes/${found.dispute_id}` }, "Open dispute")];
+  if (chat.available()) {
+    steps.push(h("button", { type: "button", onclick: () => chat.open(`dispute:${found.dispute_id}`) }, "Ask copilot"));
   }
+  return h(
+    "aside",
+    { class: "panel", "aria-label": `Dispute ${found.dispute_id}` },
+    h("h3", null, `Dispute ${found.dispute_id}`),
+    h("p", null, h("span", { class: `badge bucket-${found.bucket}` }, hoursLeft(found.hours_left))),
+    facts([
+      ["Merchant", h("code", null, found.merchant_id)],
+      ["Reason", `${found.reason_code} ${words(found.category)}`],
+      ["Amount", money(found.amount, found.currency)],
+      ["Due", when(found.due_at)],
+      ["Transaction", h("code", null, found.txn_id)],
+      ["Evidence needed", found.required_evidence.map(words).join(", ")],
+      ["Still missing", found.evidence_complete ? "nothing" : found.missing_evidence.map(words).join(", ")],
+    ]),
+    h("div", { class: "row" }, steps),
+  );
+}
+
+/**
+ * The disputes of a merchant user: their own merchant's, as the server returns them.
+ *
+ * 加盟店ユーザーの異議: 自分の加盟店のもの。サーバーが返したとおりに出す。
+ */
+async function ownList(main) {
+  const disputes = await get("/api/disputes?limit=200");
   fill(
     main,
+    h("h2", null, "Disputes"),
+    h("p", { class: "hint" }, `${disputes.length} disputes of your merchant, nearest deadline first.`),
+    table(
+      [
+        { title: "Dispute", cell: (row) => h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id) },
+        { title: "Reason", cell: (row) => `${row.reason_code} ${row.reason_text}` },
+        { title: "Amount", class: "number", cell: (row) => money(row.amount, row.currency) },
+        { title: "Due", cell: (row) => when(row.due_at) },
+        { title: "Status", cell: (row) => words(row.status) },
+      ],
+      disputes,
+      "No disputes.",
+    ),
+  );
+}
+
+/**
+ * The work list of open disputes. Sorting, filters and the page come from the address.
+ *
+ * 開いている異議の作業の一覧。並べ方、絞り込み、ページは、アドレスから決まる。
+ */
+async function list(main, me, params) {
+  if (!me.permissions.includes("read_disputes")) return ownList(main);
+  const [disputes, numbers] = await Promise.all([
+    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "sort", "order"])}`),
+    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete"], 0)}`),
+  ]);
+  const current = { sort: params.get("sort") || "urgency", order: params.get("order") || "asc" };
+  const page = pageOf(params);
+  const bucket = params.get("bucket");
+
+  /**
+   * The title of a column that can be sorted by. / 並べ替えのできる列の見出し。
+   */
+  const sortable = (title, column, usual) =>
+    sortTitle(title, address("disputes", params, sortChange(current, column, usual)), current.sort === column ? current.order : null);
+  const panel = h("div", { class: "split-side" });
+  let rows = [];
+
+  /**
+   * Show one dispute in the panel next to the list and mark its row. / 異議1件を横の欄に出し、その行に印を付ける。
+   */
+  function select(found) {
+    fill(panel, summary(found));
+    for (const row of rows) row.classList.toggle("selected", row.getAttribute("data-id") === found.dispute_id);
+  }
+
+  const listing = table(
+    [
+      { title: "Dispute", cell: (row) => lead(h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id), `${row.reason_code} · ${words(row.category)}`) },
+      { title: sortable("Time left", "urgency", "asc"), cell: (row) => h("span", { class: `badge bucket-${row.bucket}` }, hoursLeft(row.hours_left)) },
+      { title: sortable("Due", "due", "asc"), cell: (row) => moment(shortWhen(row.due_at), when(row.due_at)) },
+      { title: sortable("Amount", "amount", "desc"), class: "number strong", cell: (row) => money(row.amount) },
+      { title: sortable("Merchant", "merchant", "asc"), cell: (row) => h("code", null, row.merchant_id) },
+      { title: "Evidence", cell: (row) => (row.evidence_complete ? h("span", { class: "badge ok" }, "Complete") : h("span", { class: "badge warn" }, `${row.missing_evidence.length} missing`)) },
+    ],
+    disputes,
+    "No open dispute matches these filters.",
+    (row) => ({
+      "data-id": row.dispute_id,
+      tabindex: 0,
+      onclick: () => select(row),
+      onkeydown: (event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) select(row);
+      },
+    }),
+  );
+  rows = [...listing.querySelectorAll("tbody tr")];
+  const all = !bucket && !params.get("incomplete");
+  fill(
+    main,
+    h("h2", null, "Disputes"),
+    tiles([
+      { label: "Open", value: count(numbers.open), href: "#disputes", on: all },
+      { label: "Overdue", value: count(numbers.overdue), tone: "bad", href: address("disputes", params, { bucket: "overdue" }), on: bucket === "overdue" },
+      { label: "Due in 48 hours", value: count(numbers.due_soon), tone: "warn", href: address("disputes", params, { bucket: "due_soon" }), on: bucket === "due_soon" },
+      { label: "Later", value: count(numbers.later), href: address("disputes", params, { bucket: "later" }), on: bucket === "later" },
+      { label: "Evidence missing", value: count(numbers.incomplete), href: address("disputes", params, { incomplete: 1 }), on: Boolean(params.get("incomplete")) },
+    ]),
     h(
       "div",
-      { class: "row" },
-      h("h2", null, "Dispute workbench"),
-      staff ? h("label", { class: "check" }, toggle, "Only overdue or due within 48 hours") : null,
+      { class: "toolbar" },
+      chips([
+        { label: "All", href: "#disputes", on: all },
+        ...Object.entries(BUCKETS).map(([name, label]) => ({ label, href: address("disputes", params, { bucket: bucket === name ? null : name }), on: bucket === name })),
+        { label: "Evidence missing", href: address("disputes", params, { incomplete: params.get("incomplete") ? null : 1 }), on: Boolean(params.get("incomplete")) },
+      ]),
+      h("span", { class: "hint" }, `${count(numbers.matching)} disputes match. Select a column title to sort.`),
     ),
-    h("p", { class: "hint" }, `${disputes.length} disputes shown, most urgent first.`),
-    table(columns, disputes, "No open disputes."),
+    h("div", { class: "split" }, h("div", { class: "split-main" }, listing), panel),
+    pager(
+      rangeText(page, PAGE_SIZE, numbers.matching),
+      page > 1 ? address("disputes", params, { page: page - 1 }) : null,
+      page * PAGE_SIZE < numbers.matching ? address("disputes", params, { page: page + 1 }) : null,
+    ),
   );
+  if (disputes.length) select(disputes[0]);
+  return undefined;
 }
 
 /**
@@ -107,7 +209,7 @@ function draftBlock(draft) {
     (draft.missing_evidence || []).length ? message("error", `Missing evidence: ${draft.missing_evidence.map(words).join(", ")}.`) : null,
     (draft.notes || []).map((note) => h("p", { class: "hint" }, note)),
     h("h5", null, `Claims with their sources (${draft.claims.length})`),
-    h("ol", null, draft.claims.map((claim) => h("li", null, claim.text, " ", claim.sources.map((source) => h("code", { class: "source" }, source))))),
+    h("ol", null, draft.claims.map((claim) => h("li", null, claim.text, " ", claim.sources.map((source) => h("span", { class: "source" }, describeReference(source).text))))),
     (draft.dropped_claims || []).length
       ? h(
           "div",
@@ -170,13 +272,14 @@ async function detail(main, me, disputeId, note = "") {
   }
   fill(
     main,
-    h("p", null, h("a", { href: "#disputes" }, "← Dispute workbench")),
+    h("p", { class: "crumb" }, h("a", { href: "#disputes" }, "← Disputes")),
     note ? message("ok", note) : null,
     h(
       "div",
-      { class: "row" },
+      { class: "title-row" },
       h("h2", null, `Dispute ${dispute.dispute_id}`),
-      me.permissions.includes("use_copilot") ? h("a", { href: `#chat/dispute:${dispute.dispute_id}` }, "Ask the copilot about this dispute") : null,
+      h("span", { class: "badge" }, words(dispute.status)),
+      chat.available() ? h("button", { type: "button", onclick: () => chat.open(`dispute:${dispute.dispute_id}`) }, "Ask copilot about this dispute") : null,
     ),
     facts([
       ["Merchant", `${dispute.merchant_id}${found.evidence ? ` (${found.evidence.merchant_name})` : ""}`],
@@ -195,10 +298,11 @@ async function detail(main, me, disputeId, note = "") {
 }
 
 /**
- * The disputes screen. In: the element to draw into, the logged-in person, the rest of the address.
+ * The disputes screen. In: the element to draw into, the logged-in person, the rest of the
+ * address, and the list state from the address.
  *
- * 異議の画面。入力: 描く先の要素、ログインしている人、アドレスの残りの部分。
+ * 異議の画面。入力: 描く先の要素、ログインしている人、アドレスの残りの部分、アドレスの中の一覧の状態。
  */
-export function render(main, me, [disputeId] = []) {
-  return disputeId ? detail(main, me, disputeId) : list(main, me, false);
+export function render(main, me, [disputeId] = [], params = new URLSearchParams()) {
+  return disputeId ? detail(main, me, disputeId) : list(main, me, params);
 }

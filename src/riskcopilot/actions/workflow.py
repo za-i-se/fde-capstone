@@ -457,15 +457,29 @@ class Workflow:
                 (PROPOSED, user_id, user_id, user_id),
             ).fetchall()
 
-    def recent(self, connection: psycopg.Connection, user_id: str, limit: int = 20) -> list[dict]:
+    def recent(
+        self,
+        connection: psycopg.Connection,
+        user_id: str,
+        limit: int = 20,
+        *,
+        status: str | None = None,
+        action_type: str | None = None,
+    ) -> list[dict]:
         """The latest actions, newest first, for a person who may read actions.
 
+        With `status` or `action_type`, only the actions in that status or of that type.
+
         新しい順の、最近の操作。操作を読んでよい人にだけ返す。
+        `status` や `action_type` を付けると、その状態・その種類の操作だけ。
         """
         self.access.require(connection, user_id, READ_ACTIONS, "actions:recent")
         with connection.cursor(row_factory=dict_row) as cursor:
             return cursor.execute(
-                "SELECT * FROM actions ORDER BY proposed_at DESC, action_id LIMIT %s", (limit,)
+                "SELECT * FROM actions WHERE (%(status)s::text IS NULL OR status = %(status)s) "
+                "AND (%(type)s::text IS NULL OR action_type = %(type)s) "
+                "ORDER BY proposed_at DESC, action_id LIMIT %(limit)s",
+                {"status": status, "type": action_type, "limit": limit},
             ).fetchall()
 
     # --- helpers / 補助 ---

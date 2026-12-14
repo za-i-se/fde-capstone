@@ -229,6 +229,106 @@ def test_analyst_reads_cases_rings_disputes_and_a_merchant(site):
     assert browser.get("/api/cases/999999999").json() == {"error": "Not found."}
 
 
+def test_the_case_list_is_sorted_filtered_and_paged_as_asked(site):
+    """A person can sort the open cases by five things, filter them four ways and page through them.
+
+    The counts of the summary agree with the lists, and only the known names can be sorted by.
+
+    開いているケースは、5 つの項目で並べ替え、4 通りに絞り込み、ページを送って読める。
+    要約の件数は、一覧と合う。並べ替えに使えるのは、決まった名前だけ。
+    """
+    browser = site.login(FRAUD_1)
+
+    def listed(query: str) -> list[dict]:
+        """Every case for one query string, read page by page.
+
+        問い合わせ1つに対する全ケース。ページごとに読む。
+        """
+        found: list[dict] = []
+        while True:
+            answer = browser.get(f"/api/cases?limit=200&offset={len(found)}&{query}")
+            assert answer.status_code == 200, answer.text
+            found += answer.json()
+            if len(answer.json()) < 200:
+                return found
+
+    everything = listed("")
+    summary = browser.get("/api/cases/summary").json()
+    assert summary["open"] == summary["matching"] == len(everything) > 3
+    by_amount = [float(case["alert_amount"]) for case in listed("sort=amount")]
+    assert by_amount == sorted(by_amount, reverse=True) and by_amount[0] > 0
+    assert [float(c["alert_amount"]) for c in listed("sort=amount&order=asc")] == sorted(by_amount)
+    by_alerts = [case["alerts"] for case in listed("sort=alerts")]
+    assert by_alerts == sorted(by_alerts, reverse=True)
+    oldest = [case["opened_at"] for case in listed("sort=opened&order=asc")]
+    assert oldest == sorted(oldest)
+    assert all(case["reasons"] and len(case["reasons"]) <= 3 for case in everything)
+
+    in_ring = listed("in_ring=true")
+    assert in_ring and all(case["ring_id"] for case in in_ring) and len(in_ring) == summary["in_ring"]
+    assert len(listed("high=true")) == summary["high"] < summary["open"]
+    assert len(listed("unassigned=true")) == summary["unassigned"]
+    both = browser.get("/api/cases/summary?in_ring=true&high=true").json()["matching"]
+    assert both == len(listed("in_ring=true&high=true")) <= len(in_ring)
+
+    first = browser.get("/api/cases?limit=2&sort=amount").json()
+    second = browser.get("/api/cases?limit=2&offset=2&sort=amount").json()
+    assert [c["case_id"] for c in first + second] == [c["case_id"] for c in listed("sort=amount")[:4]]
+    for wrong in ("sort=customer_ref", "sort=c.max_score;--", "order=sideways", "offset=-1"):
+        assert browser.get(f"/api/cases?{wrong}").status_code == 422, wrong
+
+
+def test_disputes_actions_and_the_audit_log_are_filtered_as_asked(site):
+    """The dispute queue is sorted and narrowed by deadline and evidence; actions and audit rows by kind.
+
+    異議の一覧は、期限と証拠で並べ替え・絞り込みができる。操作と監査ログは、種類で絞り込める。
+    """
+    browser = site.login(FRAUD_1)
+    summary = browser.get("/api/disputes/summary").json()
+    everything = browser.get("/api/disputes?limit=2000").json()
+    assert summary["open"] == summary["matching"] == len(everything)
+    assert summary["overdue"] + summary["due_soon"] + summary["later"] == summary["open"]
+    for bucket in ("overdue", "due_soon", "later"):
+        found = browser.get(f"/api/disputes?limit=2000&bucket={bucket}").json()
+        assert len(found) == summary[bucket] and {item["bucket"] for item in found} <= {bucket}
+    incomplete = browser.get("/api/disputes?limit=2000&incomplete=true").json()
+    assert len(incomplete) == summary["incomplete"] and not any(i["evidence_complete"] for i in incomplete)
+    amounts = [
+        float(i["amount"]) for i in browser.get("/api/disputes?limit=2000&sort=amount&order=desc").json()
+    ]
+    assert amounts == sorted(amounts, reverse=True)
+    due = [i["due_at"] for i in browser.get("/api/disputes?limit=2000&sort=due").json()]
+    assert due == sorted(due)
+    page = browser.get("/api/disputes?limit=3&offset=3").json()
+    assert [i["dispute_id"] for i in page] == [i["dispute_id"] for i in everything[3:6]]
+    assert browser.get("/api/disputes?sort=secret").status_code == 422
+    assert browser.get("/api/disputes?bucket=all").status_code == 422
+
+    proposed = browser.post(
+        "/api/actions",
+        json={"action_type": "payout_hold", "target": site.world.merchant_a, "reason": "Check"},
+    ).json()
+    listed = browser.get("/api/actions?status=proposed&action_type=payout_hold").json()
+    assert [action["action_id"] for action in listed] == [proposed["action_id"]]
+    assert browser.get("/api/actions?status=verified").json() == []
+    assert browser.get("/api/actions?status=unknown").status_code == 422
+
+    overview = browser.get("/api/overview").json()
+    assert overview["cases"]["open"] > 0 and overview["disputes"]["open"] == summary["open"]
+    assert "waiting" not in overview
+    assert site.login(APPROVER_1).get("/api/overview").json()["waiting"] == 1
+    assert site.login(COMPLIANCE).get("/api/overview").json() == {}
+    reasons = browser.get("/api/reference").json()["reasons"]
+    assert reasons["M_NEW_BENEFICIARY"] == "The customer has not paid this receiving account before"
+    assert site.visitor().get("/api/reference").status_code == 401
+
+    browser.get("/api/audit")
+    officer = site.login(COMPLIANCE)
+    denied = officer.get("/api/audit?outcome=denied&limit=50").json()
+    assert denied and {row["outcome"] for row in denied} == {"denied"}
+    assert officer.get("/api/audit?outcome=everything").status_code == 422
+
+
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):
     """A support agent reads the case queue; notes are withheld, and other screens answer 403.
 

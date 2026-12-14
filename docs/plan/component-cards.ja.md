@@ -294,8 +294,19 @@
 
 ### 画面の切り替え — [console/static/js/app.js](../../src/riskcopilot/console/static/js/app.js)
 
-- **何をするか:** ログイン、ナビゲーション、どの画面を出すか。
+- **何をするか:** ログイン、枠（左のメニューと件数、画面、コパイロットの欄）、どの画面を出すか。
 - **大事な決まり:** 出す画面は、`/api/me` が返す「その時点の権限」から決める。これは、画面を整えるためだけ。できるかどうかは、呼び出しのたびに、サーバーが決める。
+
+### 一覧の状態 — [console/static/js/listing.js](../../src/riskcopilot/console/static/js/listing.js)
+
+- **何をするか:** 並べ方、絞り込み、ページを、アドレス（`#cases?in_ring=1&sort=amount`）に置く。並べ替えの見出しも、絞り込みも、ただのリンク。
+- **大事な決まり:** 画面は、アドレスだけから描く。並べ替え・絞り込み・ページ送りそのものは、サーバーがする（使える名前は、サーバーが決めたものだけ）。
+- **つながり:** サーバー側は [access/views.py](../../src/riskcopilot/access/views.py) の `list_cases`・`case_summary`・`dispute_queue`・`dispute_summary`・`overview`。
+
+### コードを言葉に — [console/static/js/reference.js](../../src/riskcopilot/console/static/js/reference.js)
+
+- **何をするか:** 理由コードを文にし、参照（`dispute:CB-73976`）を「種類 ＋ ID」のリンクにする。
+- **大事な決まり:** 理由の意味の持ち主は、採点のコード。画面は、`/api/reference` から受け取るだけ。
 
 ### マスクの解除 — [console/static/js/unmask.js](../../src/riskcopilot/console/static/js/unmask.js)
 
@@ -308,7 +319,7 @@
 - **不正グループ:** 一覧と、グループの数字・証拠の文・グラフ。グラフの配置は [ring_layout.js](../../src/riskcopilot/console/static/js/ring_layout.js)（つながりを内側、顧客を外側。乱数を使わない）。
 - **異議の作業台:** 期限順のキューと、足りない証拠。異議には、証拠の文書、出典つきの下書き、提出の提案。加盟店ユーザーには、自分の異議だけ。
 - **承認キュー:** 自分が判断できる提案を、証拠・影響・取り消し方・必要な承認つきで。承認、却下、実行、取り消しの提案。
-- **チャット:** 検査を通った文を出どころつきで、通らなかった文を「未確認」として分けて見せる。提案の下書きは、本人が理由を直し、ボタンで送る。
+- **チャット:** どの画面の横にも出せる欄。検査を通った文を、調べたものの名前つきで、通らなかった文を「未確認」として分けて見せる。提案の下書きは、本人が理由を直し、ボタンで送る。
 - **そのほか:** コンプライアンス向けに、監査ログの画面（[audit.js](../../src/riskcopilot/console/static/js/audit.js)）。
 - **関係する判断:** [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)
 

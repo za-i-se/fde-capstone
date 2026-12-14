@@ -35,9 +35,24 @@
 | 25 | fraud analyst | Ask, go to another screen before the answer arrives, come back | The answer is there | question and answer both shown |
 | 26 | fraud analyst | "New conversation" | The chat is empty and no longer about the case | as expected |
 
+## After the rework of the same day
+
+The console was reworked after its first use (menu at the side, counts on top, sorting and filters, the chosen row next to the list, the copilot as a panel; see [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)). Steps 1 to 26 above describe the first version. These steps were made on the reworked console, at 1440 by 900 and at 800 by 600.
+
+| # | As | Step | Expected | Result |
+|---|---|---|---|---|
+| 27 | fraud analyst | Log in | Menu at the side with counts; cases with five counts on top | Cases 5,800; Disputes 125 in red; tiles: open 5,800, high risk 3,491, in a ring 442, unassigned 5,799, assigned to me 1 |
+| 28 | fraud analyst | Address `#cases?in_ring=1&sort=amount` | 442 cases, the largest amount first, the "In a ring" filter marked, the first row shown next to the list | "442 cases match"; first row 6,783,650.16; panel "Case 23955" with three reasons in words |
+| 29 | fraud analyst | Disputes, "Due in 48 hours", sort by amount | 85 disputes, largest first, 50 on the page, a link to the next page | "85 disputes match", "1–50 of 85", next page `…&page=2` |
+| 30 | fraud analyst | Case 18321 | Reasons of each alert in words; contact tokens; "Ask copilot about this case" | as expected |
+| 31 | fraud analyst | "Ask copilot about this case", then "Place a payout hold on merchant M-20431." | The panel opens marked "About case:18321"; statements named after what was looked up; the draft with evidence as "Policy POL-004", "Dispute CB-73976" | sources "Draft proposal", "Merchant profile"; evidence as expected; nothing created |
+| 32 | fraud analyst | Go to Approvals, filter "Verified", with the panel open | The panel stays with its conversation; 14 verified actions | as expected |
+| 33 | fraud analyst | Log out; approver level 1 logs in | The panel is closed and empty | 0 messages |
+| 34 | compliance | Audit log, "Refused" | Only refused attempts; no copilot button | 130 rows, all "Refused"; menu: Approvals, Audit log |
+
 ## Also observed
 
-- First load: 15 requests, all to the same site, about 93 kB, page ready in 71 ms on the local machine.
+- First load: 17 requests, all to the same site, 136 kB, page ready in 24 ms on the local machine (first version: 15 requests, 91 kB).
 - Browser console: no script error. The only entries are the expected answers 401 (not logged in) and 403 (the refusals of steps 4 and 20).
 - Server log: each request is one access line with the client address redacted. Before a fix made in this step, each request printed a logging error instead (see [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)).
 

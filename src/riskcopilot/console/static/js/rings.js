@@ -5,8 +5,8 @@
  */
 
 import { get } from "./api.js";
-import { facts, fill, h, s, section, table } from "./dom.js";
-import { money, plain, when, words } from "./format.js";
+import { facts, fill, h, lead, moment, s, section, table } from "./dom.js";
+import { money, plain, shortWhen, when, words } from "./format.js";
 import { hubRadius, layout } from "./ring_layout.js";
 
 const SIZE = 640;
@@ -27,14 +27,20 @@ async function list(main) {
     h("h2", null, "Fraud rings"),
     table(
       [
-        { title: "Ring", cell: (row) => h("a", { href: `#rings/${row.ring_id}` }, row.ring_id) },
-        { title: "Customers", class: "number", cell: (row) => row.customers },
+        {
+          title: "Ring",
+          cell: (row) =>
+            lead(
+              h("a", { href: `#rings/${row.ring_id}` }, row.ring_id),
+              Object.entries(row.summary.links || {}).map(([kind, n]) => `${n} × ${(LINK_NAMES[kind] || words(kind)).toLowerCase()}`).join(", "),
+            ),
+        },
+        { title: "Customers", class: "number strong", cell: (row) => row.customers },
         { title: "Transactions", class: "number", cell: (row) => row.transactions },
         { title: "Alerts", class: "number", cell: (row) => row.alerts },
         { title: "Merchants", class: "number", cell: (row) => row.merchants },
-        { title: "Links", cell: (row) => plain(row.summary.links) },
-        { title: "First seen", cell: (row) => when(row.first_seen) },
-        { title: "Last seen", cell: (row) => when(row.last_seen) },
+        { title: "First seen", cell: (row) => moment(shortWhen(row.first_seen), when(row.first_seen)) },
+        { title: "Last seen", cell: (row) => moment(shortWhen(row.last_seen), when(row.last_seen)) },
       ],
       rings,
       "No ring was detected.",
@@ -138,10 +144,9 @@ async function detail(main, ringId) {
   const links = ring.graph.nodes.filter((node) => node.type !== "customer");
   fill(
     main,
-    h("p", null, h("a", { href: "#rings" }, "← Fraud rings")),
-    h("h2", null, ring.ring_id),
+    h("p", { class: "crumb" }, h("a", { href: "#rings" }, "← Fraud rings")),
+    h("div", { class: "title-row" }, h("h2", null, ring.ring_id), h("span", { class: "badge" }, words(ring.status))),
     facts([
-      ["Status", words(ring.status)],
       ["Customers", ring.customers],
       ["Transactions", ring.transactions],
       ["Alerts", ring.alerts],
