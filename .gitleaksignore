@@ -1,0 +1,12 @@
+# Findings of the secret scan that were looked at and are not secrets. One line per finding:
+# commit:file:rule:line, as the scan prints it ("Fingerprint"). A new line here needs a reason above it.
+# シークレットのスキャンが見つけたもののうち、確かめた結果、シークレットではなかったもの。1件につき1行:
+# commit:ファイル:ルール:行（スキャンが "Fingerprint" として表示する形）。行を足すときは、その上に理由を書く。
+
+# 2026-12-14. An example in a docstring of scripts/seed_scan.py showed how the scan hides a secret,
+# and quoted a made-up value to do so. Our own rule for quoted passwords caught it, as it should.
+# The example was reworded in the next commit; this line covers the one commit that still holds it.
+# 2026-12-14。scripts/seed_scan.py の説明文の例が、スキャンがシークレットを隠す様子を示すために、
+# 作り物の値を引用していた。引用符つきのパスワードを見つける自前のルールが、正しく反応した。
+# 例は、次の commit で書き直した。この行は、その値がまだ残っている commit 1つだけを対象にする。
+86b609d54b84a3967d0874a6644124caf9e844c9:scripts/seed_scan.py:password-assignment:316

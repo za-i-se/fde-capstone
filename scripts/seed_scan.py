@@ -313,7 +313,7 @@ def quote(line: str) -> str:
 
     The rest passes the same safety net as a log line.
     Examples: 'card="4111111111111111"' -> 'card="[card ending 1111]"';
-    'API_SECRET = "s3cr3t-value"' -> 'API_SECRET = "[hidden, 12 characters]"'.
+    a secret of twelve characters after `API_SECRET =` -> 'API_SECRET = "[hidden, 12 characters]"'.
 
     行を、表示してよい形にする: カード番号は下4桁で、シークレットは長さで示す。
     残りは、ログの行と同じ安全網に通す。
