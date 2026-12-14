@@ -103,7 +103,7 @@ SECRET_PATTERNS = [
 # 2. カードのデータ。カード番号は 13〜19 桁で、空白やハイフンで区切られていることがある。
 # A number may end a sentence, so a full stop after it is allowed unless more digits follow.
 # 数字が文の終わりに来ることもあるので、直後の句点は許す（そのあとに数字が続く場合を除く）。
-CARD_NUMBER = re.compile(r"(?<!\d)\d{16}(?!\d)")
+CARD_NUMBER = re.compile(r"(?<!\d)(?<!\d\.)\d(?:[ -]?\d){12,18}(?!\d|\.\d)")
 CVV = re.compile(r"(?i)\b(?:cvv2?|cvc2?|cid|security code)\b\D{0,12}?(\d{3,4})\b")
 EXPIRY = re.compile(r"(?i)\bexp(?:iry|ires|iration)?\b(?: date)?\D{0,12}?(\d{2}\s?/\s?\d{2,4})\b")
 # 4. Patterns, tried in this order. An email has a dot after the "@"; a UPI ID has none.
