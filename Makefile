@@ -28,7 +28,7 @@ scan-dependencies: ## Look up every locked dependency in the vulnerability datab
 # チェックアウトしている commit の履歴を調べる。全ブランチの履歴ではない: ゲートが判断するのは、目の前のリリース。
 # 別のブランチにあるシークレットは、そのブランチ自身の実行が止める。
 scan-secrets: ## Search the git history of this commit for secrets (Gitleaks in a container); fails when one is found / この commit の git の履歴からシークレットを探す（コンテナの Gitleaks）。見つかれば失敗する
-	docker run --rm --user 0 -v "$(CURDIR)":/repo:ro ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --log-opts=HEAD --config /repo/.gitleaks.toml --redact --no-banner
+	docker run --rm --user 0 -v "$(CURDIR)":/repo:ro ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --log-opts=HEAD --config /repo/.gitleaks.toml --redact --verbose --no-banner
 
 check-reqs: ## Check the requirements matrix against the brief / 要件の対応表を課題文と突き合わせる
 	uv run python scripts/check_requirements.py
