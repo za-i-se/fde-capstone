@@ -70,6 +70,46 @@ services:
       timeout: 3s
       retries: 12
 
+  # Trace viewer (Arize Phoenix): receives spans over OTLP/HTTP and shows them at http://127.0.0.1:6006.
+  # It is not part of the default stack: start it with `make traces`. The spans that reach it hold
+  # IDs, tokens, counts and versions only (see riskcopilot.tracing).
+  #
+  # As shipped, this version sends usage analytics, fetches fonts and model prices from the
+  # internet, and offers an assistant, a model playground and code execution. All of that is
+  # switched off below: the viewer receives and shows traces and does nothing else, and makes no
+  # request to the outside. Authentication is off like for the other local services: the port is
+  # bound to 127.0.0.1. A shared deployment must switch it on and give the processes an API key.
+  #
+  # トレースの画面（Arize Phoenix）: スパンを OTLP/HTTP で受け取り、http://127.0.0.1:6006 で見せる。
+  # 既定の環境には含めない: `make traces` で起動する。届くスパンに入っているのは、ID・トークン・件数・版だけ
+  # （riskcopilot.tracing を参照）。
+  #
+  # この版は、そのままだと、利用状況の分析を送信し、フォントとモデルの価格をインターネットから取得し、
+  # アシスタント・モデルの試用画面・コードの実行を提供する。下の設定で、それらをすべて止めている:
+  # 画面は、トレースを受け取って見せるだけで、外へのリクエストを一切しない。認証は、ほかのローカルのサービスと
+  # 同じく無効（ポートは 127.0.0.1 だけに公開）。共有の環境に置くなら、認証を有効にし、プロセスに API キーを渡す。
+  phoenix:
+    image: arizephoenix/phoenix:version-23.0.0
+    profiles: ["observability"]
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      PHOENIX_ENABLE_AUTH: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_DISABLE_MODEL_COST_AUTO_UPDATE: "true"
+      PHOENIX_ALLOWED_PROVIDERS: "NONE"
+      PHOENIX_ALLOWED_SANDBOX_PROVIDERS: "NONE"
+      PHOENIX_ENABLE_MCP_CODE_MODE: "false"
+      PHOENIX_ENABLE_MCP_SERVER: "false"
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+      PHOENIX_AGENTS_DISABLE_BASH: "true"
+      PHOENIX_AGENTS_DISABLE_WEB_ACCESS: "true"
+      PHOENIX_AGENTS_DISABLE_GITHUB: "true"
+    ports:
+      - "127.0.0.1:6006:6006"
+    volumes:
+      - phoenix:/mnt/data
+
   api:
     build: .
     environment:
@@ -104,3 +144,4 @@ volumes:
   pgdata:
   redpanda:
   qdrant:
+  phoenix:

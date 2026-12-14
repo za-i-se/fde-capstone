@@ -56,13 +56,13 @@ class InMemoryProducer:
         """
         self._broker = broker
 
-    def publish(self, topic: str, key: str, value: bytes) -> None:
+    def publish(self, topic: str, key: str, value: bytes, headers: dict[str, str] | None = None) -> None:
         """Append one message to `topic`.
 
         メッセージ1件を `topic` に足す。
         """
         messages = self._broker.topics.setdefault(topic, [])
-        messages.append(Message(topic, key, value, 0, len(messages)))
+        messages.append(Message(topic, key, value, 0, len(messages), tuple((headers or {}).items())))
 
     def flush(self) -> None:
         """Nothing to wait for.

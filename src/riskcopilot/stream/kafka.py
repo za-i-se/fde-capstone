@@ -51,14 +51,17 @@ class KafkaProducer:
         )
         self._failures = 0
 
-    def publish(self, topic: str, key: str, value: bytes) -> None:
+    def publish(self, topic: str, key: str, value: bytes, headers: dict[str, str] | None = None) -> None:
         """Queue one message. Delivery is confirmed in `flush`.
 
         メッセージ1件を送る予定に入れる。届いたことは `flush` で確かめる。
         """
         while True:
             try:
-                self._producer.produce(topic, key=key.encode(), value=value, on_delivery=self._delivered)
+                carried = [(name, text.encode()) for name, text in (headers or {}).items()]
+                self._producer.produce(
+                    topic, key=key.encode(), value=value, headers=carried, on_delivery=self._delivered
+                )
                 break
             except BufferError:
                 # The client's queue is full: let it send what it has, then try again.
@@ -117,7 +120,10 @@ class KafkaConsumer:
         if received.error():
             raise KafkaException(received.error())
         key = (received.key() or b"").decode()
-        return Message(received.topic(), key, received.value(), received.partition(), received.offset())
+        carried = tuple((name, (text or b"").decode()) for name, text in received.headers() or [])
+        return Message(
+            received.topic(), key, received.value(), received.partition(), received.offset(), carried
+        )
 
     def commit(self, message: Message) -> None:
         """Commit the group's offset just after `message`, and wait for the broker's answer.

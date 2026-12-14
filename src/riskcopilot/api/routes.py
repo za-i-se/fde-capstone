@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 
+from riskcopilot import tracing
 from riskcopilot.access import notes, sessions, unmask, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
@@ -35,6 +36,7 @@ from riskcopilot.api.schemas import (
 )
 from riskcopilot.api.services import Services
 from riskcopilot.copilot import memory
+from riskcopilot.copilot.chat import PROMPT_VERSION
 from riskcopilot.scoring.scorer import REASONS
 
 COOKIE = "rc_session"
@@ -81,6 +83,7 @@ def user(
     user_id = sessions.user_of(connection, rc_session)
     if user_id is None:
         raise HTTPException(status_code=401, detail="Log in first.")
+    tracing.annotate(user__id=user_id)
     return user_id
 
 
@@ -338,6 +341,26 @@ def actions(
     return services.workflow.recent(connection, user_id, limit, status=status, action_type=action_type)
 
 
+def _step(
+    services: Services, connection: psycopg.Connection, user_id: str, action_id: str, step: str, comment=""
+):
+    """One step of an action (approve, reject, execute) inside a span that names the action and the step.
+
+    The ID of the action is on the span of every step, so the proposal, the approvals and the
+    execution of one action can be found together although different people made them.
+
+    操作の手順1つ（承認、却下、実行）を、操作と手順の名前が入ったスパンの中で行う。
+    どの手順のスパンにも操作の ID が入るので、別々の人が行った提案・承認・実行を、まとめて探せる。
+    """
+    with tracing.span("action.step", action__id=action_id, action__step=step) as traced:
+        if step == "execute":
+            after = services.workflow.execute(connection, user_id, action_id)
+        else:
+            after = services.workflow.decide(connection, user_id, action_id, step == "approve", comment)
+        traced.set(action__type=after["action_type"], action__status=after["status"])
+        return after
+
+
 @router.get("/actions/{action_id}")
 def action(action_id: str, user_id: User, connection: Db, services: Shared) -> dict:
     """One action with the decisions on it. / 操作1件と、それへの判断。"""
@@ -352,11 +375,15 @@ def propose(
 
     特権操作を提案する。同じ Idempotency-Key をもう一度送ると、最初の提案が返る。
     """
-    proposed = services.workflow.propose(
-        connection, user_id, body.action_type, body.target, body.reason, now=services.now(),
-        amount=body.amount, days=body.days, evidence=body.evidence, case_id=body.case_id,
-        idempotency_key=idempotency_key,
-    )  # fmt: skip
+    with tracing.span(
+        "action.propose", action__type=body.action_type, action__step="propose", case__id=body.case_id
+    ) as traced:
+        proposed = services.workflow.propose(
+            connection, user_id, body.action_type, body.target, body.reason, now=services.now(),
+            amount=body.amount, days=body.days, evidence=body.evidence, case_id=body.case_id,
+            idempotency_key=idempotency_key,
+        )  # fmt: skip
+        traced.set(action__id=str(proposed["action_id"]), action__status=proposed["status"])
     connection.commit()
     return proposed
 
@@ -364,7 +391,7 @@ def propose(
 @router.post("/actions/{action_id}/approve", dependencies=[Changing])
 def approve(action_id: str, body: DecideIn, user_id: User, connection: Db, services: Shared) -> dict:
     """Approve a proposed action. / 提案された操作を承認する。"""
-    decided = services.workflow.decide(connection, user_id, action_id, True, body.comment)
+    decided = _step(services, connection, user_id, action_id, "approve", body.comment)
     connection.commit()
     return decided
 
@@ -372,7 +399,7 @@ def approve(action_id: str, body: DecideIn, user_id: User, connection: Db, servi
 @router.post("/actions/{action_id}/reject", dependencies=[Changing])
 def reject(action_id: str, body: DecideIn, user_id: User, connection: Db, services: Shared) -> dict:
     """Reject a proposed action. / 提案された操作を却下する。"""
-    decided = services.workflow.decide(connection, user_id, action_id, False, body.comment)
+    decided = _step(services, connection, user_id, action_id, "reject", body.comment)
     connection.commit()
     return decided
 
@@ -383,7 +410,7 @@ def run(action_id: str, user_id: User, connection: Db, services: Shared) -> dict
 
     承認済みの操作を、シミュレーターで実行し、結果を確認する。
     """
-    done = services.workflow.execute(connection, user_id, action_id)
+    done = _step(services, connection, user_id, action_id, "execute")
     connection.commit()
     return done
 
@@ -414,10 +441,16 @@ def chat(body: ChatIn, user_id: User, connection: Db, services: Shared) -> dict:
 
     コパイロットに尋ねる。この人として、記録から答える。コパイロットは、何も変えられない。
     """
-    reply = services.copilot.answer(
-        connection, user_id, body.message, now=services.now(), conversation_id=body.conversation_id,
-        subject=body.subject,
-    )  # fmt: skip
+    with tracing.span("copilot.answer", prompt__version=PROMPT_VERSION) as traced:
+        reply = services.copilot.answer(
+            connection, user_id, body.message, now=services.now(), conversation_id=body.conversation_id,
+            subject=body.subject,
+        )  # fmt: skip
+        traced.set(
+            copilot__status=reply.status, copilot__rounds=len(reply.tools),
+            copilot__statements_kept=len(reply.statements), copilot__statements_dropped=len(reply.dropped),
+            copilot__has_draft=reply.draft is not None, copilot__has_proposal=reply.proposal is not None,
+        )  # fmt: skip
     connection.commit()
     return services.copilot.as_dict(reply)
 

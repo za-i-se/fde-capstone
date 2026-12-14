@@ -46,6 +46,7 @@ from dataclasses import dataclass
 import psycopg
 from pydantic import BaseModel
 
+from riskcopilot import tracing
 from riskcopilot.config import Settings
 from riskcopilot.llm.client import Item, LlmClient, OpenAIClient, Turn
 from riskcopilot.llm.fake import FakeLlm
@@ -273,7 +274,23 @@ class LlmGateway:
         input_tokens: int = 0,
         output_tokens: int = 0,
     ) -> None:
-        """Write the row of this call to `llm_calls`. / この呼び出しの行を `llm_calls` に書く。"""
+        """Write the row of this call to `llm_calls`, and its span to the trace.
+
+        The span carries what the row carries, except the detail text: purpose, model, outcome,
+        tokens and seconds. Neither the prompt nor the answer is in it.
+
+        この呼び出しの行を `llm_calls` に書き、スパンをトレースに書く。
+        スパンに入れるのは、行と同じもの（詳細の文を除く）: 目的、モデル、結果、トークン数、秒数。
+        プロンプトも答えも、入れない。
+        """
+        ended = time.time_ns()
+        tracing.record(
+            "llm.call", ended - int(seconds * 1e9), ended,
+            llm__purpose=purpose, llm__model_name=self.model, llm__outcome=outcome,
+            llm__seconds=round(seconds, 3),
+            llm__token_count__prompt=input_tokens, llm__token_count__completion=output_tokens,
+            openinference__span__kind="LLM",
+        )  # fmt: skip
         connection.execute(
             "INSERT INTO llm_calls (purpose, subject_ref, model, outcome, input_tokens, output_tokens, "
             "seconds, detail) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",

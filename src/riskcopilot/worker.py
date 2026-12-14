@@ -49,6 +49,7 @@ from dataclasses import dataclass
 import psycopg
 from pydantic import ValidationError
 
+from riskcopilot import tracing
 from riskcopilot.config import get_settings
 from riskcopilot.correlation.store import correlate
 from riskcopilot.db.connection import app_conninfo
@@ -130,8 +131,9 @@ def run(
         last, uncommitted = None, 0
         due = idle or time.monotonic() - correlated_at >= correlate_every
         if after_alerts and new_alerts and due:
-            after_alerts(connection)
-            connection.commit()
+            with tracing.span("worker.correlate"):
+                after_alerts(connection)
+                connection.commit()
             new_alerts, correlated_at = False, time.monotonic()
 
     last: Message | None = None
@@ -146,15 +148,18 @@ def run(
             continue
         idle_since = time.monotonic()
         report.received += 1
+        received_at = scored_at = time.time_ns()
+        case_id = None
         try:
             event = TransactionEvent.model_validate_json(message.value)
             # A savepoint: if the database refuses this one row, the rows before it in the batch stay.
             # savepoint を使う: データベースがこの1行を拒否しても、同じまとまりの前の行は残る。
             score = scorer.score(event) if scorer else None
+            scored_at = time.time_ns()
             with connection.transaction():
                 outcome = store(connection, event)
                 if score and outcome == "inserted":
-                    save_score(connection, event, score)
+                    case_id = save_score(connection, event, score)
         except (ValidationError, psycopg.DataError, psycopg.IntegrityError):
             dead_letters.publish(TRANSACTIONS_DEAD_LETTERS, message.key, message.value)
             report.dead_letters += 1
@@ -169,10 +174,62 @@ def run(
                     new_alerts = new_alerts or score.band != "none"
             else:
                 report.duplicates += 1
+            _trace(message, event, score, outcome, received_at, scored_at, case_id)
         last = message
         uncommitted += 1
         if uncommitted >= batch:
             commit(idle=False)
+
+
+def _trace(
+    message: Message,
+    event: TransactionEvent,
+    score,
+    outcome: str,
+    received_at: int,
+    scored_at: int,
+    case_id: int | None = None,
+) -> None:
+    """Trace one handled transaction, if it was picked at ingestion or raised an alert.
+
+    The spans are made after the work, from the times that were measured, so that a transaction
+    that is not traced costs two readings of the clock and nothing else. A transaction that was
+    picked at ingestion continues that trace (its ID came in the message headers); an alert on
+    a transaction that was not picked starts a trace of its own.
+
+    処理した取引を1件、トレースする。取り込みで選ばれたか、アラートが出た場合だけ。
+    スパンは、仕事のあとで、測っておいた時刻から作る。だから、追わない取引にかかるのは、時計を2回読む分だけ。
+    取り込みで選ばれた取引は、そのトレースを続ける（ID が、メッセージのヘッダーで届いている）。
+    選ばれなかった取引でアラートが出たときは、そこから新しいトレースを始める。
+
+    The ID of the case the alert went into is on the span, so what people did about that case
+    later (their own traces, hours or days apart) can be found from the transaction's trace.
+
+    アラートが入ったケースの ID を、スパンに載せる。あとで人がそのケースについて行ったこと
+    （何時間も何日もあとの、別のトレース）を、取引のトレースから探せるようにするため。
+    """
+    if not tracing.active():
+        return
+    carried = dict(message.headers)
+    alerted = score is not None and score.band != "none" and outcome == "inserted"
+    if "traceparent" not in carried and not alerted:
+        return
+    done_at = time.time_ns()
+    whole = tracing.record(
+        "worker.transaction", received_at, done_at, carried or None,
+        txn__id=event.txn_id, txn__outcome=outcome, alert__raised=alerted, stream__topic=message.topic,
+        case__id=case_id,
+    )  # fmt: skip
+    if score is not None:
+        tracing.record(
+            "worker.score", received_at, scored_at, whole,
+            score__value=round(score.score, 4), score__band=score.band,
+            score__reasons=list(score.reason_codes), model__version=score.model_version,
+        )  # fmt: skip
+    tracing.record(
+        "worker.store", scored_at, done_at, whole,
+        txn__outcome=outcome, alert__raised=alerted, case__id=case_id,
+    )  # fmt: skip
 
 
 def _commit(
@@ -207,6 +264,7 @@ def main() -> None:
     released = check_at_startup(settings, scoring_only=True)
     if released:
         logger.info("release %s", released.get("commit", "unknown"))
+    tracing.configure(settings, "worker")
     ensure_topics(settings.kafka_bootstrap, [TRANSACTIONS_TOPIC, TRANSACTIONS_DEAD_LETTERS])
     consumer = KafkaConsumer(settings.kafka_bootstrap, TRANSACTIONS_TOPIC, GROUP)
     try:
@@ -228,6 +286,7 @@ def main() -> None:
             )
     finally:
         consumer.close()
+        tracing.shutdown()
     logger.info(
         "received %d  stored %d  duplicates %d  dead letters %d  alerts %d",
         report.received,

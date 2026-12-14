@@ -44,6 +44,7 @@ class Message:
     value: bytes
     partition: int
     offset: int
+    headers: tuple[tuple[str, str], ...] = ()
 
 
 class Producer(Protocol):
@@ -52,10 +53,13 @@ class Producer(Protocol):
     メッセージをトピックに送る。
     """
 
-    def publish(self, topic: str, key: str, value: bytes) -> None:
+    def publish(self, topic: str, key: str, value: bytes, headers: dict[str, str] | None = None) -> None:
         """Queue one message for `topic`. It is on the stream for certain only after `flush`.
 
+        `headers` travel with the message (the trace it belongs to, see `riskcopilot.tracing`).
+
         メッセージ1件を `topic` あてに送る予定に入れる。確実にストリームに載るのは、`flush` のあと。
+        `headers` は、メッセージと一緒に運ばれる（どのトレースに属するか。`riskcopilot.tracing` を参照）。
         """
         ...
 

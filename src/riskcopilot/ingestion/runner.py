@@ -50,6 +50,7 @@ from pathlib import Path
 
 import psycopg
 
+from riskcopilot import tracing
 from riskcopilot.db.repository import store
 from riskcopilot.db.vault_pg import MaskStore, PostgresVault
 from riskcopilot.ingestion.clear_zone import IngestionError, in_clear_zone
@@ -246,7 +247,7 @@ def ingest_source(
     names = detector if source.name_model else None
     protector = Protector(tokenizer, vault, TextProtector(tokenizer, vault, names, merchants))
     events: Counter[str] = Counter()
-    outbox: list[tuple[str, bytes]] = []
+    outbox: list[tuple[str, bytes, str]] = []
     try:
         for position, item in _items(source, path):
             report.read += 1
@@ -257,7 +258,7 @@ def ingest_source(
                     lambda hidden, item=item: _protect(source, protector, item, hidden, connection, vault),
                 )
                 if source.sink == "stream":
-                    outbox.append((model.customer_ref, model.model_dump_json().encode()))
+                    outbox.append((model.customer_ref, model.model_dump_json().encode(), model.txn_id))
                     outcome = "inserted"
                 else:
                     with connection.transaction():
@@ -310,7 +311,7 @@ def _items(source: Source, path: Path):
         raise IngestionAborted(f"{kind} while reading {source.path}")
 
 
-def _publish(producer: Producer, outbox: list[tuple[str, bytes]], source: Source) -> None:
+def _publish(producer: Producer, outbox: list[tuple[str, bytes, str]], source: Source) -> None:
     """Publish the protected events of one file and wait until the broker has them all.
 
     A failure stops the run without details; the file can simply be run again.
@@ -321,8 +322,14 @@ def _publish(producer: Producer, outbox: list[tuple[str, bytes]], source: Source
     """
     kind = None
     try:
-        for key, value in outbox:
-            producer.publish(TRANSACTIONS_TOPIC, key, value)
+        for key, value, txn_id in outbox:
+            if not tracing.sampled(txn_id):
+                producer.publish(TRANSACTIONS_TOPIC, key, value)
+                continue
+            # One transaction in a few is traced from here on; the trace travels in the headers.
+            # 取引のうち一部を、ここから追う。トレースは、ヘッダーに載って運ばれる。
+            with tracing.span("ingest.publish", txn__id=txn_id, ingest__source=source.name):
+                producer.publish(TRANSACTIONS_TOPIC, key, value, tracing.headers())
         producer.flush()
     except Exception as error:  # noqa: BLE001 - a broker error must stop the run, whatever its type
         kind = type(error).__name__

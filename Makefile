@@ -1,4 +1,4 @@
-.PHONY: setup lint test scan-dependencies scan-secrets check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test scan-dependencies scan-secrets traces check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -76,6 +76,9 @@ worker: migrate stream ## Score and store the transactions waiting on the stream
 
 console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
 	uv run uvicorn riskcopilot.api.main:app --port 8000
+
+traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
+	docker compose --profile observability up -d phoenix --wait
 
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
 	docker compose up -d --build --wait

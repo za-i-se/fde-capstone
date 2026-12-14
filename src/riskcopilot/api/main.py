@@ -29,7 +29,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from riskcopilot import __version__
+from riskcopilot import __version__, tracing
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.access.notes import NoteRejected
 from riskcopilot.access.sessions import LOCKED, LoginRefused
@@ -99,6 +99,10 @@ def create_app(services: Services | None = None) -> FastAPI:
     # An API that is not the release it was deployed as does not start (no manifest: no check).
     # 配布されたリリースと違う API は、起動しない（一覧がなければ、確かめない）。
     app.state.release = check_at_startup(app.state.services.settings)
+    if services is None:
+        # Tracing is switched on by the process itself, not by a test that builds an application.
+        # トレースを有効にするのは、プロセス自身。アプリを組み立てるテストではない。
+        tracing.configure(app.state.services.settings, "api")
     app.include_router(router)
 
     @app.middleware("http")
@@ -108,6 +112,29 @@ def create_app(services: Services | None = None) -> FastAPI:
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+    @app.middleware("http")
+    async def traced(request: Request, call_next):
+        """One span per API request, named by its route; the answer carries the ID of the trace.
+
+        The span holds the method, the route as written in the code ("/api/cases/{case_id}", so
+        no ID of a record is in the name), the status and who asked. Static files and the health
+        check are not traced.
+
+        API のリクエスト1件につき、スパンを1つ。名前は、ルートから付ける。答えには、トレースの ID を付ける。
+        スパンに入れるのは、メソッド、コードに書いたとおりのルート（"/api/cases/{case_id}"。だから、
+        記録の ID は名前に入らない）、状態、誰が頼んだか。静的ファイルとヘルスチェックは、追わない。
+        """
+        if not request.url.path.startswith("/api/"):
+            return await call_next(request)
+        with tracing.span("api.request", http__method=request.method) as current:
+            response = await call_next(request)
+            route = getattr(request.scope.get("route"), "path", "") or "unmatched"
+            current.rename(f"{request.method} {route}")
+            current.set(http__route=route, http__status=response.status_code)
+            if tracing.trace_id():
+                response.headers["X-Trace-Id"] = tracing.trace_id()
+            return response
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception) -> JSONResponse:

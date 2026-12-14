@@ -37,6 +37,7 @@ from datetime import datetime
 
 import psycopg
 
+from riskcopilot import tracing
 from riskcopilot.access import scoped, views
 from riskcopilot.access.control import Access, AccessDenied
 from riskcopilot.actions.workflow import Workflow
@@ -169,16 +170,21 @@ class Toolbox:
             inspect.signature(handler).bind(connection, user_id, now, **call.arguments)
         except TypeError:
             return {"error": "The tool was called with arguments it does not take."}, {}
-        try:
-            return handler(connection, user_id, now, **call.arguments)
-        except AccessDenied as denied:
-            return {"error": denied.reason}, {}
-        except LookupError as missing:
-            # Only a plain LookupError means "no such record"; a KeyError is a mistake in the code.
-            # 「その記録はない」を意味するのは、素の LookupError だけ。KeyError は、コードの誤り。
-            if type(missing) is not LookupError:
-                raise
-            return {"error": "No such record."}, {}
+        with tracing.span("copilot.tool", tool__name=call.name) as traced:
+            try:
+                found = handler(connection, user_id, now, **call.arguments)
+                traced.set(tool__outcome="ok")
+                return found
+            except AccessDenied as denied:
+                traced.set(tool__outcome="refused")
+                return {"error": denied.reason}, {}
+            except LookupError as missing:
+                # Only a plain LookupError means "no such record"; a KeyError is a mistake in the code.
+                # 「その記録はない」を意味するのは、素の LookupError だけ。KeyError は、コードの誤り。
+                if type(missing) is not LookupError:
+                    raise
+                traced.set(tool__outcome="not_found")
+                return {"error": "No such record."}, {}
 
     def _lookup_transaction(self, connection, user_id, now, txn_id: str) -> tuple[dict, dict]:
         """TOOL-01: one transaction. / 取引1件。"""

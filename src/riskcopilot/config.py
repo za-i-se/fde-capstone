@@ -84,6 +84,18 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-6-luna"
     llm_timeout_seconds: float = 30.0
 
+    # Tracing (see `riskcopilot.tracing`). Where spans are sent, as an OTLP/HTTP address such as
+    # http://127.0.0.1:6006/v1/traces; unset: no tracing. And the share of transactions that are
+    # traced from ingestion on (every transaction that raises an alert is traced in any case).
+    # `trace_project` is the name the trace viewer files the traces under.
+    # トレース（`riskcopilot.tracing` を参照）。スパンの送り先（OTLP/HTTP のアドレス）。
+    # 未設定なら、トレースしない。
+    # そして、取り込みから追う取引の割合（アラートが出た取引は、どのみちすべて追う）。
+    # `trace_project` は、トレースの画面がトレースをまとめる名前。
+    trace_endpoint: str | None = None
+    trace_sample_ratio: float = 0.05
+    trace_project: str = "riskcopilot"
+
     # The manifest of the release this process belongs to (see `riskcopilot.release`). When it is
     # set, the API and the worker compare themselves with it at start and do not start if they
     # differ. Unset on a developer's machine and in tests.

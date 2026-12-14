@@ -27,5 +27,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0019](0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.md) | The copilot calls read-only tools inside the LLM gateway; its statements are checked against the tool results; it can prepare a draft and nothing more | Accepted |
 | [0020](0020-console-as-a-static-page-built-from-text-only.md) | The console is one static page without a build step, built from text only under a content policy without exceptions; a clear value leaves the screen by itself | Accepted |
 | [0021](0021-release-manifest-three-gates-scanners-chosen-by-measurement.md) | A release is a manifest of its parts, checked at start; three gates side by side before a release is built; scanners chosen by running the candidates | Accepted |
+| [0022](0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md) | Traces are made in one module that lets only listed attributes out; the trace crosses the event stream in the message headers; the viewer (Phoenix) was chosen by running two candidates on the same spans | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

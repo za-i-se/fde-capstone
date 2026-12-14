@@ -27,6 +27,7 @@ from pathlib import Path
 
 import psycopg
 
+from riskcopilot import tracing
 from riskcopilot.config import get_settings
 from riskcopilot.db.connection import owner_conninfo
 from riskcopilot.ingestion.runner import SOURCES, IngestionAborted, ingest_source
@@ -59,6 +60,7 @@ def main() -> int:
     settings = get_settings()
     if settings.token_hmac_key is None or settings.vault_enc_key is None:
         raise RuntimeError("TOKEN_HMAC_KEY and VAULT_ENC_KEY must be set (run `make setup`)")
+    tracing.configure(settings, "ingestion")
     tokenizer = Tokenizer(settings.token_hmac_key.get_secret_value().encode())
     vault_key = base64.urlsafe_b64decode(settings.vault_enc_key.get_secret_value())
     detector = None
@@ -96,6 +98,7 @@ def main() -> int:
                 report.duplicates,
                 report.rejected,
             )
+    tracing.shutdown()
     return 1 if failed else 0
 
 

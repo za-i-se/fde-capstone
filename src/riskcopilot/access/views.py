@@ -23,6 +23,7 @@ from datetime import datetime
 import psycopg
 from psycopg.rows import dict_row
 
+from riskcopilot import tracing
 from riskcopilot.access import notes, scoped
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
@@ -462,7 +463,13 @@ def draft_dispute(
     出力: 結果と、その状態、反論文、残した主張と落とした主張。確定は呼ぶ側。
     """
     access.require(connection, user_id, PROPOSE_REPRESENTMENT, f"dispute:{dispute_id}")
-    return asdict(draft_representment(connection, dispute_id, gateway, retriever))
+    with tracing.span("dispute.draft", dispute__id=dispute_id) as traced:
+        drafted = draft_representment(connection, dispute_id, gateway, retriever)
+        traced.set(
+            draft__status=drafted.status, draft__claims_kept=len(drafted.claims),
+            draft__claims_dropped=len(drafted.dropped),
+        )  # fmt: skip
+    return asdict(drafted)
 
 
 # --- merchants / 加盟店 ---

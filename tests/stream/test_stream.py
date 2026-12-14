@@ -84,3 +84,37 @@ def test_real_broker_resumes_after_the_commit_and_replays_for_a_new_group(bootst
     assert received[7].key == "CUST-2"
     assert next_message.offset == 120
     assert first_again.offset == 0
+
+
+def test_headers_travel_with_the_message_on_both_streams(bootstrap):
+    """What is published as message headers arrives with the message, in memory and on Redpanda.
+
+    The trace of a transaction crosses the stream in a header, so a broker or client that drops
+    headers would cut every trace in two without any error.
+
+    メッセージのヘッダーとして出したものは、メモリ上でも Redpanda でも、メッセージと一緒に届く。
+    取引のトレースは、ヘッダーに入ってストリームを渡る。ヘッダーを落とすブローカーやクライアントは、
+    エラーなしに、すべてのトレースを2つに切ってしまう。
+    """
+    from riskcopilot.stream.kafka import KafkaConsumer, KafkaProducer, ensure_topics
+
+    carried = {"traceparent": "00-" + "ab" * 16 + "-" + "cd" * 8 + "-01"}
+    memory = InMemoryBroker()
+    memory.producer().publish("t", "k", b"with", carried)
+    memory.producer().publish("t", "k", b"without")
+    in_memory = drain(memory.consumer("t", "g"))
+
+    topic = f"test.{uuid.uuid4().hex[:10]}"
+    ensure_topics(bootstrap, [topic])
+    producer = KafkaProducer(bootstrap)
+    producer.publish(topic, "k", b"with", carried)
+    producer.publish(topic, "k", b"without")
+    producer.flush()
+    consumer = KafkaConsumer(bootstrap, topic, "group-headers")
+    on_broker = drain(consumer, first_wait=10.0)
+    consumer.close()
+
+    for received in (in_memory, on_broker):
+        assert [m.value for m in received] == [b"with", b"without"]
+        assert dict(received[0].headers) == carried
+        assert received[1].headers == ()

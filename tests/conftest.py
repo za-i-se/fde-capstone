@@ -46,6 +46,8 @@ SECURITY_PATHS = (
     "tests/access/",
     "tests/console/",
     "tests/test_log_safety.py",
+    "tests/test_tracing.py",
+    "tests/api/test_tracing_api.py",
     "tests/llm/test_untrusted.py",
 )
 SECURITY_WORDS = (

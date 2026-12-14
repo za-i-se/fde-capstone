@@ -69,14 +69,16 @@ def rebuild_state(connection: psycopg.Connection) -> tuple[FeatureState, int]:
     return state, seen
 
 
-def save_score(connection: psycopg.Connection, event: TransactionEvent, score: Score) -> None:
+def save_score(connection: psycopg.Connection, event: TransactionEvent, score: Score) -> int | None:
     """Store the score of a transaction and, if its band is not "none", an alert in the customer's case.
 
     The caller runs this in the same database transaction as the transaction row itself.
+    Out: the ID of the case the alert went into, or None when there was no alert.
 
     取引のスコアを保存する。区分が "none" でなければ、アラートも保存し、その顧客のケースに入れる。
 
     呼び出し側は、これを、取引の行そのものと同じデータベースのトランザクションの中で実行する。
+    出力: アラートが入ったケースの ID。アラートがなければ None。
     """
     codes = list(score.reason_codes)
     connection.execute(
@@ -99,3 +101,5 @@ def save_score(connection: psycopg.Connection, event: TransactionEvent, score: S
             "VALUES (%s, %s, %s, %s, %s, %s)",
             (event.txn_id, score.score, score.band, codes, event.occurred_at, case_id),
         )
+        return case_id
+    return None

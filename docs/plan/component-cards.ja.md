@@ -344,3 +344,32 @@
 - **セキュリティのゲートのスキャン:** 静的解析は ruff のセキュリティのルール、依存は pip-audit、シークレットは Gitleaks ＋ 自前のルール 1 つ（[.gitleaks.toml](../../.gitleaks.toml)）。候補 9 つを動かして比べた結果で選んだ。
 - **関係する判断:** [ADR 0021](../adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)
 
+## トレース（P1b）
+
+トレース: 1 つの仕事が、どの部品を通り、それぞれに何秒かかったかの記録。スパン: その中の 1 区間（例: 「採点」「モデルの呼び出し」）。
+
+### スパンを作る唯一の場所 — [tracing.py](../../src/riskcopilot/tracing.py)
+
+- **何をするか:** スパンを作り（`span`、`record`）、裏でトレースの画面へ送る。トレースは、データのもう 1 つの出口なので、ここを 1 か所にしてある。
+- **大事な決まり:** スパンに付けられるのは、`ALLOWED` に名前がある属性だけ（ID、件数、版、結果、所要時間）。文字列は、ログと同じ安全網を通して 200 文字で切る。失敗したスパンには、エラーの種類だけを残す（メッセージは残さない）。送る直前に、`SafeExporter` が同じ決まりをもう一度当てる。
+- **なぜ要るか:** LLM 向けの自動の計測は、プロンプトと答えの全文をスパンに載せるのが普通。ここでは、それらに属性の名前がそもそもないので、設定の忘れで漏れることがない。
+- **止めない:** 画面が答えない、または送る列がいっぱいのときは、スパンを捨てる。宛先（`TRACE_ENDPOINT`）がなければ、何も作らない。
+- **テスト:** [tests/test_tracing.py](../../tests/test_tracing.py)（ほかのファイルが OpenTelemetry を直接使うと失敗する、仕込んだ値がどのスパンにもない、など）
+
+### 取引のトレース — [ingestion/runner.py](../../src/riskcopilot/ingestion/runner.py)、[stream/](../../src/riskcopilot/stream/bus.py)、[worker.py](../../src/riskcopilot/worker.py)
+
+- **何をするか:** 取り込みが、取引の ID から一定の割合（既定 5%）を選び、トレースの ID をメッセージのヘッダーに載せる。ワーカーは、それを受けて同じトレースを続ける。アラートが出た取引は、選ばれていなくても、必ず追う。
+- **大事な決まり:** ワーカーは、仕事のあとで、測っておいた時刻からスパンを作る。追わない取引にかかるのは、時計を 2 回読む分だけ。スパンには、アラートが入ったケースの ID を載せる。
+- **実測:** 追う取引 1 件で約 0.19 ミリ秒の上乗せ。追わない取引では、測れる差がない（[tracing.json](../evidence/tracing.json)）。
+
+### 人の仕事のトレース — [api/main.py](../../src/riskcopilot/api/main.py)、[api/routes.py](../../src/riskcopilot/api/routes.py)、[llm/gateway.py](../../src/riskcopilot/llm/gateway.py)、[copilot/tools.py](../../src/riskcopilot/copilot/tools.py)
+
+- **何をするか:** API へのリクエスト 1 件が 1 本のトレース。コパイロットへの質問なら、その中に、モデルの呼び出し（モデル名、トークン数、秒数）と道具の呼び出しが入る。操作の提案・承認・実行は、別々の人の別々のトレースで、どれにも操作の ID が入る。
+- **大事な決まり:** リクエストの名前は、ルートの型（`POST /api/actions/{action_id}/approve`）。記録の ID は属性に入り、名前には入らない。答えには、トレースの ID が付く（`X-Trace-Id`）。
+- **つながり方:** 取引のトレース →（ケースの ID）→ 提案のトレース →（操作の ID）→ 承認・実行のトレース。1 本ではなく、ID でつなぐ。
+
+### トレースの画面 — [compose.yaml](../../compose.yaml) の `phoenix`
+
+- **何をするか:** Arize Phoenix（版を固定）が、スパンを受け取って見せる。`make traces` で、頼んだときだけ起動する。
+- **大事な決まり:** この道具がトレース以外にすること（利用状況の送信、フォントや価格の取得、アシスタント、モデルの試用画面、コードの実行）は、12 個の設定で、すべて止めてある。
+- **関係する判断:** [ADR 0022](../adr/0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md)（Phoenix と Jaeger に同じスパンを送って比べた）

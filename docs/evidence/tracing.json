@@ -1,0 +1,92 @@
+{
+  "viewer": "Arize Phoenix version-23.0.0",
+  "model": "gpt-6-luna",
+  "pipeline": {
+    "topic": "transactions.trace-evidence-028dd2",
+    "share_traced_from_ingestion": 0.05,
+    "transactions": 6000,
+    "alerts": 1086,
+    "traced_from_ingestion": 298,
+    "seconds": 15.5,
+    "one_traced_transaction": "T-0000016"
+  },
+  "api": {
+    "question": "Why did merchant M-20431's refund rate triple this week, and is it fraud, an operational issue or abuse?",
+    "chat_status": "answered",
+    "chat_trace": "03b05d4e64e37ad2cbde6de760a3bd83",
+    "action_id": "63c3d653-130a-4f30-a931-c10e2c69b622",
+    "case_id": 20326,
+    "action_traces": [
+      "ddb7335d29bd46edbadfac4928bd7989",
+      "7e5d24b8d2b0eb0746ff6e23418d4915",
+      "6f18f9de03e2823037528d157b72369b"
+    ],
+    "hold_after_the_run": "verified"
+  },
+  "read_back": {
+    "spans_in_the_viewer": 4307,
+    "transaction_trace": {
+      "traces": 1,
+      "spans": [
+        "ingest.publish",
+        "worker.score",
+        "worker.store",
+        "worker.transaction"
+      ]
+    },
+    "chat_trace": {
+      "spans": [
+        "POST /api/chat",
+        "copilot.answer",
+        "copilot.tool",
+        "llm.call",
+        "llm.call"
+      ],
+      "model_calls": 2,
+      "tools": [
+        "merchant_profile"
+      ],
+      "tokens_in": 3153,
+      "tokens_out": 268
+    },
+    "alert_traces": {
+      "traces": 1086,
+      "naming_their_case": 1086
+    },
+    "proposal_names_its_case": true,
+    "action_steps": [
+      "propose: proposed",
+      "approve: approved",
+      "execute: verified"
+    ],
+    "leak_check": {
+      "planted_values_found": 0,
+      "card_number_shapes": 0,
+      "other_sensitive_shapes": [],
+      "attribute_names_outside_the_list": [],
+      "question_text_found": false,
+      "events_on_spans": 0
+    }
+  },
+  "cost_per_transaction": {
+    "off": {
+      "transactions_traced": 0,
+      "mean_microseconds": 15.5,
+      "median_microseconds": 15.3,
+      "p99_microseconds": 19.8
+    },
+    "share": {
+      "transactions_traced": 1556,
+      "mean_microseconds": 78.1,
+      "median_microseconds": 22.0,
+      "p99_microseconds": 206.1
+    },
+    "all": {
+      "transactions_traced": 6000,
+      "mean_microseconds": 209.8,
+      "median_microseconds": 198.9,
+      "p99_microseconds": 245.3
+    },
+    "transactions": 6000
+  }
+}
