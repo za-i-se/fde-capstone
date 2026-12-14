@@ -55,6 +55,7 @@ from riskcopilot.db.connection import app_conninfo
 from riskcopilot.db.repository import store
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.models import TransactionEvent
+from riskcopilot.release.manifest import check_at_startup
 from riskcopilot.scoring.history import rebuild_state, save_score
 from riskcopilot.scoring.model import LinearModel
 from riskcopilot.scoring.scorer import Scorer
@@ -201,6 +202,11 @@ def main() -> None:
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     settings = get_settings()
+    # A worker that is not the release it was deployed as does not score anything.
+    # 配布されたリリースと違うワーカーは、何も採点しない。
+    released = check_at_startup(settings, scoring_only=True)
+    if released:
+        logger.info("release %s", released.get("commit", "unknown"))
     ensure_topics(settings.kafka_bootstrap, [TRANSACTIONS_TOPIC, TRANSACTIONS_DEAD_LETTERS])
     consumer = KafkaConsumer(settings.kafka_bootstrap, TRANSACTIONS_TOPIC, GROUP)
     try:

@@ -31,6 +31,36 @@ from riskcopilot.config import Settings
 from riskcopilot.db.connection import owner_conninfo
 from riskcopilot.db.migrate import migrate
 
+# Which gate of the release pipeline a test belongs to. One place decides it, by where the test
+# is and what it is called, so that no test is left outside every gate.
+#   security    protection of data, access control, the leak tests of every exit, prompt injection
+#   quality     the measured thresholds a release must reach
+#   functional  everything else (the default: no marker)
+# テストが、リリースのパイプラインのどのゲートに属するか。テストの場所と名前から、1か所で決める。
+# どのゲートにも入らないテストを作らないため。
+#   security    データの保護、アクセス制御、すべての出口の漏えいテスト、prompt injection
+#   quality     リリースが達していなければならない、測ったしきい値
+#   functional  それ以外すべて（既定。印なし）
+SECURITY_PATHS = (
+    "tests/protection/",
+    "tests/access/",
+    "tests/console/",
+    "tests/test_log_safety.py",
+    "tests/llm/test_untrusted.py",
+)
+SECURITY_WORDS = ("planted", "leak", "injection", "card_number", "refus", "denied", "negative", "unmask")
+QUALITY_PATHS = ("tests/quality/", "tests/training/")
+
+
+def pytest_collection_modifyitems(items):
+    """Mark every collected test with its gate (see above). / 集めたテストに、属するゲートの印を付ける。"""
+    for item in items:
+        path, name = item.nodeid.split("::")[0], item.name.lower()
+        if path.startswith(QUALITY_PATHS):
+            item.add_marker(pytest.mark.quality)
+        elif path.startswith(SECURITY_PATHS) or any(word in name for word in SECURITY_WORDS):
+            item.add_marker(pytest.mark.security)
+
 
 @pytest.fixture(scope="session")
 def out(tmp_path_factory):

@@ -1,0 +1,50 @@
+name: scanner-comparison
+
+# Runs the candidate scanners for the security gate on this repository and on planted cases,
+# and keeps the numbers (scripts/scanner_comparison.py). It is not part of the release pipeline:
+# it runs when the branch `scanner-comparison` is pushed, or by hand.
+# セキュリティのゲートに使うスキャナーの候補を、このリポジトリと仕込んだ例に対して動かし、数字を残す
+# （scripts/scanner_comparison.py）。リリースのパイプラインの一部ではない:
+# `scanner-comparison` ブランチを push したとき、または手動で動く。
+on:
+  workflow_dispatch:
+  push:
+    branches: [scanner-comparison]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Compare candidate scanners
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.15"
+      - name: Install dependencies (exact versions from uv.lock)
+        run: uv sync --frozen
+      - name: Run every candidate
+        run: uv run python scripts/scanner_comparison.py --containers --report-out scanner-comparison.json
+      - name: Show the numbers
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          report = json.load(open("scanner-comparison.json"))
+          print("| Kind | Tool | Planted cases found | Findings in the repository | Seconds (planted, repository) |")
+          print("|---|---|---|---|---|")
+          for name, tool in report["tools"].items():
+              if not tool.get("ran"):
+                  print(f"| {tool['kind']} | {name} | did not run | | |")
+                  continue
+              print(
+                  f"| {tool['kind']} | {name} | {tool['planted_found']} of {tool['planted_total']} | "
+                  f"{tool['repository_findings']} | {tool['planted_seconds']}, {tool['repository_seconds']} |"
+              )
+          PY
+          cat scanner-comparison.json
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scanner-comparison
+          path: scanner-comparison.json

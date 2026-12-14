@@ -39,6 +39,7 @@ from riskcopilot.api.services import Services
 from riskcopilot.config import get_settings
 from riskcopilot.console import INDEX, STATIC
 from riskcopilot.log_safety import install_log_redaction
+from riskcopilot.release.manifest import check_at_startup
 
 logger = logging.getLogger("riskcopilot.api")
 # The policy lets a page load scripts, styles and data from this site only, and nothing inline.
@@ -95,6 +96,9 @@ def create_app(services: Services | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.services = services or Services.from_settings(get_settings())
+    # An API that is not the release it was deployed as does not start (no manifest: no check).
+    # 配布されたリリースと違う API は、起動しない（一覧がなければ、確かめない）。
+    app.state.release = check_at_startup(app.state.services.settings)
     app.include_router(router)
 
     @app.middleware("http")
@@ -199,7 +203,8 @@ def create_app(services: Services | None = None) -> FastAPI:
 
         生存確認。DB、ストリーム、LLM に触れないので、それらが止まっていても応答する。
         """
-        return {"status": "ok", "version": __version__, "env": get_settings().app_env}
+        release = (app.state.release or {}).get("commit", "unmanaged")
+        return {"status": "ok", "version": __version__, "env": get_settings().app_env, "release": release}
 
     return app
 

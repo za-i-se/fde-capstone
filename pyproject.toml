@@ -35,6 +35,14 @@ addopts = "-q"
 # The in-memory mode of the Qdrant client, used by tests, says that payload indexes do nothing there.
 # テストで使う Qdrant クライアントのメモリ上のモードは、「付属の情報の索引はここでは効かない」と知らせてくる。
 filterwarnings = ["ignore:Payload indexes have no effect in the local Qdrant"]
+# The gates of the release pipeline. `tests/conftest.py` assigns them; a test without a marker
+# belongs to the functional gate. Run one gate with: pytest -m security
+# リリースのパイプラインのゲート。割り当ては `tests/conftest.py` が行う。印のないテストは、機能のゲートに属する。
+# ゲートを1つだけ動かすには: pytest -m security
+markers = [
+    "security: data protection, access control, leak tests of every exit, prompt injection",
+    "quality: the measured thresholds a release must reach",
+]
 
 [tool.ruff]
 line-length = 110

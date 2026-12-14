@@ -84,6 +84,13 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-6-luna"
     llm_timeout_seconds: float = 30.0
 
+    # The manifest of the release this process belongs to (see `riskcopilot.release`). When it is
+    # set, the API and the worker compare themselves with it at start and do not start if they
+    # differ. Unset on a developer's machine and in tests.
+    # このプロセスが属するリリースの一覧（`riskcopilot.release` を参照）。設定されていれば、API とワーカーは
+    # 起動のときに自分を一覧と比べ、違っていれば起動しない。開発者の手元とテストでは、設定しない。
+    release_manifest: Path | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:
