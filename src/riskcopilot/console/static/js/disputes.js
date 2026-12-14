@@ -3,15 +3,17 @@
  * representment with its sources, and the proposal to submit it.
  *
  * A merchant user gets the same screen with the disputes of their own merchant only, and
- * without the evidence pack: the server returns no more than that.
+ * without the evidence pack: the server returns no more than that. What a merchant user can do
+ * here is submit evidence: choose what a file is, pick the file, and watch what becomes of it.
  *
  * 異議の作業台: 期限順のキュー。異議1件には、証拠、出典つきの反論の下書き、提出の提案。
  *
  * 加盟店ユーザーにも同じ画面を出すが、中身は自分の加盟店の異議だけで、証拠の一式はない:
- * サーバーが、それ以上を返さない。
+ * サーバーが、それ以上を返さない。加盟店ユーザーがここでできるのは、証拠を出すこと:
+ * ファイルが何であるかを選び、ファイルを選び、その結果を見る。
  */
 
-import { get, newKey, post } from "./api.js";
+import { get, newKey, post, sendFile } from "./api.js";
 import { proposable, sendProposal } from "./actions.js";
 import * as chat from "./chat.js";
 import { busy, chips, facts, fill, h, lead, message, moment, pager, section, sortTitle, table, tiles } from "./dom.js";
@@ -19,6 +21,17 @@ import { count, describeReference, hoursLeft, money, shortWhen, when, words } fr
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
 
 const BUCKETS = { overdue: "Overdue", due_soon: "Due in 48 hours", later: "Later" };
+// What a submitted file can be, the largest file the server takes, and how long to wait before
+// looking again while a file is still being read.
+// 出すファイルの種類、サーバーが受け取る最大の大きさ、ファイルを読んでいるあいだに見直すまでの時間。
+const EVIDENCE_KINDS = ["order_confirmation", "delivery_proof", "customer_history", "merchant_notes"];
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const LOOK_AGAIN_MS = 3000;
+const UPLOAD_STATUS = {
+  received: ["badge", "Received, being read"],
+  added: ["badge ok", "Added to the dispute"],
+  rejected: ["badge warn", "Not accepted"],
+};
 
 /**
  * The short view of one dispute next to the list. / 一覧の横に出す、異議1件の要点。
@@ -222,11 +235,101 @@ function draftBlock(draft) {
 }
 
 /**
+ * The files that were submitted from the console for a dispute, and what became of each.
+ * The server sends no file name: a file is known by what it was said to be and when it came.
+ *
+ * この異議に、コンソールから出されたファイルと、その結果。サーバーは、ファイル名を送らない:
+ * ファイルは、何であると言われたかと、届いた時刻で区別する。
+ */
+function uploadsTable(uploads) {
+  return table(
+    [
+      { title: "Submitted as", cell: (row) => words(row.declared_type) },
+      { title: "File", cell: (row) => `${row.format.toUpperCase()}, ${Math.max(1, Math.round(row.size_bytes / 1024))} kB` },
+      { title: "Received", cell: (row) => when(row.received_at) },
+      {
+        title: "Status",
+        cell: (row) => {
+          const [look, text] = UPLOAD_STATUS[row.status] || ["badge", words(row.status)];
+          return h("div", null, h("span", { class: look }, text), row.detail ? h("p", { class: "hint" }, row.detail) : null);
+        },
+      },
+    ],
+    uploads,
+    "Nothing has been submitted from the console yet.",
+  );
+}
+
+/**
+ * What a merchant user sees of the evidence: which kinds the dispute needs, which are on file,
+ * and the form to submit a file for one of them. In: the dispute, the kinds, the uploads, the
+ * element for messages and the function that draws the dispute again.
+ *
+ * 加盟店ユーザーに見せる、証拠の部分: 異議に必要な種類、そろっている種類、そして、ファイルを出すフォーム。
+ */
+function submitBlock(dispute, needed, uploads, status, reload) {
+  const kind = h(
+    "select",
+    { required: true, "aria-label": "What the file is" },
+    [...needed.missing, ...EVIDENCE_KINDS.filter((name) => !needed.missing.includes(name))].map((name) =>
+      h("option", { value: name }, `${words(name)}${needed.missing.includes(name) ? " (missing)" : ""}`),
+    ),
+  );
+  const file = h("input", { type: "file", required: true, accept: "application/pdf,image/png,image/jpeg", "aria-label": "File" });
+  const send = h("button", { type: "submit", class: "primary" }, "Submit evidence");
+  const form = h(
+    "form",
+    {
+      class: "row",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const chosen = file.files[0];
+        if (chosen.size > MAX_FILE_BYTES) {
+          fill(status, message("error", "The file is larger than 5 MB."));
+          return;
+        }
+        const path = `/api/disputes/${encodeURIComponent(dispute.dispute_id)}/evidence?declared_type=${encodeURIComponent(kind.value)}`;
+        const taken = await busy(send, status, () => sendFile(path, chosen));
+        if (taken) reload("The file was received. It is being read now.");
+      },
+    },
+    kind,
+    file,
+    send,
+  );
+  const state = needed.missing.length
+    ? message("error", `Still missing: ${needed.missing.map(words).join(", ")}.`)
+    : message("ok", "Every required kind of evidence is on file.");
+  return section(
+    "Evidence",
+    state,
+    facts([
+      ["Needed for this reason", needed.required.map(words).join(", ") || "nothing listed"],
+      ["On file", needed.on_file.map(words).join(", ") || "nothing yet"],
+    ]),
+    dispute.status === "open"
+      ? h("div", null, h("p", { class: "hint" }, "PDF, PNG or JPEG, at most 5 MB. Choose what the file is, then the file."), form, status)
+      : h("p", { class: "hint" }, "This dispute is no longer open, so it takes no more evidence."),
+    uploadsTable(uploads),
+  );
+}
+
+/**
  * One dispute. / 異議1件。
  */
 async function detail(main, me, disputeId, note = "") {
   const found = await get(`/api/disputes/${encodeURIComponent(disputeId)}`);
   const dispute = found.dispute;
+  const uploads = found.uploads || [];
+  // While a submitted file is still being read, look again in a few seconds, as long as the
+  // person is still on this dispute.
+  // 出されたファイルを読んでいるあいだは、数秒後にもう一度見る。その人が、まだこの異議を開いているかぎり。
+  if (uploads.some((upload) => upload.status === "received")) {
+    const here = window.location.hash;
+    window.setTimeout(() => {
+      if (window.location.hash === here && main.isConnected) detail(main, me, disputeId, note);
+    }, LOOK_AGAIN_MS);
+  }
 
   /**
    * Draw the dispute again with a message on top. / メッセージを上に付けて、異議を描き直す。
@@ -292,6 +395,10 @@ async function detail(main, me, disputeId, note = "") {
       ["Status", words(dispute.status)],
     ]),
     found.evidence ? evidenceBlock(found.evidence) : null,
+    found.evidence && uploads.length ? section("Submitted by the merchant from the console", uploadsTable(uploads)) : null,
+    found.evidence_needed && me.permissions.includes("submit_evidence")
+      ? submitBlock(dispute, found.evidence_needed, uploads, status, reload)
+      : null,
     found.evidence ? draftBlock(found.draft) : null,
     steps.length || submit ? section("Next step", h("div", { class: "row" }, steps), submit, status) : null,
   );

@@ -22,7 +22,7 @@ import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 
 from riskcopilot import tracing
-from riskcopilot.access import notes, sessions, unmask, views
+from riskcopilot.access import notes, sessions, unmask, uploads, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
@@ -89,6 +89,32 @@ def user(
 
 Db = Annotated[psycopg.Connection, Depends(database)]
 User = Annotated[str, Depends(user)]
+
+
+async def file_body(request: Request, user_id: User) -> bytes | None:
+    """The body of an upload, read up to the limit. Out: the bytes, or None when it is larger.
+
+    A body that announces more than the limit is not read at all, and one that turns out larger
+    is dropped where it crosses the limit, so a large upload cannot fill the memory. Only a
+    logged-in person gets this far (`user_id` is here for that order, not for its value).
+
+    アップロードの本体を、上限まで読む。出力: バイト列。上限より大きければ None。
+    上限より大きいと名乗る本体は、まったく読まない。読んでみて大きかった本体は、上限を超えたところで捨てる。
+    大きなアップロードで、メモリを埋められないようにするため。ここまで来るのは、ログインしている人だけ
+    （`user_id` は、その順番のためにあり、値は使わない）。
+    """
+    announced = request.headers.get("content-length", "")
+    if announced.isdigit() and int(announced) > uploads.MAX_BYTES:
+        return None
+    received = bytearray()
+    async for chunk in request.stream():
+        received += chunk
+        if len(received) > uploads.MAX_BYTES:
+            return None
+    return bytes(received)
+
+
+FileBody = Annotated[bytes | None, Depends(file_body)]
 Shared = Annotated[Services, Depends(services_of)]
 Changing = Depends(from_console)
 
@@ -296,6 +322,35 @@ def disputes_summary(
 def dispute(dispute_id: str, user_id: User, connection: Db, services: Shared) -> dict:
     """One dispute with its evidence pack and latest draft. / 異議1件と、証拠の一式、最新の下書き。"""
     return views.get_dispute(connection, services.access, user_id, dispute_id)
+
+
+@router.post("/disputes/{dispute_id}/evidence", status_code=202, dependencies=[Changing])
+def submit_evidence(
+    dispute_id: str,
+    body: FileBody,
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    declared_type: Annotated[str, Query(max_length=40)],
+) -> dict:
+    """Take a file of evidence for a dispute of the person's own merchant. The body is the file.
+
+    The answer is 202: the file is in the inbox, and the intake will read it. Its name and the
+    content type the browser sends are not used; what the file is, is read from its content.
+
+    その人の加盟店の異議に、証拠のファイルを受け取る。本体が、ファイルそのもの。
+    答えは 202: ファイルは受け取り箱にあり、取り込みの処理がこれから読む。ファイルの名前と、ブラウザが送る
+    種類は使わない。ファイルが何であるかは、中身から読む。
+    """
+    with tracing.span("evidence.submit", dispute__id=dispute_id):
+        if body is None:
+            uploads.refuse_too_large(connection, services.access, user_id, dispute_id)
+        taken = uploads.submit(
+            connection, services.access, user_id, dispute_id, declared_type, body,
+            services.settings.upload_inbox_dir,
+        )  # fmt: skip
+    connection.commit()
+    return taken
 
 
 @router.post("/disputes/{dispute_id}/draft", dependencies=[Changing])

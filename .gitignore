@@ -26,6 +26,7 @@ node_modules/
 *.sqlite3
 data/raw/
 data/generated/
+data/uploads/
 models/*.pkl
 models/*.joblib
 # Downloaded embedding model (fetched again when missing) / ダウンロードした embedding のモデル（なければ取り直す）

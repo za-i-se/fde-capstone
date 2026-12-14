@@ -90,6 +90,14 @@ class Settings(BaseSettings):
     llm_breaker_failures: int = 3
     llm_breaker_pause_seconds: float = 30.0
 
+    # Evidence submitted from the console. The API puts each file, unopened, into this folder; the
+    # intake reads it from there and deletes it (see `riskcopilot.ingestion.intake`). The folder
+    # holds clear files for a short time and is not part of the repository.
+    # コンソールから出された証拠。API は、ファイルを開かずに、このフォルダに置く。取り込みの処理が、
+    # そこから読んで、消す（`riskcopilot.ingestion.intake` を参照）。このフォルダには、短いあいだ
+    # 平文のファイルが置かれる。リポジトリには含めない。
+    upload_inbox_dir: Path = Path("data/uploads/inbox")
+
     # Tracing (see `riskcopilot.tracing`). Where spans are sent, as an OTLP/HTTP address such as
     # http://127.0.0.1:6006/v1/traces; unset: no tracing. And the share of transactions that are
     # traced from ingestion on (every transaction that raises an alert is traced in any case).

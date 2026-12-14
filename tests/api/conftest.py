@@ -48,7 +48,7 @@ class Site:
 
 
 @pytest.fixture(scope="module")
-def site(world, database):  # noqa: F811
+def site(world, database, tmp_path_factory):  # noqa: F811
     """The API on the loaded test database; every demo user can log in with the test password.
 
     Search is keyword-only, the model is the stand-in, and a "name" is any text with the word Rahul.
@@ -65,7 +65,9 @@ def site(world, database):  # noqa: F811
     world.owner.commit()
     now = world.owner.execute("SELECT max(occurred_at) FROM transactions").fetchone()[0]
     services = Services(
-        Settings().model_copy(update={"app_now": now, "app_env": "ci"}),
+        Settings().model_copy(
+            update={"app_now": now, "app_env": "ci", "upload_inbox_dir": tmp_path_factory.mktemp("inbox")}
+        ),
         database["app"],
         retriever=Retriever(None, None),
         gateway=LlmGateway(FakeLlm(), "fake"),
@@ -87,6 +89,8 @@ def tidy(site):
     site.world.app.rollback()
     owner.rollback()
     owner.execute("SET session_replication_role = replica")
-    owner.execute("TRUNCATE sessions, simulator.operations, case_events, action_approvals, actions")
+    owner.execute(
+        "TRUNCATE sessions, simulator.operations, case_events, action_approvals, actions, evidence_uploads"
+    )
     owner.execute("SET session_replication_role = DEFAULT")
     owner.commit()

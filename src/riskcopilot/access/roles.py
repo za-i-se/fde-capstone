@@ -41,6 +41,7 @@ READ_CASES = "read_cases"
 READ_DISPUTES = "read_disputes"
 READ_TRANSACTIONS = "read_transactions"
 READ_OWN_MERCHANT = "read_own_merchant"
+SUBMIT_EVIDENCE = "submit_evidence"
 SEARCH = "search"
 WORK_CASES = "work_cases"
 READ_RESTRICTED_NOTES = "read_restricted_notes"
@@ -66,7 +67,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     ),
     APPROVER_L1: frozenset(_READING | {APPROVE_SINGLE, READ_ACTIONS}),
     APPROVER_L2: frozenset(_READING | {APPROVE_SINGLE, APPROVE_ANY, READ_RESTRICTED_NOTES, READ_ACTIONS}),
-    MERCHANT_USER: frozenset({READ_OWN_MERCHANT}),
+    MERCHANT_USER: frozenset({READ_OWN_MERCHANT, SUBMIT_EVIDENCE}),
     ADMINISTRATOR: frozenset({MANAGE_USERS}),
     COMPLIANCE: frozenset({READ_AUDIT_LOG, READ_ACTIONS}),
 }

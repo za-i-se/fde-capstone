@@ -58,15 +58,23 @@ export function onSignedOut(handler) {
 }
 
 /**
- * Call the API. In: the method, the path, a body to send as JSON (optional), extra headers.
+ * Call the API. In: the method, the path, a body (optional), extra headers. A file (a `Blob`) is
+ * sent as it is, as the body of the request; anything else is sent as JSON.
  * Out: the parsed answer. Throws `ApiError` for every answer that is not a success.
  *
- * API を呼ぶ。出力: 解釈済みの答え。成功ではない答えには、必ず `ApiError` を投げる。
+ * API を呼ぶ。入力: メソッド、パス、本体（省略できる）、追加のヘッダー。ファイル（`Blob`）は、そのまま
+ * リクエストの本体として送る。それ以外は、JSON として送る。
+ * 出力: 解釈済みの答え。成功ではない答えには、必ず `ApiError` を投げる。
  */
 export async function call(method, path, body, extra = {}) {
   const headers = { "X-Requested-With": CONSOLE_HEADER, Accept: "application/json", ...extra };
   const options = { method, headers, credentials: "same-origin", cache: "no-store" };
-  if (body !== undefined) {
+  if (body instanceof Blob) {
+    // The server reads what a file is from its content; the type sent here says only "bytes".
+    // サーバーは、ファイルが何であるかを中身から読む。ここで送る種類は「バイト列」とだけ伝える。
+    headers["Content-Type"] = "application/octet-stream";
+    options.body = body;
+  } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
@@ -102,6 +110,15 @@ export function get(path) {
  */
 export function post(path, body = {}, extra = {}) {
   return call("POST", path, body, extra);
+}
+
+/**
+ * Send a file to the API as the body of a request. Example: sendFile("/api/disputes/CB-1/evidence?declared_type=delivery_proof", file).
+ *
+ * ファイルを、リクエストの本体として API に送る。
+ */
+export function sendFile(path, file) {
+  return call("POST", path, file);
 }
 
 /**

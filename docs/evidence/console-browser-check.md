@@ -51,6 +51,22 @@ The console was reworked after its first use (menu at the side, counts on top, s
 | 33 | fraud analyst | Log out; approver level 1 logs in | The panel is closed and empty | 0 messages |
 | 34 | compliance | Audit log, "Refused" | Only refused attempts; no copilot button | 130 rows, all "Refused"; menu: Approvals, Audit log |
 
+## Evidence submitted by a merchant user (later the same day)
+
+Done after the analyst roles became one and the upload was built ([ADR 0026](../adr/0026-merchant-evidence-submitted-from-the-console-taken-unopened-read-by-the-intake.md)). The API ran with `uvicorn`, the intake with `python -m riskcopilot.ingestion.intake --watch 2`.
+
+| # | As | Step | Result |
+|---|---|---|---|
+| 35 | Merchant user of M-20431 | Open dispute CB-27805 | The dispute with "Still missing: Order confirmation, Delivery proof", the form to submit a file, and "Nothing has been submitted from the console yet." No evidence text, no draft |
+| 36 | Merchant user of M-20431 | Submit a one-page PDF as delivery proof (it names a customer with email and phone; the file's name on the machine holds the customer's name) | "The file was received. It is being read now." The list shows "Delivery proof, PDF, 2 kB, Received, being read" |
+| 37 | Merchant user of M-20431 | Wait | Within ten seconds, without touching the page: "Added to the dispute"; "Still missing: Order confirmation."; on file: Delivery proof |
+| 38 | Merchant user of M-20431 | Send a file for a dispute of another merchant, and for an ID that does not exist (requests made from the page) | Both: 403 with "This record does not exist or is not visible to you." |
+| 39 | Analyst | Open dispute CB-27805 | The evidence pack lists the new document as delivery proof, read from a PDF; a list "Submitted by the merchant from the console" with the file as added; no form to submit |
+
+Checked in the database afterwards: the stored document reads "Customer: NAM_… Email: EML_… Phone: PHN_…" (tokens in place of the three values); the inbox folder is empty; the audit log has the submission by the merchant user and the addition by the intake. The name the file had is nowhere.
+
+The file was put into the form by a script in the page, because the browser used for this check cannot pick a file from the disk; the form's own submit then sent it.
+
 ## Also observed
 
 - First load: 17 requests, all to the same site, 136 kB, page ready in 24 ms on the local machine (first version: 15 requests, 91 kB).

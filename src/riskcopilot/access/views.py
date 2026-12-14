@@ -24,7 +24,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from riskcopilot import tracing
-from riskcopilot.access import notes, scoped
+from riskcopilot.access import notes, scoped, uploads
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
     APPROVE_SINGLE,
@@ -409,15 +409,27 @@ def overview(connection: psycopg.Connection, access: Access, user_id: str, now: 
 def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, dispute_id: str) -> dict:
     """One dispute: for staff the evidence pack and the latest draft, for a merchant user their own dispute.
 
+    Both get what was submitted from the console for this dispute and what became of it. A
+    merchant user gets the kinds of evidence that are needed, on file and missing, without the
+    text of any document.
+
     Raises `LookupError` when staff ask for a dispute that does not exist. A merchant user who
     asks for another merchant's dispute is refused like for one that does not exist (recorded).
 
     異議1件: 社員には、証拠の一式と最新の下書き。加盟店ユーザーには、自分の異議。
+    どちらにも、この異議にコンソールから出されたものと、その結果を返す。加盟店ユーザーには、必要な証拠の種類・
+    そろっている種類・足りない種類を返す。文書の文章は返さない。
     社員が存在しない異議を求めたときは `LookupError`。加盟店ユーザーが他の加盟店の異議を求めたときは、
     存在しない異議のときと同じように断る（記録される）。
     """
     if not access.actor(connection, user_id).may(READ_DISPUTES):
-        return {"dispute": scoped.get_dispute(connection, access, user_id, dispute_id), "evidence": None}
+        own = scoped.get_dispute(connection, access, user_id, dispute_id)
+        return {
+            "dispute": own,
+            "evidence": None,
+            "evidence_needed": uploads.evidence_needed(connection, dispute_id),
+            "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),
+        }
     pack = assemble(connection, dispute_id)
     if not pack.found:
         raise LookupError(f"no dispute {dispute_id}")
@@ -443,6 +455,7 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
         "evidence": evidence,
         "draft": drafts[0] if drafts else None,
         "representment": submitted[0] if submitted else None,
+        "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),
     }
 
 

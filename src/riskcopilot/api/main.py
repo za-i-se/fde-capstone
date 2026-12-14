@@ -33,6 +33,7 @@ from riskcopilot import __version__, tracing
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.access.notes import NoteRejected
 from riskcopilot.access.sessions import LOCKED, LoginRefused
+from riskcopilot.access.uploads import UploadRejected
 from riskcopilot.actions.workflow import ActionFailed
 from riskcopilot.api.routes import router
 from riskcopilot.api.services import Services
@@ -180,6 +181,14 @@ def create_app(services: Services | None = None) -> FastAPI:
     async def note_rejected(request: Request, error: NoteRejected) -> JSONResponse:
         """A note that holds a clear value or is empty. / 平文の値を含むメモ、または空のメモ。"""
         return _error(422, str(error))
+
+    @app.exception_handler(UploadRejected)
+    async def upload_rejected(request: Request, error: UploadRejected) -> JSONResponse:
+        """A file of evidence that was not taken: too large, or not acceptable as it is.
+
+        受け取らなかった証拠のファイル: 大きすぎる、または、そのままでは受け付けられない。
+        """
+        return _error(413 if "larger than" in error.reason else 422, error.reason)
 
     @app.exception_handler(ActionFailed)
     async def action_failed(request: Request, failure: ActionFailed) -> JSONResponse:

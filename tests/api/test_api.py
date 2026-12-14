@@ -522,6 +522,62 @@ def test_action_goes_from_proposal_to_verified_through_the_api(site):
     assert approver.post(f"/api/actions/{release.json()['action_id']}/reject", json={}).status_code == 403
 
 
+def test_merchant_user_submits_evidence_through_the_api_and_only_for_their_own_dispute(site):
+    """The file is the body of the request: taken with 202 for an own open dispute, refused otherwise.
+
+    Another merchant's dispute answers like one that does not exist. A request without the
+    console's header, without a login, by staff, with a body over the limit or with content that
+    is not a PDF or an image takes no file. The merchant then sees the upload on the dispute,
+    and what evidence is still missing, without the text of any document.
+
+    ファイルは、リクエストの本体: 自分の、開いている異議なら 202 で受け取り、それ以外は、すべて断る。
+    他の加盟店の異議は、存在しない異議と同じ答えになる。コンソールのヘッダーがない、ログインしていない、
+    社員が出した、本体が上限を超える、中身が PDF でも画像でもない、のどれでも、ファイルは受け取らない。
+    加盟店は、そのあと、異議の上で、受付と、まだ足りない証拠を見られる。文書の文章は見えない。
+    """
+    world = site.world
+    own = world.owner.execute(
+        "SELECT dispute_id FROM disputes WHERE merchant_id = %s AND status = 'open' "
+        "ORDER BY dispute_id LIMIT 1",
+        (world.merchant_a,),
+    ).fetchone()
+    if own is None:
+        world.owner.execute("UPDATE disputes SET status = 'open' WHERE dispute_id = %s", (world.dispute_a,))
+        own = (world.dispute_a,)
+    world.owner.commit()
+    pdf = b"%PDF-1.4 evidence sent through the API"
+    merchant = site.login(MERCHANT_A_USER)
+    path = f"/api/disputes/{own[0]}/evidence?declared_type=merchant_notes"
+
+    taken = merchant.post(path, content=pdf, headers={"Content-Type": "application/pdf"})
+    other = merchant.post(
+        f"/api/disputes/{world.dispute_b}/evidence?declared_type=merchant_notes", content=pdf
+    )
+    unknown = merchant.post("/api/disputes/CB-00000/evidence?declared_type=merchant_notes", content=pdf)
+    seen = merchant.get(f"/api/disputes/{own[0]}").json()
+
+    assert taken.status_code == 202 and taken.json()["status"] == "received"
+    assert other.status_code == unknown.status_code == 403 and other.json() == unknown.json()
+    assert site.login(ANALYST_1).post(path, content=pdf).status_code == 403
+    assert site.visitor().post(path, content=pdf).status_code == 401
+    assert merchant.post(path, content=pdf, headers={"X-Requested-With": "another-site"}).status_code == 403
+    assert merchant.post(path, content=b"MZ renamed program").status_code == 422
+    assert (
+        merchant.post(path, content=pdf).json()["error"]
+        == "This file was already submitted for this dispute."
+    )
+    assert merchant.post(path, content=b"%PDF-" + b"0" * (5 * 1024 * 1024)).status_code == 413
+    assert merchant.post(f"/api/disputes/{own[0]}/evidence", content=pdf).status_code == 422
+    assert [(row["status"], row["declared_type"]) for row in seen["uploads"]] == [
+        ("received", "merchant_notes")
+    ]
+    assert seen["evidence"] is None and set(seen["evidence_needed"]) == {"required", "on_file", "missing"}
+    files = list(site.services.settings.upload_inbox_dir.iterdir())
+    assert [file.read_bytes() for file in files] == [pdf] and files[0].stem == taken.json()["upload_id"]
+    for file in files:
+        file.unlink()
+
+
 def test_analyst_drafts_through_the_api_and_others_cannot(site):
     """Drafting is for analysts; the answer says drafted, degraded or what is missing.
 

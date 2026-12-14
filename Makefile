@@ -1,4 +1,4 @@
-.PHONY: setup lint test scan-dependencies scan-secrets traces drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test scan-dependencies scan-secrets traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -76,6 +76,9 @@ worker: migrate stream ## Score and store the transactions waiting on the stream
 
 console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
 	uv run uvicorn riskcopilot.api.main:app --port 8000
+
+intake: migrate ## Read the evidence that merchant users submitted from the console, every 2 seconds (the API only stores the files) / 加盟店ユーザーがコンソールから出した証拠を、2秒ごとに読む（API は、ファイルを置くだけ）
+	uv run python -m riskcopilot.ingestion.intake --watch 2
 
 drills: migrate ## Inject three failures into the running local stack (broker killed, model provider cut off, vector database stopped) and record what happened / 動いているローカルの環境に3つの障害を起こし、結果を記録する
 	uv run python -m scripts.failure_drills
