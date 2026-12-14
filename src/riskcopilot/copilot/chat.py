@@ -31,11 +31,11 @@ from datetime import datetime, timedelta
 import psycopg
 from pydantic import BaseModel
 
-from riskcopilot.access import audit
+from riskcopilot.access import audit, scoped
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import USE_COPILOT
 from riskcopilot.copilot import memory
-from riskcopilot.copilot.guard import CARD_DATA_REFUSAL, asks_for_card_data
+from riskcopilot.copilot.guard import asks_for_card_data, card_data_refusal, named_record
 from riskcopilot.copilot.tools import SPECS, Toolbox, as_text
 from riskcopilot.disputes.citations import check, facts_in
 from riskcopilot.llm.gateway import LlmGateway, LlmUnavailable
@@ -194,11 +194,19 @@ class Copilot:
             )
 
         if asks_for_card_data(message):
+            # The full number is refused and recorded, whoever asks. What may be given instead is the
+            # last four digits, for a record this person may see.
+            # 全桁は、誰が尋ねても断り、記録する。代わりに渡してよいのは、その人が見てよい記録の、下4桁。
+            record = named_record(message, subject)
+            endings = scoped.card_endings(connection, self.access, user_id, *record) if record else None
             audit.append_committed(
                 self.access.audit_conninfo, user_id, "copilot_card_data", audit.DENIED, resource=resource,
-                detail={"why": "A full card number or verification value was asked for in the chat."},
+                detail={
+                    "why": "A full card number or verification value was asked for in the chat.",
+                    "last_four_given": bool(endings),
+                },
             )  # fmt: skip
-            reply = ChatReply(None, REFUSED, CARD_DATA_REFUSAL)
+            reply = ChatReply(None, REFUSED, card_data_refusal(record, endings))
             return self._close(connection, user_id, conversation_id, subject, message, reply)
 
         try:

@@ -220,8 +220,17 @@ class Toolbox:
         keep = ("dispute_id", "merchant_id", "amount", "due_at", "hours_left", "missing_evidence")
         overdue = [item for item in items if item.get("bucket") == "overdue"]
         due_soon = [item for item in items if item.get("bucket") != "overdue"]
+        # The totals come first and as a sentence: asked "which disputes", a model that is handed a
+        # list of 15 and a count of 70 more sometimes answers with those two numbers and leaves the
+        # total of 85 unsaid.
+        # 合計を、最初に、文で渡す。「どの異議か」と聞かれたモデルは、15 件の一覧と「ほかに 70 件」を
+        # 渡されると、その2つの数で答え、合計の 85 を言わないことがある。
         return {
             "as_of": now,
+            "summary": (
+                f"{len(due_soon)} open disputes are due within 48 hours and {len(overdue)} are already "
+                "overdue. State these two totals in the answer."
+            ),
             "due_within_48_hours": len(due_soon),
             "already_overdue": len(overdue),
             "listed_due_within_48_hours": min(len(due_soon), DISPUTES_SHOWN),

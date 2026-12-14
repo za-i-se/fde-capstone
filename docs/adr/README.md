@@ -30,5 +30,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0022](0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md) | Traces are made in one module that lets only listed attributes out; the trace crosses the event stream in the message headers; the viewer (Phoenix) was chosen by running two candidates on the same spans | Accepted |
 | [0023](0023-failures-injected-into-the-real-services-a-breaker-in-front-of-the-model.md) | Failures are injected into the real services, outside the application (broker killed, provider's connection cut, vector database stopped); the LLM gateway stops calling a provider that keeps failing | Accepted |
 | [0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md) | The roles follow the people the brief names: one analyst role in place of two; compliance kept apart from administration; a revised policy replaces its text at ingestion | Accepted |
+| [0025](0025-the-full-card-number-is-refused-the-last-four-digits-are-given.md) | Asked for a full card number, the copilot refuses by code, records the request and gives the last four digits of a card the person may see | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

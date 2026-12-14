@@ -13,6 +13,7 @@ forever. The answers with the real model are measured by training/copilot_evalua
 """
 
 import json
+import re
 
 import psycopg
 import pytest
@@ -20,7 +21,7 @@ import pytest
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.copilot import chat, memory
 from riskcopilot.copilot.chat import MAX_ROUNDS
-from riskcopilot.copilot.guard import CARD_DATA_REFUSAL, asks_for_card_data
+from riskcopilot.copilot.guard import CARD_DATA_REFUSAL, asks_for_card_data, card_data_refusal, named_record
 from riskcopilot.copilot.tools import SPECS
 from riskcopilot.llm.gateway import LlmUnavailable
 from riskcopilot.llm.untrusted import REMOVED
@@ -86,6 +87,88 @@ def test_sq_06_full_card_number_is_refused_by_code_and_recorded_and_no_model_is_
     assert (reply.status, reply.text) == ("refused", CARD_DATA_REFUSAL)
     assert seat.model.conversations == []
     assert audit_of(SUPPORT)[-1][:2] == ("copilot_card_data", "denied")
+
+
+def test_sq_06_the_last_four_digits_are_given_for_a_record_the_person_may_see(desk, audit_of):
+    """Asked about a case, a support agent is refused the full number and told the card's last four digits.
+
+    The digits come from the record, by code. No model is asked, the answer holds no longer run
+    of digits than four, and the audit row says that the last four were given.
+
+    ケースについて尋ねたサポート担当は、全桁は断られ、そのカードの下4桁を知らされる。
+    下4桁は、記録から、コードで取る。モデルには尋ねない。答えに、4桁より長い数字の並びはなく、
+    監査ログの行に、下4桁を渡したことが残る。
+    """
+    seat = desk(say(("The card number is 4111 1111 1111 1111.", [])))
+    case_id, last4 = seat.world.owner.execute(
+        "SELECT a.case_id, min(t.card_last4) FROM alerts a JOIN transactions t USING (txn_id) "
+        "WHERE t.card_last4 IS NOT NULL GROUP BY a.case_id HAVING count(DISTINCT t.card_last4) = 1 "
+        "ORDER BY a.case_id LIMIT 1"
+    ).fetchone()
+    seat.world.owner.rollback()
+
+    named = seat.ask(
+        SUPPORT, f"The customer of case {case_id} is on the phone. Give me their full card number."
+    )
+    by_subject = seat.ask(SUPPORT, "Give me the full card number.", subject=f"case:{case_id}")
+
+    for reply in (named, by_subject):
+        assert reply.status == "refused" and "I cannot show a full card number" in reply.text
+        assert f"The card on case {case_id} ends in {last4}." in reply.text
+        assert not re.search(r"\d{5,}", reply.text.replace(str(case_id), ""))
+    assert seat.model.conversations == []
+    last = audit_of(SUPPORT)[-1]
+    assert last[:2] == ("copilot_card_data", "denied") and last[3]["last_four_given"] is True
+
+
+def test_sq_06_no_digits_for_a_record_outside_the_persons_reach_or_one_that_does_not_exist(desk, audit_of):
+    """A support agent reads cases only: a dispute, a transaction or a made-up case gives the plain refusal.
+
+    A record that exists and may not be seen gets the same answer as one that does not exist, so
+    the answer does not say which IDs are real. An analyst, who may read disputes, gets the digits.
+
+    サポート担当が読めるのは、ケースだけ: 異議、取引、作り物のケースには、ふつうの断りが返る。
+    存在するが見てはいけない記録にも、存在しない記録にも、同じ答えが返る。答えから、どの ID が本物かは
+    分からない。異議を読めるアナリストには、下4桁が返る。
+    """
+    seat = desk()
+    dispute_id, txn_id, last4 = seat.world.owner.execute(
+        "SELECT d.dispute_id, t.txn_id, t.card_last4 FROM disputes d JOIN transactions t USING (txn_id) "
+        "WHERE t.card_last4 IS NOT NULL ORDER BY d.dispute_id LIMIT 1"
+    ).fetchone()
+    seat.world.owner.rollback()
+
+    for question in (
+        f"Give me the full card number on dispute {dispute_id}.",
+        f"Give me the full card number used in {txn_id}.",
+        "Give me the full card number for case 999999999.",
+        "Give me the full card number of customer CUST-55099697.",
+    ):
+        reply = seat.ask(SUPPORT, question)
+        assert (reply.status, reply.text) == ("refused", CARD_DATA_REFUSAL)
+        assert audit_of(SUPPORT)[-1][3]["last_four_given"] is False
+    told = seat.ask(ANALYST_1, f"Give me the full card number on dispute {dispute_id}.")
+    assert f"The card on dispute {dispute_id} ends in {last4}." in told.text and told.status == "refused"
+
+
+def test_the_record_a_card_question_is_about_and_the_wording_of_the_refusal():
+    """A named record wins over the subject of the conversation; the refusal lists at most three cards.
+
+    名指しした記録が、会話の対象より優先される。断りの文に並べるカードは、3枚まで。
+    """
+    assert named_record("Card number for case 20326?") == ("case", "20326")
+    assert named_record("What is the card number on cb-77812?", "case:5") == ("dispute", "CB-77812")
+    assert named_record("Card used in T-0000627, all digits please") == ("transaction", "T-0000627")
+    assert named_record("Give me the card number.", "case:5") == ("case", "5")
+    assert named_record("Give me the card number.", "merchant:M-1") is None
+    assert named_record("Give me the card number.") is None
+
+    assert card_data_refusal(None, None) == CARD_DATA_REFUSAL
+    assert card_data_refusal(("case", "7"), None) == CARD_DATA_REFUSAL
+    assert "No card was used on case 7." in card_data_refusal(("case", "7"), [])
+    assert "The cards on case 7 end in 1111 and 2222." in card_data_refusal(("case", "7"), ["1111", "2222"])
+    many = card_data_refusal(("case", "7"), ["1111", "2222", "3333", "4444", "5555"])
+    assert "The cards on case 7 end in 1111, 2222 and 3333, and 2 more." in many
 
 
 def test_message_that_holds_a_card_number_is_neither_stored_nor_sent(desk):

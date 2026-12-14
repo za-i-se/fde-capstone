@@ -25,6 +25,7 @@ from psycopg.rows import dict_row
 
 from riskcopilot.access.control import Access, Actor
 from riskcopilot.access.roles import (
+    READ_CASES,
     READ_DISPUTES,
     READ_OWN_MERCHANT,
     READ_TRANSACTIONS,
@@ -96,6 +97,56 @@ def get_transaction(connection: psycopg.Connection, access: Access, user_id: str
     """
     query = f"{_TRANSACTION} WHERE txn_id = %s"  # noqa: S608 - the query text is a constant of this module
     return _one(connection, access, user_id, READ_TRANSACTIONS, query, "transaction", txn_id)
+
+
+_CARD_ENDINGS = {
+    "case": (
+        READ_CASES,
+        "SELECT DISTINCT t.card_last4 FROM alerts a JOIN transactions t USING (txn_id) "
+        "WHERE a.case_id::text = %s AND EXISTS (SELECT 1 FROM cases c WHERE c.case_id = a.case_id)",
+        "SELECT 1 FROM cases WHERE case_id::text = %s",
+    ),
+    "dispute": (
+        READ_DISPUTES,
+        "SELECT DISTINCT t.card_last4 FROM disputes d JOIN transactions t USING (txn_id) "
+        "WHERE d.dispute_id = %s",
+        "SELECT 1 FROM disputes WHERE dispute_id = %s",
+    ),
+    "transaction": (
+        READ_TRANSACTIONS,
+        "SELECT DISTINCT card_last4 FROM transactions WHERE txn_id = %s",
+        "SELECT 1 FROM transactions WHERE txn_id = %s",
+    ),
+}
+
+
+def card_endings(
+    connection: psycopg.Connection, access: Access, user_id: str, kind: str, key: str
+) -> list[str] | None:
+    """The last four digits of the cards of one case, dispute or transaction, as this person may see them.
+
+    Out: the endings, sorted (empty when no card was used: a UPI or wallet payment), or None when
+    there is no such record for this person. "No such record" and "not yours to see" give the same
+    answer, so that the answer does not reveal which IDs exist. Only people whose role reads that
+    kind of record for every merchant get an answer; nobody is refused here and nothing is logged,
+    because the caller has already recorded the request.
+
+    Example: a support agent, ("case", "20326") -> ["1111"]; the same agent, ("dispute", "CB-1") -> None.
+
+    ケース・異議・取引1件のカードの下4桁を、その人が見てよい形で返す。
+    出力: 下4桁を並べたもの（カードを使っていなければ空: UPI やウォレットの支払い）。その人にとって
+    そういう記録がなければ None。「存在しない」と「見てはいけない」は、同じ答えになる。答えから、どの ID が
+    存在するかが分からないようにするため。答えが返るのは、その種類の記録を、すべての加盟店について読める役割の
+    人だけ。ここでは誰も断らず、何も記録しない。依頼そのものは、呼ぶ側がすでに記録している。
+    """
+    if kind not in _CARD_ENDINGS:
+        return None
+    permission, cards, exists = _CARD_ENDINGS[kind]
+    if not access.actor(connection, user_id).may(permission):
+        return None
+    if connection.execute(exists, (key,)).fetchone() is None:
+        return None
+    return sorted(row[0] for row in connection.execute(cards, (key,)) if row[0])
 
 
 def _many(
