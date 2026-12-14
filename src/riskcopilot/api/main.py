@@ -7,6 +7,7 @@ The application is the routes of `routes.py` plus what every answer has in commo
               never their values; anything unexpected is 500 with a reference number, and the
               details go to the log (which is redacted)
     headers   no answer of the API may be cached, and pages may load scripts from this site only
+    console   the static page of `riskcopilot.console` at `/`, its files under `/static`
 
 HTTP API の入口。起動方法: uvicorn riskcopilot.api.main:app
 
@@ -16,6 +17,7 @@ HTTP API の入口。起動方法: uvicorn riskcopilot.api.main:app
               （誤っていた項目の名前だけ。値は決して返さない）。想定外のことは 500 と参照番号で、
               詳細はログ（マスクされる）に出す
     ヘッダー  API の答えは、どれもキャッシュさせない。ページが読み込めるスクリプトは、このサイトのものだけ
+    コンソール  `riskcopilot.console` の静的なページを `/` で、そのファイルを `/static` の下で配る
 """
 
 import logging
@@ -24,7 +26,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from riskcopilot import __version__
 from riskcopilot.access.control import AccessDenied
@@ -34,12 +37,20 @@ from riskcopilot.actions.workflow import ActionFailed
 from riskcopilot.api.routes import router
 from riskcopilot.api.services import Services
 from riskcopilot.config import get_settings
+from riskcopilot.console import INDEX, STATIC
 from riskcopilot.log_safety import install_log_redaction
 
 logger = logging.getLogger("riskcopilot.api")
+# The policy lets a page load scripts, styles and data from this site only, and nothing inline.
+# So text that reached a page as markup could still not run a script or send data elsewhere.
+# この方針で、ページが読み込めるスクリプト・スタイル・データは、このサイトのものだけになる。インラインは不可。
+# だから、仮に文章がマークアップとしてページに入り込んでも、スクリプトは動かず、
+# データを外に送ることもできない。
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": (
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -163,6 +174,24 @@ def create_app(services: Services | None = None) -> FastAPI:
         ルート自身が出した答え（401、403）を、ほかと同じ形にする。
         """
         return _error(error.status_code, str(error.detail))
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def console() -> FileResponse:
+        """The console: one static page. Everything it shows, it asks the API for.
+
+        コンソール: 静的なページ1つ。画面に出すものは、すべて API に尋ねる。
+        """
+        return FileResponse(INDEX, media_type="text/html")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        """The icon of the page, at the address browsers ask for on their own.
+
+        ページのアイコン。ブラウザが自分から尋ねてくるアドレスで返す。
+        """
+        return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml")
 
     @app.get("/health")
     def health() -> dict[str, str]:

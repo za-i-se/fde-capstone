@@ -1,0 +1,215 @@
+/*
+  All styling of the console. The page carries no inline style (the content security policy
+  would refuse it), so every look is a class here. Colours are set once as variables, for a
+  light and a dark screen.
+
+  コンソールの見た目のすべて。ページにはインラインのスタイルがない（内容の取り扱いの方針が断る）ので、
+  見た目はすべて、ここのクラスで決める。色は、変数として1回だけ決める（明るい画面用と、暗い画面用）。
+*/
+
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --text: #1c2430;
+  --muted: #5b6676;
+  --line: #d9dee6;
+  --accent: #1f5fbf;
+  --accent-text: #ffffff;
+  --ok: #17693a;
+  --ok-bg: #e4f4ea;
+  --warn: #8a5a00;
+  --warn-bg: #fdf1d6;
+  --bad: #a4262c;
+  --bad-bg: #fbe6e7;
+  --hub-device: #1f5fbf;
+  --hub-family: #7a3fb5;
+  --hub-account: #b2551a;
+  --hub-subnet: #a4262c;
+  --customer: #6b7686;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161c;
+    --panel: #1b2129;
+    --text: #e6e9ee;
+    --muted: #9aa5b4;
+    --line: #313a46;
+    --accent: #6ea8ff;
+    --accent-text: #0c1220;
+    --ok: #7bd39c;
+    --ok-bg: #173324;
+    --warn: #f0c36a;
+    --warn-bg: #3a2e12;
+    --bad: #ff9a9f;
+    --bad-bg: #3d1b1e;
+    --hub-device: #6ea8ff;
+    --hub-family: #c39bf0;
+    --hub-account: #f0a36a;
+    --hub-subnet: #ff9a9f;
+    --customer: #9aa5b4;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.25rem; margin: 0; }
+h3 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+h4 { font-size: 1rem; margin: 0; }
+h5 { font-size: 0.9rem; margin: 0.75rem 0 0.25rem; color: var(--muted); }
+
+/* --- frame / 枠 --- */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.top nav { display: flex; flex-wrap: wrap; gap: 0.25rem; flex: 1; }
+.top nav a { padding: 0.3rem 0.7rem; border-radius: 6px; text-decoration: none; color: var(--text); }
+.top nav a:hover { background: var(--bg); }
+.top nav a[aria-current] { background: var(--accent); color: var(--accent-text); }
+.who { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); }
+
+#screen { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
+
+.login {
+  max-width: 22rem;
+  margin: 12vh auto 0;
+  padding: 1.5rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.login form { display: grid; gap: 0.75rem; margin-top: 1rem; }
+
+/* --- pieces / 部品 --- */
+
+.block, .card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin: 1rem 0;
+}
+.card header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+details.block > summary { cursor: pointer; font-weight: 600; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.5rem 0; }
+.row > input[type="text"] { flex: 1; min-width: 14rem; }
+
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.5rem 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.4rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+label { display: grid; gap: 0.2rem; color: var(--muted); }
+label.check { display: flex; align-items: center; gap: 0.4rem; }
+input, select, textarea, button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+textarea { width: 100%; resize: vertical; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.55; cursor: progress; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button.small { padding: 0.15rem 0.5rem; font-size: 0.85rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.form-grid .wide { grid-column: 1 / -1; }
+.inline-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+
+.hint { color: var(--muted); margin: 0.3rem 0; }
+.ok, .error { padding: 0.45rem 0.7rem; border-radius: 6px; margin: 0.5rem 0; }
+.ok { background: var(--ok-bg); color: var(--ok); }
+.error { background: var(--bad-bg); color: var(--bad); }
+.inline-status .error, .inline-status .hint { display: inline; padding: 0.1rem 0.4rem; margin: 0; }
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.status-verified, .status-approved, .outcome-allowed, .outcome-success { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.status-proposed, .status-executed, .status-draft, .bucket-due_soon, .band-review { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.status-rejected, .status-reversed, .outcome-denied, .outcome-failed, .bucket-overdue, .band-block, .band-high {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border-color: transparent;
+}
+
+/* --- masked values / マスクされた値 --- */
+
+.tokens, .refs, .notes, .statements { list-style: none; padding: 0; margin: 0.3rem 0; }
+.tokens li, .refs li { margin: 0.25rem 0; }
+.token { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.clear-value { background: var(--warn-bg); color: var(--warn); padding: 0.05rem 0.4rem; border-radius: 4px; }
+.countdown { color: var(--muted); font-variant-numeric: tabular-nums; }
+.notes li { border-top: 1px solid var(--line); padding: 0.4rem 0; }
+.notes li:first-child { border-top: 0; }
+.notes p { margin: 0; white-space: pre-wrap; }
+
+/* --- disputes and chat / 異議とチャット --- */
+
+pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.4rem 0; padding: 0.6rem 0.8rem; background: var(--bg); border-radius: 6px; }
+.source { margin-left: 0.25rem; padding: 0 0.35rem; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
+.unconfirmed { border-left: 3px solid var(--bad); background: var(--bad-bg); padding: 0.4rem 0.8rem; margin: 0.6rem 0; border-radius: 0 6px 6px 0; }
+.unconfirmed h5 { color: var(--bad); margin-top: 0; }
+.attachment, .proposal { border-top: 1px solid var(--line); margin-top: 0.75rem; padding-top: 0.5rem; }
+
+.transcript { display: grid; gap: 0.75rem; margin: 1rem 0; }
+.bubble { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.9rem; background: var(--panel); }
+.bubble p { margin: 0.2rem 0; }
+.bubble.person { justify-self: end; max-width: 80%; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.bubble.refused, .bubble.withheld { border-color: var(--bad); }
+.bubble.unavailable, .bubble.limited { border-color: var(--warn); }
+.statements li { margin: 0.35rem 0; }
+.ask { position: sticky; bottom: 0; background: var(--bg); padding: 0.5rem 0 1rem; }
+
+/* --- ring graph / 不正グループのグラフ --- */
+
+figure { margin: 0; }
+.graph { width: 100%; max-width: 640px; height: auto; display: block; margin: 0 auto; }
+.edge { stroke: var(--customer); stroke-width: 1; opacity: 0.35; }
+.edge.dim { opacity: 0.04; }
+.node.customer { fill: var(--customer); }
+.node.hub { cursor: pointer; stroke: var(--panel); stroke-width: 2; }
+.node.shared_device, .swatch.shared_device { fill: var(--hub-device); background: var(--hub-device); }
+.node.device_family, .swatch.device_family { fill: var(--hub-family); background: var(--hub-family); }
+.node.mule_beneficiary, .swatch.mule_beneficiary { fill: var(--hub-account); background: var(--hub-account); }
+.node.declines_burst, .swatch.declines_burst { fill: var(--hub-subnet); background: var(--hub-subnet); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; list-style: none; padding: 0; margin: 0.6rem 0; }
+.legend li { display: flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 0.8rem; height: 0.8rem; border-radius: 50%; display: inline-block; }
+.swatch.customer { background: var(--customer); }

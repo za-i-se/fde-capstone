@@ -26,6 +26,9 @@ jobs:
       # So must the tests on the real vector database and the real embedding model.
       # 本物のベクトル DB と、本物の embedding のモデルを使うテストも、同じ。
       REQUIRE_VECTORS: "1"
+      # The tests of the console's scripts run in Node (preinstalled on the runner); without it they fail.
+      # コンソールのスクリプトのテストは、Node で動かす（ランナーに入っている）。なければ失敗させる。
+      REQUIRE_NODE: "1"
     services:
       postgres:
         image: postgres:17-alpine

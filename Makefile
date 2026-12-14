@@ -62,6 +62,9 @@ ingest: migrate stream ## Ingest the generated dataset; transactions are publish
 worker: migrate stream ## Score and store the transactions waiting on the stream, then stop after 5 idle seconds / ストリームで待っている取引を採点して保存し、5秒何も来なければ止まる
 	uv run python -m riskcopilot.worker --until-idle 5
 
+console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
+	uv run uvicorn riskcopilot.api.main:app --port 8000
+
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
 	docker compose up -d --build --wait
 

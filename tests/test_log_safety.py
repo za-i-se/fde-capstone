@@ -69,6 +69,46 @@ def test_log_lines_and_tracebacks_are_redacted(redacting, caplog):
     assert "ingestion failed" in output
 
 
+def test_the_web_servers_own_log_lines_stay_readable_and_are_redacted(redacting):
+    """The server's formatters read the arguments of its records again; they still work, on redacted values.
+
+    An access line keeps its five parts with the client address blanked; a start-up line whose
+    coloured copy is filled from the arguments shows its number; a value in an argument is blanked.
+
+    Web サーバーの書式は、レコードの引数をもう一度読む。それでも動き、読むのは伏せたあとの値になる。
+    アクセスログの行は、5つの部分を保ち、接続元のアドレスは伏せられる。引数から埋める色つきの起動の行には、
+    番号が出る。引数に入った値は、伏せられる。
+    """
+    from uvicorn.logging import AccessFormatter, DefaultFormatter
+
+    def record(name: str, message: str, *args, **extra) -> logging.LogRecord:
+        """A record as the server's logger would create it. / サーバーのロガーが作るのと同じレコード。"""
+        return logging.getLogger(name).makeRecord(
+            name, logging.INFO, __file__, 1, message, args, None, extra=extra
+        )
+
+    access = record(
+        "uvicorn.access",
+        '%s - "%s %s HTTP/%s" %d',
+        "100.66.203.9:51234",
+        "GET",
+        "/api/cases?mine=true",
+        "1.1",
+        200,
+    )
+    started = record(
+        "uvicorn.error", "Started server process [%d]", 4321, color_message="Started server process [%d]"
+    )
+    refused = record("uvicorn.error", "Invalid request from %s", "vedant.doctor62542@mail.example")
+    plain = record("uvicorn.error", "Bad header from 100.66.203.9")
+    line = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False)
+
+    assert line.format(access) == '[ip redacted]:51234 - "GET /api/cases?mine=true HTTP/1.1" 200 OK'
+    assert DefaultFormatter("%(message)s", use_colors=True).format(started) == "Started server process [4321]"
+    assert logging.Formatter().format(refused) == "Invalid request from [email redacted]"
+    assert logging.Formatter().format(plain) == "Bad header from [ip redacted]"
+
+
 def test_no_planted_value_that_a_pattern_can_see_survives_in_a_log_line(out, redacting, caplog):
     """Every planted value except names is logged on purpose; none of them reaches the output.
 

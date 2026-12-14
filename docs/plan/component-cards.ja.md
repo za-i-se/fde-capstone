@@ -274,3 +274,41 @@
 - **大事な決まり:** あとに何も残さない。下書きの判定は、本物の提案と食い違わない。
 - **関係する判断:** [ADR 0019](../adr/0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.md)
 
+## コンソール（ステップ 8c）
+
+### ページの枠と配り方 — [console/static/index.html](../../src/riskcopilot/console/static/index.html)、[api/main.py](../../src/riskcopilot/api/main.py)
+
+- **何をするか:** 静的なページ 1 つ、スタイルシート 1 つ、スクリプト 12 個を、API と同じプロセスが配る。ビルドの手順も、外部のスクリプトもない。
+- **大事な決まり:** 内容の取り扱いの方針（CSP）は `default-src 'self'` で、例外（`unsafe-inline`）を持たない。ページには、インラインのスクリプトもスタイルもない。
+- **つながり:** ページはデータを持たない。どの画面も、セッションの Cookie を付けて API に尋ねる。
+
+### 要素の組み立て — [console/static/js/dom.js](../../src/riskcopilot/console/static/js/dom.js)
+
+- **何をするか:** コンソールが要素を作る、ただ 1 つの方法。
+- **大事な決まり:** HTML の文字列を受け取る道がない。文字は、必ずテキストのノードになる。メモ、証拠の文書、モデルの文のどれも、マークアップとして解釈されない。テストが、スクリプトの中の `innerHTML` などを見つけたら失敗する。
+
+### API の呼び出し — [console/static/js/api.js](../../src/riskcopilot/console/static/js/api.js)
+
+- **何をするか:** API を呼ぶ、ただ 1 つの場所。コンソールのヘッダーを付け、成功でない答えを、サーバーの文が入ったエラーにする。
+- **大事な決まり:** セッションの Cookie は HttpOnly なので、スクリプトからは読めない。401 が返ったら、ログインの画面に戻す。冪等性キーは、ここで作る。
+
+### 画面の切り替え — [console/static/js/app.js](../../src/riskcopilot/console/static/js/app.js)
+
+- **何をするか:** ログイン、ナビゲーション、どの画面を出すか。
+- **大事な決まり:** 出す画面は、`/api/me` が返す「その時点の権限」から決める。これは、画面を整えるためだけ。できるかどうかは、呼び出しのたびに、サーバーが決める。
+
+### マスクの解除 — [console/static/js/unmask.js](../../src/riskcopilot/console/static/js/unmask.js)
+
+- **何をするか:** トークンの横の「Show」から、理由を付けて平文の値を頼む。見せるかどうかは、データベースが決め、監査ログに書く。
+- **大事な決まり:** 値は、テキストのノード 1 つにだけ入れる。サーバーが返した期限（最長 5 分）が来たとき、本人が隠したとき、ほかの画面に移ったとき、ログアウトしたときに、取り除く。ブラウザには保存しない。
+
+### 5 つの画面 — [cases.js](../../src/riskcopilot/console/static/js/cases.js)、[rings.js](../../src/riskcopilot/console/static/js/rings.js)、[disputes.js](../../src/riskcopilot/console/static/js/disputes.js)、[actions.js](../../src/riskcopilot/console/static/js/actions.js)、[chat.js](../../src/riskcopilot/console/static/js/chat.js)
+
+- **ケースのキュー:** スコア順の一覧。ケースには、アラートと理由、連絡先のトークン、調査メモ（読める人だけ）、特権操作の履歴。
+- **不正グループ:** 一覧と、グループの数字・証拠の文・グラフ。グラフの配置は [ring_layout.js](../../src/riskcopilot/console/static/js/ring_layout.js)（つながりを内側、顧客を外側。乱数を使わない）。
+- **異議の作業台:** 期限順のキューと、足りない証拠。異議には、証拠の文書、出典つきの下書き、提出の提案。加盟店ユーザーには、自分の異議だけ。
+- **承認キュー:** 自分が判断できる提案を、証拠・影響・取り消し方・必要な承認つきで。承認、却下、実行、取り消しの提案。
+- **チャット:** 検査を通った文を出どころつきで、通らなかった文を「未確認」として分けて見せる。提案の下書きは、本人が理由を直し、ボタンで送る。
+- **そのほか:** コンプライアンス向けに、監査ログの画面（[audit.js](../../src/riskcopilot/console/static/js/audit.js)）。
+- **関係する判断:** [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)
+

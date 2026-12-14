@@ -41,6 +41,9 @@ _installed = False
 _hidden: ContextVar[list[str] | None] = ContextVar("hidden_values", default=None)
 HIDDEN_MARKER = "[value redacted]"
 MIN_HIDDEN_CHARS = 3
+# The loggers of the web server (uvicorn, uvicorn.error, uvicorn.access) start with this name.
+# Web サーバーのロガー（uvicorn、uvicorn.error、uvicorn.access）は、この名前で始まる。
+SERVER_LOGGER = "uvicorn"
 
 
 @contextmanager
@@ -96,11 +99,27 @@ def install_log_redaction() -> None:
     def safe_record(*args, **kwargs) -> logging.LogRecord:
         """Create the record as usual, then replace its message and traceback by redacted text.
 
+        A record of the web server keeps its arguments, each redacted, because the server's
+        formatters need them.
+
         いつもどおりレコードを作り、そのメッセージとトレースバックを、伏せたあとの文章に置き換える。
+        Web サーバーのレコードは、引数を残し、1つずつ伏せる。サーバーの書式が、引数を必要とするため。
         """
         record = make_record(*args, **kwargs)
-        record.msg = make_safe(record.getMessage())
-        record.args = None
+        if record.name.split(".")[0] == SERVER_LOGGER and isinstance(record.args, tuple):
+            # The web server's formatters read the arguments again (the parts of an access line,
+            # a coloured copy of the message), so its records keep them, each made safe on its own.
+            # Its message templates are constants of the server's code; they pass the net as well.
+            # Web サーバーの書式は、引数をもう一度読む（アクセスログの各部分、色つきのメッセージ）。
+            # だから、サーバーのレコードは引数を残し、1つずつ伏せる。
+            # メッセージのひな形は、サーバーのコードの定数。それも、安全網に通す。
+            record.msg = make_safe(str(record.msg))
+            record.args = tuple(
+                part if isinstance(part, int | float | None) else make_safe(str(part)) for part in record.args
+            )
+        else:
+            record.msg = make_safe(record.getMessage())
+            record.args = None
         if record.exc_info:
             record.exc_text = make_safe("".join(traceback.format_exception(*record.exc_info)).rstrip("\n"))
             record.exc_info = None

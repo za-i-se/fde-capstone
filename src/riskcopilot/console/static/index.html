@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+  The frame of the console. Everything on screen is built by the scripts from API answers.
+  The page has no inline script and no inline style: the content security policy allows only
+  files of this site.
+
+  コンソールの枠。画面に出るものはすべて、スクリプトが API の答えから組み立てる。
+  このページには、インラインのスクリプトもスタイルもない。内容の取り扱いの方針（CSP）が、
+  このサイトのファイルだけを許しているため。
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Risk Operations Console</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/console.css">
+    <script type="module" src="/static/js/app.js"></script>
+  </head>
+  <body>
+    <noscript>This console needs JavaScript.</noscript>
+    <div id="app"></div>
+  </body>
+</html>

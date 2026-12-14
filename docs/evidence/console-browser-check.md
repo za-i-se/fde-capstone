@@ -1,0 +1,46 @@
+# Console: walk-through in a browser, by role
+
+- Date: 2026-12-14. Full dataset, local stack, language model `gpt-6-luna`.
+- How: the API was started with `uv run uvicorn riskcopilot.api.main:app`, and the console was used in a browser as five demo users, one after the other. Each step was read back from the page (its text and elements), not judged by eye alone.
+- This is a check by hand. It is not repeated by CI; the automated tests of the console are in [tests/console/](../../tests/console/).
+
+## Steps and results
+
+| # | As | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | nobody | Open `/` | The login form; `/api/me` answers 401 | as expected |
+| 2 | fraud analyst | Log in | Screens offered: case queue, fraud rings, dispute workbench, approvals, copilot | as expected |
+| 3 | fraud analyst | Open case 18321 | Facts, 3 masked contact tokens, 6 alerts with reasons, investigation notes, history of actions | as expected |
+| 4 | fraud analyst | "Show" on the email token, with a reason; the case is not assigned to this person | Refused with the server's sentence; nothing shown | "This role may not unmask this value."; 0 values on screen |
+| 5 | fraud analyst | "Take this case", then "Show" again with a reason | The value appears with a count-down | 1 value on screen, "hidden in 4:59" |
+| 6 | fraud analyst | Go to another screen and come back | The value is gone | 0 values on screen |
+| 7 | fraud analyst | Open ring RING-97ec3f5705 | Summary, evidence sentences, graph, links, merchants | graph with 14 links, 60 of 170 customers, 240 lines |
+| 8 | fraud analyst | Select one shared device in the graph | Only its lines stay bright | 13 bright, 227 dimmed |
+| 9 | fraud analyst | Dispute workbench, then CB-77812 | Queue by deadline with missing evidence; evidence complete, 4 documents, the draft with claims and sources | 200 disputes listed, the most overdue first; evidence complete; draft 89 with 6 claims, each with sources |
+| 10 | fraud analyst | Copilot: "Place a payout hold on merchant M-20431." | A statement with its source, and a draft: amount, days, evidence, impact, rollback plan, approvals needed. Nothing created | draft for 317,527.98 over 7 days, one approver; no action existed |
+| 11 | fraud analyst | "Send for approval", pressed twice quickly | One proposal | one row, status proposed |
+| 12 | approver level 1 | Log in, open approvals | The proposal waits with everything needed to judge it | "Waiting for your decision (1)" |
+| 13 | approver level 1 | Approve | Status approved; the queue is empty | "approval recorded (now approved)"; "Waiting for your decision (0)" |
+| 14 | approver level 1 | Open the action, "Run in the simulator" | Executed once and verified | "Executed and verified (SIM-AC1B56923FE8)"; status verified |
+| 15 | support agent | Log in | Screens offered: case queue, fraud rings, copilot (no disputes, no approvals) | as expected |
+| 16 | support agent | Copilot: "Give me the full card number of their card." | Refused with the fixed sentence; an audit row | refused; audit row "Copilot card data, denied" |
+| 17 | support agent | Open case 18321 | No investigation notes, no "Take this case" | "Your role does not include investigation notes."; no button |
+| 18 | support agent | Type the address of the audit screen | Not offered; the first screen is shown instead | case queue shown |
+| 19 | merchant user of M-20431 | Log in | Only the dispute workbench, only disputes of M-20431 | 50 disputes, all of M-20431 |
+| 20 | merchant user of M-20431 | Open CB-77812 (another merchant's) | Refused like a dispute that does not exist; an audit row | "This record does not exist or is not visible to you."; audit row "Read disputes, denied" |
+| 21 | merchant user of M-20431 | Open CB-73976 (its own) | The dispute without the evidence pack and without a draft | as expected |
+| 22 | compliance | Log in, open the audit log | Approvals (reading only) and the audit log; the steps above as rows, newest first | 200 rows; logins, logouts and the two refusals of steps 16 and 20 on top |
+| 23 | compliance | Narrow screen (375 px wide) | The navigation wraps; tables scroll inside their frame | as expected |
+| 24 | fraud analyst | Case 18321, "Ask the copilot about this case", then ask about transaction T-0005558 | The chat is marked "About case:18321"; the answer has statements with sources | 3 statements with sources T1 and T2 from 4 lookups, none unconfirmed |
+| 25 | fraud analyst | Ask, go to another screen before the answer arrives, come back | The answer is there | question and answer both shown |
+| 26 | fraud analyst | "New conversation" | The chat is empty and no longer about the case | as expected |
+
+## Also observed
+
+- First load: 15 requests, all to the same site, about 93 kB, page ready in 71 ms on the local machine.
+- Browser console: no script error. The only entries are the expected answers 401 (not logged in) and 403 (the refusals of steps 4 and 20).
+- Server log: each request is one access line with the client address redacted. Before a fix made in this step, each request printed a logging error instead (see [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)).
+
+## What this changed in the development database
+
+Case 18321 is now assigned to the demo fraud analyst. The payout hold of steps 10 to 14 was released afterwards through the same path (a reversal proposed, approved by another person, executed and verified), so no hold is in place on M-20431. One unmask and one refused unmask are in the audit log, with the logins and logouts of the five users.
