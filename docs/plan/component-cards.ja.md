@@ -323,3 +323,24 @@
 - **そのほか:** コンプライアンス向けに、監査ログの画面（[audit.js](../../src/riskcopilot/console/static/js/audit.js)）。
 - **関係する判断:** [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)
 
+## リリースとゲート（P1a）
+
+### リリースの一覧（manifest） — [release/manifest.py](../../src/riskcopilot/release/manifest.py)
+
+- **何をするか:** リリースを「何でできているか」の一覧で表す: 不正モデル（版、ファイルのハッシュ、しきい値）、ルール、2 つのプロンプト（版と文面のハッシュ）、承認の上限、LLM のモデル、embedding のモデル、チャンクの切り方、最後の migration。
+- **大事な決まり:** API とワーカーは、起動のときに自分を一覧と比べ、違っていれば起動しない。ワーカーは、採点が使う部品だけを比べ、言語モデルのコードを読み込まない。一覧がなければ（開発者の手元、テスト）、確かめない。
+- **なぜ要るか:** 同じ commit でも、モデルのファイルやしきい値が違えば、振る舞いが変わる。「何が動いているか」「テストしたものと同じか」「どこへ戻すか」に答えるため。
+- **コマンド:** `python -m riskcopilot.release show | build | verify`
+
+### 品質ゲートのしきい値 — [release/gates.py](../../src/riskcopilot/release/gates.py)、[tests/quality/test_quality_gate.py](../../tests/quality/test_quality_gate.py)
+
+- **何をするか:** リリースを作る前に達していなければならない数字（recall 0.80、precision 0.40、不正グループ 3/5 で作り話 0、証拠の判定 0.90、出典に支えられた主張 1.00）を、小さいデータセットで測って確かめる。
+- **大事な決まり:** 全量のデータセットでの評価レポート（docs/evidence）が、このリリースのモデルの版・しきい値・プロンプトの版のものであることも確かめる。モデルを変えたのに、全量の評価をやり直していないリリースは、通らない。
+
+### 3 つのゲート — [.github/workflows/ci.yml](../../.github/workflows/ci.yml)、[tests/conftest.py](../../tests/conftest.py)
+
+- **何をするか:** 機能・セキュリティ・品質の 3 つのゲートを並べて動かし、3 つとも通ったときにだけ、イメージと一覧を作る。
+- **大事な決まり:** どのテストがどのゲートに属するかは、`tests/conftest.py` の 1 か所で、テストの場所と名前から決める。どのゲートにも入らないテストはない。
+- **セキュリティのゲートのスキャン:** 静的解析は ruff のセキュリティのルール、依存は pip-audit、シークレットは Gitleaks ＋ 自前のルール 1 つ（[.gitleaks.toml](../../.gitleaks.toml)）。候補 9 つを動かして比べた結果で選んだ。
+- **関係する判断:** [ADR 0021](../adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)
+

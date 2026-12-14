@@ -48,7 +48,10 @@ SECURITY_PATHS = (
     "tests/test_log_safety.py",
     "tests/llm/test_untrusted.py",
 )
-SECURITY_WORDS = ("planted", "leak", "injection", "card_number", "refus", "denied", "negative", "unmask")
+SECURITY_WORDS = (
+    "planted", "leak", "injection", "card_number", "refus", "denied", "negative", "unmask", "protection",
+    "goes_to_the_model",
+)  # fmt: skip
 QUALITY_PATHS = ("tests/quality/", "tests/training/")
 
 
