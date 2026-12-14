@@ -13,6 +13,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 
 import pandas as pd
 import psycopg
@@ -57,6 +58,9 @@ def work(database, broker, group: str = GROUP, consumer=None):
             app,
             until_idle=0,
             batch=250,
+            # These tests count commits by messages; the time limit of a commit has tests of its own.
+            # ここのテストは、確定をメッセージの数で数える。確定の時間の上限には、専用のテストがある。
+            max_wait=None,
             poll_seconds=0,
         )
 
@@ -218,6 +222,101 @@ def test_crash_between_the_two_commits_loses_nothing_and_duplicates_nothing(conn
     assert after_crash == 250
     assert (restarted.received, restarted.stored, restarted.duplicates) == (total, total - 250, 250)
     assert rows == (total, total)
+
+
+class SlowStream:
+    """A consumer that hands over a few messages a few milliseconds apart and counts the commits.
+
+    メッセージを数件、数ミリ秒おきに渡し、確定の回数を数える consumer。
+    """
+
+    def __init__(self, inner, messages: int, apart: float) -> None:
+        """Wrap a real consumer; stop after `messages`. / 本物の consumer を包む。`messages` 件で止める。"""
+        self._inner, self._left, self._apart = inner, messages, apart
+        self.commits = 0
+
+    def poll(self, timeout):
+        """The next message after a short pause, or None when the allowance is used up.
+
+        少し待ってから、次のメッセージを渡す。決めた件数を渡し終えたら None。
+        """
+        if self._left == 0:
+            return None
+        self._left -= 1
+        time.sleep(self._apart)
+        return self._inner.poll(timeout)
+
+    def commit(self, message) -> None:
+        """Count, then commit. / 数えてから、確定する。"""
+        self.commits += 1
+        self._inner.commit(message)
+
+
+def slow_run(database, broker, group: str, **options):
+    """Run the worker on 40 messages that arrive 5 ms apart. Out: the report and the number of commits.
+
+    5 ms おきに届く 40 件のメッセージに対して、ワーカーを動かす。出力: 結果と、確定の回数。
+    """
+    stream = SlowStream(broker.consumer(TRANSACTIONS_TOPIC, group), 40, 0.005)
+    with psycopg.connect(database["app"]) as app:
+        report = run(stream, broker.producer(), app, until_idle=0, batch=250, poll_seconds=0, **options)
+    return report, stream.commits
+
+
+def test_transaction_on_a_slow_stream_is_committed_without_waiting_for_a_full_batch(
+    connection, database, out
+):
+    """With the time limit, 40 messages over 0.2 seconds are committed in several steps; without it, in one.
+
+    Found in the load test: at 290 transactions a second a batch of 500 took 1.7 seconds to fill,
+    and every transaction waited for it although the worker was idle (docs/evidence/load-test.json).
+
+    時間の上限があると、0.2 秒かけて届く 40 件は、何回かに分けて確定される。上限がないと、1回にまとまる。
+
+    負荷テストで見つけた: 1秒に 290 件のとき、500 件のまとまりが埋まるのに 1.7 秒かかり、ワーカーが暇でも、
+    どの取引もそれを待っていた（docs/evidence/load-test.json）。
+    """
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+
+    waited, one_commit = slow_run(database, broker, "without-limit", max_wait=None)
+    limited, several_commits = slow_run(database, broker, "with-limit", max_wait=0.02)
+
+    assert (waited.received, one_commit) == (40, 1)
+    assert limited.received == 40 and several_commits >= 3
+
+
+def test_worker_reports_every_message_once_and_only_after_its_row_can_be_read(connection, database, out):
+    """`on_commit` gets each message exactly once, and by then another connection sees its transaction.
+
+    The load test measures a transaction's delay from this call, so the call must not come early.
+
+    `on_commit` は、メッセージごとにちょうど1回呼ばれ、その時点で、別の接続からその取引が見える。
+
+    負荷テストは、この呼び出しから取引の遅延を測る。だから、呼び出しが早すぎてはいけない。
+    """
+    broker = InMemoryBroker()
+    publish(connection, out, broker)
+    reported, visible = [], []
+
+    def committed(messages) -> None:
+        """Note the messages and how many rows another connection can read now.
+
+        メッセージと、いま別の接続から読める行の数を控える。
+        """
+        reported.extend((message.partition, message.offset) for message in messages)
+        with psycopg.connect(database["app"]) as other:
+            visible.append(other.execute("SELECT count(*) FROM transactions").fetchone()[0])
+
+    with psycopg.connect(database["app"]) as app:
+        report = run(
+            broker.consumer(TRANSACTIONS_TOPIC, "reporting"), broker.producer(), app, until_idle=0, batch=250,
+            poll_seconds=0, max_wait=None, on_commit=committed,
+        )  # fmt: skip
+
+    assert len(reported) == len(set(reported)) == report.received
+    assert visible == sorted(visible) and visible[-1] == report.stored
+    assert visible[0] == 250
 
 
 def test_message_that_is_not_an_event_goes_to_the_dead_letters_and_the_rest_is_stored(connection, database):

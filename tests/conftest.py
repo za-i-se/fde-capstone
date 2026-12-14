@@ -14,6 +14,7 @@ dropped at the end, so the tests never touch the data of the development databas
 開発用のデータベースのデータには、テストは一切触れない。
 """
 
+import contextlib
 import json
 import os
 import secrets
@@ -41,6 +42,7 @@ from riskcopilot.db.migrate import migrate
 #   security    データの保護、アクセス制御、すべての出口の漏えいテスト、prompt injection
 #   quality     リリースが達していなければならない、測ったしきい値
 #   functional  それ以外すべて（既定。印なし）
+TEST_TOPIC_PREFIXES = ("test.", "test-")
 SECURITY_PATHS = (
     "tests/protection/",
     "tests/access/",
@@ -196,17 +198,35 @@ def bootstrap():
 
     つながる Kafka プロトコルのブローカーのアドレス。つながらなければ飛ばす
     （CI のように REQUIRE_STREAM=1 なら、失敗にする）。
+
+    The topics a test made on the broker (names that begin with "test." or "test-") are deleted after it.
+
+    テストがブローカーに作ったトピック（名前が "test." か "test-" で始まるもの）は、テストのあとで消す。
     """
     from confluent_kafka.admin import AdminClient
 
     address = Settings().kafka_bootstrap
+    admin = AdminClient({"bootstrap.servers": address, "log_level": 0})
     try:
-        AdminClient({"bootstrap.servers": address, "log_level": 0}).list_topics(timeout=5)
+        before = set(admin.list_topics(timeout=5).topics)
     except Exception:
         if os.environ.get("REQUIRE_STREAM") == "1":
             raise
         pytest.skip("no broker reachable (start it with `make stream`)")
-    return address
+    yield address
+    # A test's own topics are removed afterwards. Left behind, a few dozen a run, they filled the
+    # disk of the local broker until it stopped (2026-12-14).
+    # テストが作ったトピックは、あとで消す。残しておくと、1回の実行で数十個ずつたまり、手元のブローカーの
+    # ディスクを埋めて、ブローカーが止まった（2026-12-14）。
+    made = [
+        topic
+        for topic in admin.list_topics(timeout=5).topics
+        if topic not in before and topic.startswith(TEST_TOPIC_PREFIXES)
+    ]
+    if made:
+        for removal in admin.delete_topics(made, operation_timeout=10).values():
+            with contextlib.suppress(Exception):
+                removal.result(15)
 
 
 @pytest.fixture(scope="session")

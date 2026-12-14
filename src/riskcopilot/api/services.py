@@ -95,7 +95,9 @@ class Services:
         """
         with _LOCK:
             if self._pool is None:
-                self._pool = ConnectionPool(self.conninfo, min_size=1, max_size=8, open=False)
+                self._pool = ConnectionPool(
+                    self.conninfo, min_size=1, max_size=self.settings.db_pool_max, open=False
+                )
                 self._pool.open()
             return self._pool
 

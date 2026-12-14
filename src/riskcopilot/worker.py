@@ -63,6 +63,13 @@ from riskcopilot.scoring.scorer import Scorer
 from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, TRANSACTIONS_TOPIC, Consumer, Message, Producer
 
 GROUP = "scoring-worker"
+# The longest a handled transaction waits for its commit while others keep arriving. Measured in
+# the load test (docs/evidence/load-test.json): without a limit, a transaction at 290 a second
+# waited 0.9 seconds at the median for a batch of 500 to fill.
+# 処理した取引が、ほかの取引が届き続けるあいだに確定を待つ、最長の時間。負荷テストで測った
+# （docs/evidence/load-test.json）: 上限がないと、1秒 290 件のとき、取引は 500 件のまとまりが埋まるのを、
+# 中央値で 0.9 秒待った。
+MAX_WAIT = 0.02
 logger = logging.getLogger("riskcopilot.worker")
 
 
@@ -90,30 +97,42 @@ def run(
     scorer: Scorer | None = None,
     after_alerts: Callable[[psycopg.Connection], object] | None = None,
     correlate_every: float = 30.0,
+    on_commit: Callable[[list[Message]], object] | None = None,
+    max_wait: float | None = MAX_WAIT,
 ) -> WorkerReport:
     """Consume transaction events, score them and store them until stopped or idle.
 
     In: a consumer of the transactions topic, a producer for dead letters, an application-role
     connection, and how long to wait without a message before stopping (None: never stop).
-    `batch` is how many messages share one database transaction and one offset commit.
+    `batch` is how many messages share one database transaction and one offset commit at most,
+    and `max_wait` is how many seconds the first of them waits for the commit at most: without it,
+    a stream slower than `batch` messages a second makes every transaction wait for the batch to
+    fill, although the worker has nothing to do (None: wait for the batch or for silence).
     With a `scorer`, every new transaction is scored and its score (and alert) is stored together
     with it: a stored transaction always has a score. A transaction that was already stored is
     not scored again.
     `after_alerts` is called after a commit that stored new alerts (ring detection), at most once
     every `correlate_every` seconds while messages keep coming, and once more when the stream
     falls idle, so that the rings are up to date soon after the alerts.
+    `on_commit` is called after every commit with the messages that the commit covered (the load
+    test measures from it how long a transaction waited for its score to be stored).
     Out: the counts of this run.
 
     取引のイベントを受け取って保存する。止められるか、メッセージが来なくなるまで続ける。
 
     入力: 取引のトピックの consumer、dead-letter 用の producer、アプリ用の役割の接続、
     メッセージが来ないまま何秒待ったら止まるか（None なら止まらない）。
-    `batch` は、1つのデータベースのトランザクションと1回の offset の確定にまとめるメッセージの数。
+    `batch` は、1つのデータベースのトランザクションと1回の offset の確定にまとめるメッセージの数の上限。
+    `max_wait` は、そのうち最初の1件が確定を待つ秒数の上限: これがないと、1秒に `batch` 件より遅い
+    ストリームでは、ワーカーが暇でも、どの取引もまとまりが埋まるのを待つことになる（None なら、まとまりが
+    埋まるか、静かになるまで待つ）。
     `scorer` を渡すと、新しい取引をすべて採点し、スコア（とアラート）を取引と一緒に保存する:
     保存されている取引には、必ずスコアがある。すでに保存されていた取引は、採点し直さない。
     `after_alerts` は、新しいアラートを保存した確定のあとに呼ぶ（不正グループの検出）。メッセージが
     続いているあいだは `correlate_every` 秒に多くても1回、ストリームが静かになったらもう1回呼ぶ。
     アラートのすぐあとに、グループが最新になる。
+    `on_commit` は、確定のたびに、その確定に含まれたメッセージを渡して呼ぶ（負荷テストが、取引のスコアが
+    保存されるまでの待ち時間を、ここから測る）。
     出力: この実行での件数。
     """
     report = WorkerReport()
@@ -129,6 +148,9 @@ def run(
         nonlocal last, uncommitted, new_alerts, correlated_at
         _commit(connection, consumer, dead_letters, last)
         last, uncommitted = None, 0
+        if on_commit and covered:
+            on_commit(covered[:])
+            covered.clear()
         due = idle or time.monotonic() - correlated_at >= correlate_every
         if after_alerts and new_alerts and due:
             with tracing.span("worker.correlate"):
@@ -138,15 +160,29 @@ def run(
 
     last: Message | None = None
     uncommitted = 0
+    covered: list[Message] = []
     idle_since = time.monotonic()
+    first_at = 0.0
     while True:
-        message = consumer.poll(poll_seconds)
+        # With messages waiting for their commit, wait for the next one only as long as the oldest may wait.
+        # 確定を待つメッセージがあるときは、いちばん古い1件が待てる時間だけ、次のメッセージを待つ。
+        timeout = poll_seconds
+        if uncommitted and max_wait is not None:
+            timeout = max(0.0, min(poll_seconds, first_at + max_wait - time.monotonic()))
+        message = consumer.poll(timeout)
         if message is None:
+            if timeout < poll_seconds:
+                # The wait was cut short for the commit: the stream is not known to be idle yet.
+                # 確定のために待ちを切り上げた: ストリームが静かになったとは、まだ言えない。
+                commit(idle=False)
+                continue
             commit(idle=True)
             if until_idle is not None and time.monotonic() - idle_since >= until_idle:
                 return report
             continue
         idle_since = time.monotonic()
+        if not uncommitted:
+            first_at = idle_since
         report.received += 1
         received_at = scored_at = time.time_ns()
         case_id = None
@@ -177,7 +213,9 @@ def run(
             _trace(message, event, score, outcome, received_at, scored_at, case_id)
         last = message
         uncommitted += 1
-        if uncommitted >= batch:
+        if on_commit:
+            covered.append(message)
+        if uncommitted >= batch or (max_wait is not None and time.monotonic() - first_at >= max_wait):
             commit(idle=False)
 
 

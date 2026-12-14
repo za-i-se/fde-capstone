@@ -33,5 +33,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0025](0025-the-full-card-number-is-refused-the-last-four-digits-are-given.md) | Asked for a full card number, the copilot refuses by code, records the request and gives the last four digits of a card the person may see | Accepted |
 | [0026](0026-merchant-evidence-submitted-from-the-console-taken-unopened-read-by-the-intake.md) | A merchant user submits evidence from the console for a dispute of their own merchant; the API takes the file unopened and a separate intake reads, protects and deletes it | Accepted |
 | [0027](0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md) | The pipeline runs what a change needs: a newer push replaces the run before it; a change of listed documents gets the secret scan and the requirements check only, measured from the last release | Accepted |
+| [0028](0028-load-tests-on-one-machine-find-bottlenecks-not-capacity.md) | Load tests on one machine look for the first bottleneck, not for capacity; the scoring path is loaded by the clock with a script of our own, the API with Locust; the worker commits after 20 ms at most and the API's connections are a setting | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

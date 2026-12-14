@@ -60,6 +60,9 @@ def work(database, broker, limit: int | None = None):
             app,
             until_idle=0,
             batch=200,
+            # These tests count commits by messages; the time limit of a commit has tests of its own.
+            # ここのテストは、確定をメッセージの数で数える。確定の時間の上限には、専用のテストがある。
+            max_wait=None,
             poll_seconds=0,
             scorer=scorer,
         )

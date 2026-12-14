@@ -1,4 +1,4 @@
-.PHONY: setup lint test prepush scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test prepush load scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -91,6 +91,9 @@ intake: migrate ## Read the evidence that merchant users submitted from the cons
 
 drills: migrate ## Inject three failures into the running local stack (broker killed, model provider cut off, vector database stopped) and record what happened / 動いているローカルの環境に3つの障害を起こし、結果を記録する
 	uv run python -m scripts.failure_drills
+
+load: migrate ## Load tests on this machine (about 17 minutes): the scoring path steady and in a burst, the copilot with 50 people; asks the real model 20 questions / この機械での負荷テスト（約 17 分）: 採点の経路（一定と急増）、コパイロット 50 人。本物のモデルに 20 問尋ねる
+	uv run python -m scripts.load_test
 
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait
