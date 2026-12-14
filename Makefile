@@ -1,4 +1,4 @@
-.PHONY: setup lint test scan-dependencies scan-secrets traces check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test scan-dependencies scan-secrets traces drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -76,6 +76,9 @@ worker: migrate stream ## Score and store the transactions waiting on the stream
 
 console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
 	uv run uvicorn riskcopilot.api.main:app --port 8000
+
+drills: migrate ## Inject three failures into the running local stack (broker killed, model provider cut off, vector database stopped) and record what happened / 動いているローカルの環境に3つの障害を起こし、結果を記録する
+	uv run python -m scripts.failure_drills
 
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait

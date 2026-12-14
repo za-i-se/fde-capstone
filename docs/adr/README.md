@@ -28,5 +28,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0020](0020-console-as-a-static-page-built-from-text-only.md) | The console is one static page without a build step, built from text only under a content policy without exceptions; a clear value leaves the screen by itself | Accepted |
 | [0021](0021-release-manifest-three-gates-scanners-chosen-by-measurement.md) | A release is a manifest of its parts, checked at start; three gates side by side before a release is built; scanners chosen by running the candidates | Accepted |
 | [0022](0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md) | Traces are made in one module that lets only listed attributes out; the trace crosses the event stream in the message headers; the viewer (Phoenix) was chosen by running two candidates on the same spans | Accepted |
+| [0023](0023-failures-injected-into-the-real-services-a-breaker-in-front-of-the-model.md) | Failures are injected into the real services, outside the application (broker killed, provider's connection cut, vector database stopped); the LLM gateway stops calling a provider that keeps failing | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

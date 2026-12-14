@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     llm_model: str = "gpt-6-luna"
     llm_timeout_seconds: float = 30.0
+    # When the provider keeps failing: after this many failed calls in a row the gateway stops
+    # calling it for the pause and answers in degraded mode at once (see `llm.gateway.Breaker`).
+    # プロバイダーの失敗が続くとき: この回数だけ続けて失敗したら、窓口は、待ち時間のあいだ呼び出しをやめ、
+    # すぐに劣化モードで答える（`llm.gateway.Breaker` を参照）。
+    llm_breaker_failures: int = 3
+    llm_breaker_pause_seconds: float = 30.0
 
     # Tracing (see `riskcopilot.tracing`). Where spans are sent, as an OTLP/HTTP address such as
     # http://127.0.0.1:6006/v1/traces; unset: no tracing. And the share of transactions that are

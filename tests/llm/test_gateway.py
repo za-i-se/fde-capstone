@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from riskcopilot.config import Settings
 from riskcopilot.llm.fake import FakeLlm
-from riskcopilot.llm.gateway import FAKE_MODEL, LlmGateway, LlmUnavailable, build_gateway
+from riskcopilot.llm.gateway import FAKE_MODEL, Breaker, LlmGateway, LlmUnavailable, build_gateway
 
 
 class Note(BaseModel):
@@ -128,6 +128,72 @@ def test_every_failure_of_the_model_is_one_exception_for_the_caller(db):
     ]  # fmt: skip
     assert not any("sk_live" in reason for reason in reasons)
     assert failure.value.__cause__ is None
+
+
+def test_a_provider_that_keeps_failing_is_not_called_until_the_pause_is_over(db):
+    """After three failures in a row the model is not called; after the pause one call probes it.
+
+    While the breaker is open the caller is refused at once, without a call to the provider, and
+    the refusal is recorded. The probe after the pause decides: a failure starts the pause again,
+    an answer closes the breaker.
+
+    3回続けて失敗したら、モデルを呼ばない。待ち時間のあと、1回だけ試す。
+    開いているあいだ、呼ぶ側は、プロバイダーを呼ばずに、すぐに断られる。断ったことは記録に残る。
+    待ち時間のあとの試しの1回が決める: 失敗なら待ち時間をやり直し、答えが返れば閉じる。
+    """
+    now = [0.0]
+    fake = FakeLlm(say("fine"), fail_with=TimeoutError("down"))
+    gateway = LlmGateway(fake, "m", breaker=Breaker(threshold=3, pause=30.0, clock=lambda: now[0]))
+
+    def ask():
+        """One call; out: the answer's text or the reason it failed.
+
+        呼び出し1回。答えの文か、失敗の理由。
+        """
+        try:
+            return gateway.ask(db, "test", "CB-1", "Summarise.", "Order shipped.", Note).parsed.text
+        except LlmUnavailable as failure:
+            return failure.reason
+
+    first_three = [ask() for _ in range(3)]
+    while_open = [ask() for _ in range(5)]
+    sent_during_the_outage = len(fake.asked)
+    now[0] = 31.0
+    failed_probe = ask()
+    refused_after_the_probe = ask()
+    now[0] = 62.0
+    fake.fail_with = None
+    recovered = [ask(), ask()]
+
+    assert first_three == ["The language model did not answer."] * 3
+    assert all("not answering at the moment" in reason for reason in while_open)
+    assert sent_during_the_outage == 3
+    assert failed_probe == "The language model did not answer."
+    assert "not answering at the moment" in refused_after_the_probe
+    assert recovered == ["fine", "fine"]
+    assert len(fake.asked) == 6
+    details = [row[6] for row in calls(db)]
+    assert details.count("paused after repeated failures") == 6 and details.count("TimeoutError") == 4
+
+
+def test_a_refusal_or_a_blocked_text_does_not_open_the_breaker(db):
+    """Only a failure of the provider counts: refusals and blocked prompts leave the model in use.
+
+    数えるのは、プロバイダーの失敗だけ: モデルが断っても、プロンプトが止められても、モデルは使い続ける。
+    """
+    fake = FakeLlm(lambda instructions, content, shape: None)
+    gateway = LlmGateway(fake, "m", breaker=Breaker(threshold=2, pause=30.0))
+
+    for _ in range(4):
+        with pytest.raises(LlmUnavailable):
+            gateway.ask(db, "test", "CB-1", "Summarise.", "Order shipped.", Note)
+    for _ in range(3):
+        with pytest.raises(LlmUnavailable):
+            gateway.ask(db, "test", "CB-1", "Summarise.", "Card 4111 1111 1111 1111.", Note)
+    fake.reply = say("fine")
+
+    assert gateway.ask(db, "test", "CB-1", "Summarise.", "Order shipped.", Note).parsed.text == "fine"
+    assert len(fake.asked) == 5
 
 
 def test_record_of_a_call_never_holds_the_text(db):

@@ -10,7 +10,9 @@ What it does, in this order:
    numbers, contact details, secrets). The text was protected at ingestion; this is the net
    behind it. A hit means nothing is sent, a `leakage_blocked` security event is written, and
    the caller is told the model is unavailable.
-2. The call, with the provider's own timeout and retries.
+2. The call, with the provider's own timeout and retries. A provider that failed several times
+   in a row is not called for a while (`Breaker`): the caller gets the degraded answer at once
+   instead of waiting for one more timeout.
 3. The same check on the answer. A model can invent a card number; such an answer is thrown away.
 4. The record: model, purpose, tokens, seconds, outcome. Never the text.
 
@@ -27,7 +29,9 @@ LLM の窓口: 言語モデルへの呼び出しは、すべて `LlmGateway.ask`
 1. 送る直前の、最後の検査。プロンプトから、機密のデータの形（カード番号、連絡先、シークレット）を探す。
    文章は取り込みのときに保護してある。これは、その後ろの網。見つかったら何も送らず、
    `leakage_blocked` のセキュリティイベントを残し、呼ぶ側には「モデルが使えない」と伝える。
-2. 呼び出し。時間切れとやり直しは、プロバイダーのライブラリのものを使う。
+2. 呼び出し。時間切れとやり直しは、プロバイダーのライブラリのものを使う。何回か続けて失敗した
+   プロバイダーは、しばらく呼ばない（`Breaker`）: 呼ぶ側は、もう1回の時間切れを待たずに、
+   すぐに劣化モードの答えを受け取る。
 3. 答えにも、同じ検査をする。モデルがカード番号を作り出すことはありうる。そういう答えは捨てる。
 4. 記録: モデル、目的、トークン数、秒数、結果。文章は決して残さない。
 
@@ -40,6 +44,7 @@ LLM の窓口: 言語モデルへの呼び出しは、すべて `LlmGateway.ask`
 
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass
 
@@ -69,6 +74,70 @@ class LlmUnavailable(Exception):
         self.reason = reason
 
 
+class Breaker:
+    """Stops calling a provider that keeps failing, so that people are not made to wait for it.
+
+    After `threshold` failed calls in a row the breaker is open: for `pause` seconds every call
+    is refused at once. After the pause one call is let through as a probe (the others are still
+    refused); if it succeeds the breaker closes, if it fails the pause starts again.
+    Example with threshold 3 and pause 30: three timeouts in a row, then for 30 seconds every
+    caller gets the degraded answer immediately instead of waiting for a fourth timeout.
+
+    Only failures of the provider count (no answer, an error). A refusal by the model or a
+    blocked text says nothing about the provider's health.
+
+    失敗が続く相手を呼ぶのをやめる。人を、その相手のために待たせないため。
+
+    `threshold` 回続けて失敗すると、開く: `pause` 秒のあいだ、すべての呼び出しをすぐに断る。
+    そのあと、1回だけ試しに通す（ほかは、まだ断る）。成功すれば閉じ、失敗すれば、また `pause` 秒待つ。
+    例（threshold 3、pause 30）: タイムアウトが3回続いたら、30 秒のあいだ、誰が呼んでも、
+    4回目のタイムアウトを待たずに、すぐに劣化モードの答えになる。
+
+    数えるのは、相手の失敗だけ（答えがない、エラー）。モデルが断った、文章が止められた、は、
+    相手の健康とは関係がない。
+    """
+
+    def __init__(self, threshold: int = 3, pause: float = 30.0, clock=time.monotonic) -> None:
+        """Start closed. `clock` is replaceable for tests.
+
+        閉じた状態で始める。`clock` はテストで差し替える。
+        """
+        self.threshold = threshold
+        self.pause = pause
+        self._clock = clock
+        self._failures = 0
+        self._refuse_until = 0.0
+        self._lock = threading.Lock()
+
+    def allow(self) -> bool:
+        """May this call go to the provider? / この呼び出しを、相手に送ってよいか。"""
+        with self._lock:
+            now = self._clock()
+            if now < self._refuse_until:
+                return False
+            if self._failures >= self.threshold:
+                # The pause is over: this call is the probe; the others wait for its result.
+                # 待ち時間が終わった: この呼び出しが試しの1回。ほかは、その結果を待つ。
+                self._refuse_until = now + self.pause
+            return True
+
+    def succeeded(self) -> None:
+        """The provider answered: close. / 相手が答えた: 閉じる。"""
+        with self._lock:
+            self._failures = 0
+            self._refuse_until = 0.0
+
+    def failed(self) -> None:
+        """The provider did not answer: count, and open at the threshold.
+
+        相手が答えなかった: 数え、しきい値で開く。
+        """
+        with self._lock:
+            self._failures += 1
+            if self._failures >= self.threshold:
+                self._refuse_until = self._clock() + self.pause
+
+
 @dataclass(frozen=True)
 class Answer:
     """A checked answer of the model, and what the call cost.
@@ -89,13 +158,20 @@ class LlmGateway:
     言語モデルへの、ただ1つの出入口。一度作って、すべての呼び出しで使う。
     """
 
-    def __init__(self, client: LlmClient | None, model: str, keep_transcript: bool = False) -> None:
-        """Remember the client (None: no model is configured) and the model name.
+    def __init__(
+        self,
+        client: LlmClient | None,
+        model: str,
+        keep_transcript: bool = False,
+        breaker: Breaker | None = None,
+    ) -> None:
+        """Remember the client (None: no model is configured), the model name and the breaker.
 
-        クライアント（None なら、モデルの設定がない）と、モデルの名前を覚える。
+        クライアント（None なら、モデルの設定がない）、モデルの名前、ブレーカーを覚える。
         """
         self.client = client
         self.model = model
+        self.breaker = breaker or Breaker()
         self.transcript: list[dict] | None = [] if keep_transcript else None
 
     def ask(
@@ -124,16 +200,19 @@ class LlmGateway:
         if self.client is None:
             self._record(connection, purpose, subject_ref, "failed", detail="no model configured")
             raise LlmUnavailable("No language model is configured.")
+        self._check_breaker(connection, purpose, subject_ref)
         started = time.monotonic()
         try:
             generated = self.client.generate(self.model, instructions, content, shape)
         except Exception as error:
             seconds = time.monotonic() - started
+            self.breaker.failed()
             self._record(
                 connection, purpose, subject_ref, "failed", seconds=seconds, detail=type(error).__name__
             )
             logger.warning("language model call failed (%s) for %s", type(error).__name__, subject_ref)
             raise LlmUnavailable("The language model did not answer.") from None
+        self.breaker.succeeded()
         seconds = time.monotonic() - started
         tokens = {"input_tokens": generated.input_tokens, "output_tokens": generated.output_tokens}
         if generated.parsed is None:
@@ -197,16 +276,19 @@ class LlmGateway:
         if self.client is None:
             self._record(connection, purpose, subject_ref, "failed", detail="no model configured")
             raise LlmUnavailable("No language model is configured.")
+        self._check_breaker(connection, purpose, subject_ref)
         started = time.monotonic()
         try:
             turn = self.client.converse(self.model, instructions, items, tools, shape)
         except Exception as error:
             seconds = time.monotonic() - started
+            self.breaker.failed()
             self._record(
                 connection, purpose, subject_ref, "failed", seconds=seconds, detail=type(error).__name__
             )
             logger.warning("language model call failed (%s) for %s", type(error).__name__, subject_ref)
             raise LlmUnavailable("The language model did not answer.") from None
+        self.breaker.succeeded()
         seconds = time.monotonic() - started
         tokens = {"input_tokens": turn.input_tokens, "output_tokens": turn.output_tokens}
         if not turn.calls and turn.parsed is None:
@@ -235,6 +317,16 @@ class LlmGateway:
         detail = "tools: " + ", ".join(call.name for call in turn.calls) if turn.calls else ""
         self._record(connection, purpose, subject_ref, "ok", seconds=seconds, detail=detail, **tokens)
         return turn
+
+    def _check_breaker(self, connection: psycopg.Connection, purpose: str, subject_ref: str) -> None:
+        """Refuse the call at once while the breaker is open; the refusal is recorded like a failure.
+
+        ブレーカーが開いているあいだは、呼び出しをすぐに断る。断ったことは、失敗と同じように記録する。
+        """
+        if self.breaker.allow():
+            return
+        self._record(connection, purpose, subject_ref, "failed", detail="paused after repeated failures")
+        raise LlmUnavailable("The language model is not answering at the moment. It is tried again shortly.")
 
     def _blocked(
         self,
@@ -323,4 +415,5 @@ def build_gateway(settings: Settings, fake: bool = False, keep_transcript: bool 
     if settings.openai_api_key is None:
         return LlmGateway(None, settings.llm_model, keep_transcript)
     client = OpenAIClient(settings.openai_api_key.get_secret_value(), settings.llm_timeout_seconds)
-    return LlmGateway(client, settings.llm_model, keep_transcript)
+    breaker = Breaker(settings.llm_breaker_failures, settings.llm_breaker_pause_seconds)
+    return LlmGateway(client, settings.llm_model, keep_transcript, breaker)
