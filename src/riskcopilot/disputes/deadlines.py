@@ -36,7 +36,7 @@ from riskcopilot.config import Settings
 
 # Disputes this close to their deadline are escalated (policy POL-002; a test compares the two).
 # 期限までの残りがこの時間以内の異議は、エスカレーションする（ポリシー POL-002。テストで比べる）。
-ESCALATION_HOURS = 48
+ESCALATION_HOURS = 24
 BUCKETS = ("overdue", "due_soon", "later")
 
 
