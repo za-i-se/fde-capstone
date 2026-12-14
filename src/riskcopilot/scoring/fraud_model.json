@@ -80,7 +80,7 @@
   ],
   "intercept": -3.158546,
   "thresholds": {
-    "review": 0.15,
+    "review": 0.6,
     "high": 0.9
   },
   "threshold_basis": "400 alerts a day on the training part (assumption A-01)",
