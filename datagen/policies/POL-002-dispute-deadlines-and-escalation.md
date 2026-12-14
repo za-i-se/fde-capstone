@@ -3,7 +3,7 @@ Policy ID: POL-002
 Version: 2.2
 Effective from: 2026-04-01
 Owner: Dispute Operations
-Applies to: Dispute analysts, team leads
+Applies to: Analysts, team leads
 
 ## Purpose
 Card networks close a dispute in the cardholder's favour when the response arrives late. This policy sets how deadlines are tracked and when a dispute is escalated.

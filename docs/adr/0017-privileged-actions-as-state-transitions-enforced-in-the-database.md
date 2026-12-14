@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-14)
 - Requirements: PRIV-01 to PRIV-15, MB-05, SQ-05, OVW-04, OVW-07, NFR-10, NFR-15, NFR-17, NFR-18, SCH-16 to SCH-21, OBS-02
+- Revised (2026-12-14): the two analyst roles named below became one role, `analyst`, and the roles number seven. What is recorded here is as it was built and measured at the time. See [ADR 0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md).
 
 ## Context
 

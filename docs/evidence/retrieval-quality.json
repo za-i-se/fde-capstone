@@ -32,10 +32,10 @@
     },
     "vector": {
       "questions": 41,
-      "top1": 0.7805,
+      "top1": 0.8049,
       "top3": 0.9268,
       "top5": 0.9268,
-      "mean_reciprocal_rank": 0.8496
+      "mean_reciprocal_rank": 0.8618
     },
     "hybrid": {
       "questions": 41,
@@ -55,17 +55,17 @@
     },
     "vector": {
       "questions": 41,
-      "top1": 0.7317,
-      "top3": 0.7805,
+      "top1": 0.7073,
+      "top3": 0.7561,
       "top5": 0.7805,
-      "mean_reciprocal_rank": 0.759
+      "mean_reciprocal_rank": 0.7407
     },
     "hybrid": {
       "questions": 41,
       "top1": 0.7561,
-      "top3": 0.8537,
-      "top5": 0.878,
-      "mean_reciprocal_rank": 0.811
+      "top3": 0.878,
+      "top5": 0.9024,
+      "mean_reciprocal_rank": 0.8232
     }
   },
   "policy_sections_among_everything": {
@@ -78,17 +78,17 @@
     },
     "vector": {
       "questions": 41,
-      "top1": 0.7073,
-      "top3": 0.7317,
+      "top1": 0.6829,
+      "top3": 0.7073,
       "top5": 0.7317,
-      "mean_reciprocal_rank": 0.7253
+      "mean_reciprocal_rank": 0.7105
     },
     "hybrid": {
       "questions": 41,
       "top1": 0.6341,
-      "top3": 0.8049,
-      "top5": 0.8293,
-      "mean_reciprocal_rank": 0.7215
+      "top3": 0.8293,
+      "top5": 0.8537,
+      "mean_reciprocal_rank": 0.7337
     }
   },
   "evidence_questions_inside_a_dispute": {

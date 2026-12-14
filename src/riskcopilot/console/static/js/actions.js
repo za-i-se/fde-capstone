@@ -30,7 +30,7 @@ const PROPOSABLE = {
 };
 
 /**
- * The action types this person may propose. Example: a fraud analyst -> payout_hold and the three blocks.
+ * The action types this person may propose. Example: an analyst -> all four kinds; an approver -> none.
  *
  * この人が提案できる操作の種類。
  */

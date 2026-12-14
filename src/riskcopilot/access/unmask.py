@@ -9,7 +9,7 @@ role, the case and the reason, writes the audit row, and only then hands out the
 The application role cannot read the vault in any other way. So there is no unmask without an
 audit row, and a refused attempt is an audit row too.
 
-Who may (policy POL-009): a level 2 approver, any stored value; a fraud or dispute analyst, the
+Who may (policy POL-009): a level 2 approver, any stored value; an analyst, the
 name, email address or phone number of the customer of a case assigned to them; nobody else.
 A card number, a device fingerprint and an IP address cannot be unmasked by anyone: their clear
 values were never stored.
@@ -23,7 +23,7 @@ log, not into the text of an exception.
 書き、そのあとで初めて、暗号化された値を渡す。アプリ用の役割は、ほかの方法では保管庫を読めない。
 だから、監査ログのないマスクの解除は起きない。断られた試みも、監査ログの行になる。
 
-できる人（ポリシー POL-009）: 承認者レベル2は、保存されている値すべて。不正アナリストと異議アナリストは、
+できる人（ポリシー POL-009）: 承認者レベル2は、保存されている値すべて。アナリストは、
 自分が担当するケースの顧客の、氏名・メールアドレス・電話番号。ほかの人は、できない。
 カード番号、端末の指紋、IP アドレスは、誰にも解除できない: 平文を保存していない。
 

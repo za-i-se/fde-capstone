@@ -1,6 +1,6 @@
 """Case work that needs a role: taking a case, and writing and reading investigation notes.
 
-An investigation note is what a fraud analyst writes down about a case: what links the
+An investigation note is what an analyst writes down about a case: what links the
 customers, what was ruled out, what to watch. Notes are restricted. Only roles that may read them
 get them, whether they ask for the notes of a case or search for words that a note contains.
 
@@ -9,7 +9,7 @@ because a note is indexed for search like any other text.
 
 役割が要るケースの作業: ケースを担当する、調査メモを書く・読む。
 
-調査メモは、不正アナリストがケースについて書き留めるもの: 顧客どうしを結ぶもの、除外したこと、
+調査メモは、アナリストがケースについて書き留めるもの: 顧客どうしを結ぶもの、除外したこと、
 注意して見ること。メモは制限つき。ケースのメモを求めたときも、メモにある言葉で検索したときも、
 読んでよい役割にだけ返る。
 

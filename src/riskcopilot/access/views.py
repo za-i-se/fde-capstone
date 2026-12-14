@@ -454,12 +454,12 @@ def draft_dispute(
     gateway: LlmGateway,
     retriever: Retriever,
 ) -> dict:
-    """Draft the representment of a dispute as a dispute analyst (step 6c does the work).
+    """Draft the representment of a dispute as an analyst (step 6c does the work).
 
     Out: the result with its status ("drafted", "degraded", "insufficient_evidence", "not_found"),
     the letter, the claims that were kept and those that were dropped. The caller commits.
 
-    異議アナリストとして、異議の反論を下書きする（中身は、ステップ 6c）。
+    アナリストとして、異議の反論を下書きする（中身は、ステップ 6c）。
     出力: 結果と、その状態、反論文、残した主張と落とした主張。確定は呼ぶ側。
     """
     access.require(connection, user_id, PROPOSE_REPRESENTMENT, f"dispute:{dispute_id}")

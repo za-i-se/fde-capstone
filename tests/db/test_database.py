@@ -190,3 +190,89 @@ def test_dispute_sent_again_with_a_new_status_is_updated_not_duplicated(connecti
 
     assert store(connection, answered) == "updated"
     assert connection.execute("SELECT status, count(*) OVER () FROM disputes").fetchone() == ("responded", 1)
+
+
+def test_new_version_of_a_policy_replaces_its_text_and_other_documents_are_never_overwritten(connection):
+    """A policy sent again with other text is updated in place; evidence sent again is left as it was.
+
+    The text of a policy changes when the policy is revised. A piece of evidence is a record of
+    what a merchant sent, and a second file under the same ID must not silently replace it.
+
+    本文の違うポリシーがもう一度届いたら、その場で更新する。もう一度届いた証拠は、元のまま残す。
+    ポリシーの本文は、改訂されれば変わる。証拠は、加盟店が送ってきたものの記録で、同じ ID の2つめのファイルが
+    黙って置き換えてはならない。
+    """
+    from riskcopilot.models import Document
+
+    policy = Document(
+        doc_id="policy:POL-900", kind="policy", source_id="POL-900", format="pdf", extraction="pdf",
+        subject="Test policy", body="Version: 1.0\nAnalysts and approvers.",
+    )  # fmt: skip
+    evidence = Document(
+        doc_id="evidence:E-900", kind="evidence", source_id="E-900", format="pdf", extraction="pdf",
+        body="Proof of delivery, signed.",
+    )  # fmt: skip
+    assert (store(connection, policy), store(connection, evidence)) == ("inserted", "inserted")
+
+    revised = policy.model_copy(update={"body": "Version: 2.0\nAnalysts only."})
+    swapped = evidence.model_copy(update={"body": "Another text."})
+
+    assert store(connection, policy) == "duplicate"
+    assert store(connection, revised) == "updated"
+    assert store(connection, swapped) == "duplicate"
+    stored = dict(connection.execute("SELECT doc_id, body FROM documents ORDER BY doc_id").fetchall())
+    assert stored == {"evidence:E-900": "Proof of delivery, signed.", "policy:POL-900": revised.body}
+
+
+def test_migration_0014_turns_both_old_analyst_roles_into_the_one_role(connection):
+    """People who held fraud_analyst, dispute_analyst or both hold `analyst` afterwards, once each.
+
+    The migration is run again on a database that is put back into the state before it: the old
+    check, and three people with the old roles. Every changed role is an audit row, and the old
+    names are refused afterwards. Nothing of this is kept (the transaction is rolled back).
+
+    fraud_analyst、dispute_analyst、または両方を持っていた人は、そのあと `analyst` を1つだけ持つ。
+    migration を、適用前の状態に戻したデータベースで、もう一度動かす: 古い制約と、古い役割を持つ3人。
+    変えた役割は、1つずつ監査ログの行になり、古い名前は、そのあと受け付けられない。
+    ここで行ったことは、残さない（トランザクションを取り消す）。
+    """
+    connection.execute("ALTER TABLE user_roles DROP CONSTRAINT user_roles_role_check")
+    connection.execute("ALTER TABLE user_roles ADD CONSTRAINT user_roles_role_check CHECK (role <> '')")
+    for user_id, roles in (
+        ("u-old-fraud", ["fraud_analyst"]),
+        ("u-old-dispute", ["dispute_analyst"]),
+        ("u-old-both", ["fraud_analyst", "dispute_analyst", "approver_l1"]),
+    ):
+        connection.execute("INSERT INTO users (user_id, display_name) VALUES (%s, %s)", (user_id, user_id))
+        for role in roles:
+            connection.execute(
+                "INSERT INTO user_roles (user_id, role, granted_by) VALUES (%s, %s, 'test')", (user_id, role)
+            )
+
+    connection.execute(
+        (MIGRATIONS / "0014_one_analyst_role.sql").read_text(encoding="utf-8").replace("{app_role}", "x")
+    )
+
+    held = connection.execute(
+        "SELECT user_id, array_agg(role ORDER BY role) FROM user_roles GROUP BY user_id ORDER BY user_id"
+    ).fetchall()
+    renamed = connection.execute(
+        "SELECT resource, detail->>'from' FROM audit_log WHERE action = 'role_renamed' ORDER BY entry_id"
+    ).fetchall()
+    assert held == [
+        ("u-old-both", ["analyst", "approver_l1"]),
+        ("u-old-dispute", ["analyst"]),
+        ("u-old-fraud", ["analyst"]),
+    ]
+    assert renamed == [
+        ("user:u-old-both", "dispute_analyst"),
+        ("user:u-old-both", "fraud_analyst"),
+        ("user:u-old-dispute", "dispute_analyst"),
+        ("user:u-old-fraud", "fraud_analyst"),
+    ]
+    with pytest.raises(psycopg.errors.CheckViolation):
+        connection.execute(
+            "INSERT INTO user_roles (user_id, role, granted_by) VALUES ('u-old-fraud', %s, 'test')",
+            ("fraud_analyst",),
+        )
+    connection.rollback()

@@ -3,13 +3,13 @@ Policy ID: POL-009
 Version: 2.2
 Effective from: 2026-11-01
 Owner: Data Protection Office
-Applies to: Fraud analysts, dispute analysts, approvers
+Applies to: Analysts, approvers
 
 ## Principle
 Masked is the default. A clear value is shown only when a person needs it for a task, has the right to see it, and gives a reason.
 
 ## Who may unmask
-- A fraud analyst or dispute analyst may unmask the contact details of a customer on a case assigned to them.
+- An analyst may unmask the contact details of a customer on a case assigned to them.
 - A level 2 approver may unmask any value that is stored in the token vault: names, contact details, addresses, bank accounts, UPI IDs and wallet IDs.
 - Support agents and merchant users cannot unmask.
 - A card number, a card verification value, a device fingerprint and an IP address cannot be unmasked by anyone, because their clear values are not stored (POL-007).

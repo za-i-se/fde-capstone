@@ -150,7 +150,7 @@
 
 ### 役割と権限の表 — [access/roles.py](../../src/riskcopilot/access/roles.py)
 
-- **何をするか:** 8 つの役割（ポリシー POL-006）と、それぞれができることを、1 つの表にしている。検索がその人に見せてよい範囲も、ここで決まる。
+- **何をするか:** 7 つの役割（ポリシー POL-006）と、それぞれができることを、1 つの表にしている。アナリストの役割は 1 つ（課題文が、アナリストを 1 つの集団として書いているため。[ADR 0024](../adr/0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md)）。検索がその人に見せてよい範囲も、ここで決まる。
 - **大事な決まり:** 役割の名前を見て決める場所は、ここだけ。管理者の役割には、承認の権限が入っていない。
 
 ### 権限の検査 — [access/control.py](../../src/riskcopilot/access/control.py)
@@ -178,7 +178,7 @@
 
 ### 調査メモとケースの担当 — [access/notes.py](../../src/riskcopilot/access/notes.py)
 
-- **何をするか:** 不正アナリストが、ケースにメモを書く。メモは「制限つき」として検索の索引に入り、読んでよい役割にだけ返る。
+- **何をするか:** アナリストが、ケースにメモを書く。メモは「制限つき」として検索の索引に入り、読んでよい役割にだけ返る。
 - **大事な決まり:** 平文の値を含むメモは、受け付けない（トークンと ID で書く）。
 - **関係する判断:** [ADR 0016](../adr/0016-access-checked-in-one-place-append-only-audit-log-gated-unmask.md)
 

@@ -3,7 +3,7 @@ Policy ID: POL-012
 Version: 3.0
 Effective from: 2026-11-01
 Owner: Risk Operations
-Applies to: Fraud analysts
+Applies to: Analysts
 
 ## Purpose
 One group of fraudsters can cause hundreds of alerts at many merchants. Working each alert as a separate case wastes time and hides the pattern. Related alerts are therefore consolidated into one case.

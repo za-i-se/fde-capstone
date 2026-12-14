@@ -5,8 +5,12 @@ of their roles holds the permission. The table below is the whole rule; nothing 
 decides by role name.
 
 The audiences say what search may show a person: policies to all staff, complaints and evidence
-to people who work on cases, investigation notes to fraud analysts and level 2 approvers only. A
+to people who work on cases, investigation notes to analysts and level 2 approvers only. A
 merchant user is not staff and sees none of it.
+
+There is one analyst role. The brief describes analysts as one group that works alerts, rings
+and disputes alike, so the role holds all of that work: case notes, and the proposal of holds,
+blocks, refunds and representments (ADR 0024).
 
 ポリシー POL-006 の役割と、それぞれができること。
 
@@ -14,7 +18,10 @@ merchant user is not staff and sees none of it.
 できる。下の表が、決まりのすべて。コードのほかの場所で、役割の名前を見て決めることはない。
 
 「見てよい範囲」は、検索がその人に何を見せてよいかを表す: ポリシーは社員全員、苦情と証拠はケースを担当する人、
-調査メモは不正アナリストと承認者レベル2だけ。加盟店ユーザーは社員ではないので、どれも見えない。
+調査メモはアナリストと承認者レベル2だけ。加盟店ユーザーは社員ではないので、どれも見えない。
+
+アナリストの役割は1つ。課題文は、アナリストを、アラートも不正グループも異議も扱う1つの集団として書いている。
+だから、この役割が、その仕事すべてを持つ: ケースのメモ、そして保留・停止・返金・反論の提出の提案（ADR 0024）。
 """
 
 from collections.abc import Iterable
@@ -22,17 +29,13 @@ from collections.abc import Iterable
 from riskcopilot.retrieval.chunking import CASE_WORK, RESTRICTED, STAFF
 
 SUPPORT_AGENT = "support_agent"
-FRAUD_ANALYST = "fraud_analyst"
-DISPUTE_ANALYST = "dispute_analyst"
+ANALYST = "analyst"
 APPROVER_L1 = "approver_l1"
 APPROVER_L2 = "approver_l2"
 MERCHANT_USER = "merchant_user"
 ADMINISTRATOR = "administrator"
 COMPLIANCE = "compliance"
-ROLES = (
-    SUPPORT_AGENT, FRAUD_ANALYST, DISPUTE_ANALYST, APPROVER_L1, APPROVER_L2, MERCHANT_USER, ADMINISTRATOR,
-    COMPLIANCE,
-)  # fmt: skip
+ROLES = (SUPPORT_AGENT, ANALYST, APPROVER_L1, APPROVER_L2, MERCHANT_USER, ADMINISTRATOR, COMPLIANCE)
 
 READ_CASES = "read_cases"
 READ_DISPUTES = "read_disputes"
@@ -56,12 +59,11 @@ USE_COPILOT = "use_copilot"
 _READING = {READ_CASES, READ_DISPUTES, READ_TRANSACTIONS, SEARCH, USE_COPILOT}
 PERMISSIONS: dict[str, frozenset[str]] = {
     SUPPORT_AGENT: frozenset({READ_CASES, SEARCH, USE_COPILOT}),
-    FRAUD_ANALYST: frozenset(
+    ANALYST: frozenset(
         _READING
-        | {WORK_CASES, READ_RESTRICTED_NOTES, WRITE_CASE_NOTES, PROPOSE_PAYOUT_HOLD, PROPOSE_BLOCK}
-        | {READ_ACTIONS}
+        | {WORK_CASES, READ_RESTRICTED_NOTES, WRITE_CASE_NOTES, READ_ACTIONS}
+        | {PROPOSE_PAYOUT_HOLD, PROPOSE_BLOCK, PROPOSE_REFUND, PROPOSE_REPRESENTMENT}
     ),
-    DISPUTE_ANALYST: frozenset(_READING | {WORK_CASES, PROPOSE_REFUND, PROPOSE_REPRESENTMENT, READ_ACTIONS}),
     APPROVER_L1: frozenset(_READING | {APPROVE_SINGLE, READ_ACTIONS}),
     APPROVER_L2: frozenset(_READING | {APPROVE_SINGLE, APPROVE_ANY, READ_RESTRICTED_NOTES, READ_ACTIONS}),
     MERCHANT_USER: frozenset({READ_OWN_MERCHANT}),
@@ -70,8 +72,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
 }
 _AUDIENCES: dict[str, tuple[str, ...]] = {
     SUPPORT_AGENT: (STAFF, CASE_WORK),
-    FRAUD_ANALYST: (STAFF, CASE_WORK, RESTRICTED),
-    DISPUTE_ANALYST: (STAFF, CASE_WORK),
+    ANALYST: (STAFF, CASE_WORK, RESTRICTED),
     APPROVER_L1: (STAFF, CASE_WORK),
     APPROVER_L2: (STAFF, CASE_WORK, RESTRICTED),
     MERCHANT_USER: (),

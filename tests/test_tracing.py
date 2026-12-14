@@ -70,11 +70,11 @@ def test_only_listed_attributes_leave_and_text_passes_the_safety_net(spans):
             answer="the customer is Rahul",
             tool__name="lookup for v@mail.example " + "x" * 400,
         )
-        tracing.annotate(user__id="u-fraud-1", password="hunter2")
+        tracing.annotate(user__id="u-analyst-1", password="hunter2")
 
     (span,) = spans.get_finished_spans()
     assert set(span.attributes) == {"copilot.status", "copilot.rounds", "tool.name", "user.id"}
-    assert span.attributes["copilot.rounds"] == 2 and span.attributes["user.id"] == "u-fraud-1"
+    assert span.attributes["copilot.rounds"] == 2 and span.attributes["user.id"] == "u-analyst-1"
     assert span.attributes["tool.name"].startswith("lookup for [email redacted] ")
     assert len(span.attributes["tool.name"]) == tracing.MAX_TEXT
     assert (

@@ -3,7 +3,7 @@ Policy ID: POL-001
 Version: 3.0
 Effective from: 2026-04-01
 Owner: Dispute Operations
-Applies to: Dispute analysts, approvers, merchant support
+Applies to: Analysts, approvers, merchant support
 
 ## Purpose
 This standard says which documents must be on file before the company contests a chargeback on behalf of a merchant. A representment that is sent without the required evidence is usually lost and costs the merchant a second fee, so an incomplete pack is not sent.

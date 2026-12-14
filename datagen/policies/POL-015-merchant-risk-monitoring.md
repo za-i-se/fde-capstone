@@ -3,7 +3,7 @@ Policy ID: POL-015
 Version: 2.4
 Effective from: 2026-06-15
 Owner: Risk Operations
-Applies to: Fraud analysts, merchant support
+Applies to: Analysts, merchant support
 
 ## What is watched
 For every merchant: the refund rate, the chargeback rate, the share of declined payments and the number of complaints.

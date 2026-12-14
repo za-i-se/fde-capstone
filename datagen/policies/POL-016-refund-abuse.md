@@ -3,7 +3,7 @@ Policy ID: POL-016
 Version: 1.1
 Effective from: 2026-05-01
 Owner: Risk Operations
-Applies to: Fraud analysts, dispute analysts
+Applies to: Analysts
 
 ## What refund abuse is
 A customer buys, receives the goods and claims a refund without returning them, and does so repeatedly. It differs from fraud with stolen cards: the customer is genuine and uses their own account and device.

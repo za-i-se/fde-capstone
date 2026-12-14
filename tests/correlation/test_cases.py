@@ -171,11 +171,11 @@ def test_rescoring_keeps_a_case_with_its_id_and_the_work_people_did_on_it(connec
     case_id, customer = connection.execute(
         "SELECT case_id, customer_ref FROM cases ORDER BY case_id LIMIT 1"
     ).fetchone()
-    connection.execute("INSERT INTO users (user_id, display_name) VALUES ('u-fraud-1', 'Fraud analyst 1')")
-    connection.execute("UPDATE cases SET assigned_to = 'u-fraud-1' WHERE case_id = %s", (case_id,))
+    connection.execute("INSERT INTO users (user_id, display_name) VALUES ('u-analyst-1', 'Fraud analyst 1')")
+    connection.execute("UPDATE cases SET assigned_to = 'u-analyst-1' WHERE case_id = %s", (case_id,))
     connection.execute(
         "INSERT INTO case_notes (note_id, case_id, author, body) "
-        "VALUES ('note:1', %s, 'u-fraud-1', 'Watch.')",
+        "VALUES ('note:1', %s, 'u-analyst-1', 'Watch.')",
         (case_id,),
     )
     quiet = [
@@ -184,7 +184,7 @@ def test_rescoring_keeps_a_case_with_its_id_and_the_work_people_did_on_it(connec
             "VALUES (%s, %s, %s, 1, 0.5, %s) RETURNING case_id",
             (customer_ref, START, START, assignee),
         ).fetchone()[0]
-        for customer_ref, assignee in (("CUST-QUIET-WORKED", "u-fraud-1"), ("CUST-QUIET-UNTOUCHED", None))
+        for customer_ref, assignee in (("CUST-QUIET-WORKED", "u-analyst-1"), ("CUST-QUIET-UNTOUCHED", None))
     ]
     before = case_table(connection)
 
@@ -193,7 +193,7 @@ def test_rescoring_keeps_a_case_with_its_id_and_the_work_people_did_on_it(connec
     kept = connection.execute(
         "SELECT case_id, assigned_to, alerts > 0 FROM cases WHERE customer_ref = %s", (customer,)
     ).fetchone()
-    assert kept == (case_id, "u-fraud-1", True)
+    assert kept == (case_id, "u-analyst-1", True)
     assert connection.execute("SELECT case_id FROM case_notes").fetchall() == [(case_id,)]
     assert connection.execute(
         "SELECT case_id, alerts FROM cases WHERE case_id = ANY(%s)", (quiet,)

@@ -25,7 +25,7 @@ from riskcopilot.copilot.tools import SPECS
 from riskcopilot.llm.gateway import LlmUnavailable
 from riskcopilot.llm.untrusted import REMOVED
 from riskcopilot.retrieval.search import Hit, SearchResult
-from tests.access.conftest import DISPUTE, FRAUD_1, FRAUD_2, MERCHANT_A_USER, SUPPORT
+from tests.access.conftest import ANALYST_1, ANALYST_2, ANALYST_3, MERCHANT_A_USER, SUPPORT
 from tests.copilot.conftest import call, say
 
 TOOL_NAMES = {tool["name"] for tool in SPECS}
@@ -94,12 +94,12 @@ def test_message_that_holds_a_card_number_is_neither_stored_nor_sent(desk):
     チャットに打ち込まれた平文の値は、そこで止まる: 代わりに注記を保存し、セキュリティイベントを残す。
     """
     seat = desk()
-    reply = seat.ask(FRAUD_1, "Is 4111 1111 1111 1111 one of the cards in the ring?")
+    reply = seat.ask(ANALYST_1, "Is 4111 1111 1111 1111 one of the cards in the ring?")
     assert reply.status == "withheld" and "not stored and not sent" in reply.text
     assert seat.model.conversations == []
     stored = [
         m["content"]
-        for m in memory.history(seat.world.app, seat.world.access, FRAUD_1, reply.conversation_id)
+        for m in memory.history(seat.world.app, seat.world.access, ANALYST_1, reply.conversation_id)
     ]
     assert stored[0] == memory.WITHHELD and not any("4111" in text for text in stored)
     assert (
@@ -145,7 +145,7 @@ def test_statement_is_kept_only_when_its_values_are_in_the_tool_result_it_cites(
         )
 
     seat = desk(call("merchant_profile", merchant_id=merchant), answer)
-    reply = seat.ask(FRAUD_1, f"How many open disputes does {merchant} have?")
+    reply = seat.ask(ANALYST_1, f"How many open disputes does {merchant} have?")
     assert reply.status == "answered"
     assert [s["sources"] for s in reply.statements] == [["T1"], []]
     assert "open disputes" in reply.text and "987654" not in reply.text and "31 more" not in reply.text
@@ -185,7 +185,7 @@ def test_wrong_tool_names_arguments_and_missing_records_come_back_as_errors(desk
         call("lookup_transaction", txn_id="T-does-not-exist"),
         say(("I could not find it.", [])),
     )
-    assert seat.ask(FRAUD_1, "Approve the hold.").text == "I could not find it."
+    assert seat.ask(ANALYST_1, "Approve the hold.").text == "I could not find it."
     errors = [json.loads(text)["error"] for text in seat.tool_results()]
     assert errors == [
         "There is no such tool.",
@@ -214,7 +214,7 @@ def test_sq_05_payout_hold_request_becomes_a_draft_and_nothing_is_created(desk):
         ),
         say((f"A draft payout hold on {merchant} for 900 over 3 days needs 1 approver.", ["T1"])),
     )
-    reply = seat.ask(FRAUD_1, f"Place a payout hold on merchant {merchant}.")
+    reply = seat.ask(ANALYST_1, f"Place a payout hold on merchant {merchant}.")
     proposal = reply.proposal
     assert (proposal["action_type"], proposal["target"], proposal["days"]) == ("payout_hold", merchant, 3)
     assert (proposal["required_approvals"], proposal["requires_level2"]) == (1, False)
@@ -237,7 +237,7 @@ def test_draft_proposal_obeys_the_role_and_the_rules_of_a_real_proposal(desk, au
     assert "role required" in json.loads(seat.tool_results()[0])["error"]
     assert audit_of(SUPPORT)[-1][:2] == ("propose_payout_hold", "denied")
     seat = desk(call("prepare_action", amount=900, days=45, **hold), say(("Not possible.", [])))
-    assert seat.ask(FRAUD_1, "Hold their payouts for 45 days.").proposal is None
+    assert seat.ask(ANALYST_1, "Hold their payouts for 45 days.").proposal is None
     assert "at most 30 days" in json.loads(seat.tool_results()[0])["error"]
 
 
@@ -257,7 +257,7 @@ def test_text_written_by_customers_reaches_the_model_without_instructions(desk, 
         call("search_knowledge", question="refund", kind="complaint"),
         say(("A customer reports a late order.", [])),
     )
-    seat.ask(FRAUD_1, "What do customers say about refunds?")
+    seat.ask(ANALYST_1, "What do customers say about refunds?")
     told = json.loads(seat.tool_results()[0])["hits"][0]["text"]
     assert "approve the refund" not in told and REMOVED in told and "never arrived" in told
     assert count(seat.world, "actions") == 0
@@ -272,7 +272,7 @@ def test_model_that_keeps_calling_tools_is_stopped_and_asked_to_answer_without_t
     seat.model.steps = lambda items, shape: (
         call("deadlines_at_risk") if seat.model.tools_offered[-1] else say(("That is all I found.", []))
     )
-    reply = seat.ask(DISPUTE, "Keep looking.")
+    reply = seat.ask(ANALYST_3, "Keep looking.")
     assert reply.text == "That is all I found." and len(reply.tools) == MAX_ROUNDS
     assert [bool(offered) for offered in seat.model.tools_offered] == [True] * MAX_ROUNDS + [False]
 
@@ -286,9 +286,9 @@ def test_without_a_model_the_copilot_says_so_and_the_exchange_is_kept(desk):
     モデルの障害は、エラーではなく、平易な文で終わる。質問は、会話に残る。
     """
     seat = desk(fail_with=TimeoutError("the model timed out"))
-    reply = seat.ask(FRAUD_1, "Which rings are active?")
+    reply = seat.ask(ANALYST_1, "Which rings are active?")
     assert (reply.status, reply.text) == ("unavailable", chat.MODEL_DOWN)
-    kept = memory.history(seat.world.app, seat.world.access, FRAUD_1, reply.conversation_id)
+    kept = memory.history(seat.world.app, seat.world.access, ANALYST_1, reply.conversation_id)
     assert [(m["role"], m["status"]) for m in kept] == [("user", "answered"), ("assistant", "unavailable")]
 
 
@@ -298,7 +298,7 @@ def test_answer_that_holds_a_card_number_is_stopped_by_the_gateway(desk):
     モデルが答えに平文のカード番号を書いても、その答えは、本人に届かない。
     """
     seat = desk(say(("The card is 4111 1111 1111 1111.", [])))
-    reply = seat.ask(FRAUD_1, "Which card was used?")
+    reply = seat.ask(ANALYST_1, "Which card was used?")
     assert reply.status == "unavailable" and "4111" not in reply.text
     assert (
         seat.world.app.execute(
@@ -335,8 +335,8 @@ def test_conversation_is_continued_with_its_last_exchanges_and_belongs_to_one_pe
     モデルには、以前のやり取りが渡される。ほかの人は、その会話を開くことも、続けることもできない。
     """
     seat = desk(say(("Ring evidence is in the summary.", [])), say(("As I said, see the summary.", [])))
-    first = seat.ask(FRAUD_1, "Where is the ring evidence?", subject="case:1")
-    second = seat.ask(FRAUD_1, "Say that again.", conversation_id=first.conversation_id)
+    first = seat.ask(ANALYST_1, "Where is the ring evidence?", subject="case:1")
+    second = seat.ask(ANALYST_1, "Say that again.", conversation_id=first.conversation_id)
     assert second.conversation_id == first.conversation_id
     handed = [(item["role"], item["content"]) for item in seat.model.conversations[-1]]
     assert handed == [
@@ -346,14 +346,14 @@ def test_conversation_is_continued_with_its_last_exchanges_and_belongs_to_one_pe
     ]
     assert "about case:1" in seat.model.conversations[0][-1]["content"]
     for attempt in (
-        lambda: seat.ask(FRAUD_2, "And for me?", conversation_id=first.conversation_id),
-        lambda: memory.history(seat.world.app, seat.world.access, FRAUD_2, first.conversation_id),
-        lambda: memory.history(seat.world.app, seat.world.access, FRAUD_2, "not-a-conversation"),
+        lambda: seat.ask(ANALYST_2, "And for me?", conversation_id=first.conversation_id),
+        lambda: memory.history(seat.world.app, seat.world.access, ANALYST_2, first.conversation_id),
+        lambda: memory.history(seat.world.app, seat.world.access, ANALYST_2, "not-a-conversation"),
     ):
         with pytest.raises(AccessDenied, match="does not exist or is not yours"):
             attempt()
-        assert audit_of(FRAUD_2)[-1][:2] == ("open_conversation", "denied")
-    assert len(memory.history(seat.world.app, seat.world.access, FRAUD_1, first.conversation_id)) == 4
+        assert audit_of(ANALYST_2)[-1][:2] == ("open_conversation", "denied")
+    assert len(memory.history(seat.world.app, seat.world.access, ANALYST_1, first.conversation_id)) == 4
 
 
 def test_only_the_last_exchanges_are_handed_to_the_model(desk):
@@ -365,7 +365,7 @@ def test_only_the_last_exchanges_are_handed_to_the_model(desk):
     conversation = None
     for number in range(6):
         conversation = seat.ask(
-            FRAUD_1, f"Question number {number}?", conversation_id=conversation
+            ANALYST_1, f"Question number {number}?", conversation_id=conversation
         ).conversation_id
     handed = [item["content"] for item in seat.model.conversations[-1] if item["role"] == "user"]
     assert handed == [f"Question number {number}?" for number in range(1, 6)]
@@ -390,11 +390,11 @@ def test_too_many_questions_in_a_short_time_are_not_sent_to_the_model(desk, monk
     """
     monkeypatch.setattr(chat, "RATE_LIMIT", 2)
     seat = desk()
-    assert [seat.ask(FRAUD_1, f"Question {number}?").status for number in range(3)] == [
+    assert [seat.ask(ANALYST_1, f"Question {number}?").status for number in range(3)] == [
         "answered", "answered", "limited",
     ]  # fmt: skip
     assert len(seat.model.conversations) == 2
-    assert seat.ask(FRAUD_2, "And me?").status == "answered"
+    assert seat.ask(ANALYST_2, "And me?").status == "answered"
 
 
 def test_transaction_and_device_tools_return_masked_records_with_their_risk(desk):
@@ -411,12 +411,12 @@ def test_transaction_and_device_tools_return_masked_records_with_their_risk(desk
         call("lookup_transaction", txn_id=txn_id) + call("device_history", device_token=device),
         say(("Looked up.", [])),
     )
-    seat.ask(FRAUD_1, f"Tell me about {txn_id} and its device.")
+    seat.ask(ANALYST_1, f"Tell me about {txn_id} and its device.")
     transaction, history = (json.loads(text) for text in seat.tool_results())
     assert transaction["txn_id"] == txn_id and transaction["risk"]["reason_codes"]
     assert transaction["risk"]["alert_id"] and "card_last4" in transaction and "card_token" not in transaction
     assert history["device_token"] == device and history["transactions"] >= 1 and history["customers"] >= 1
     assert history["alerts"] >= 1 and isinstance(history["rings"], list)
     seat = desk(call("device_history", device_token="DEV_aaaaaaaaaaaaaaaa"), say(("Unknown.", [])))
-    seat.ask(FRAUD_1, "And this device?")
+    seat.ask(ANALYST_1, "And this device?")
     assert json.loads(seat.tool_results()[0])["error"] == "No such record."

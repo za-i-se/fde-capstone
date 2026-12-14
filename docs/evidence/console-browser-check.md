@@ -2,6 +2,7 @@
 
 - Date: 2026-12-14. Full dataset, local stack, language model `gpt-6-luna`.
 - How: the API was started with `uv run uvicorn riskcopilot.api.main:app`, and the console was used in a browser as five demo users, one after the other. Each step was read back from the page (its text and elements), not judged by eye alone.
+- Since this check the two analyst roles became one role, `analyst` ([ADR 0024](../adr/0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md)). The steps below name the roles and people as they were on the day; what a "fraud analyst" or a "dispute analyst" did here, an analyst does now. The walk-through is repeated with the new roles before the presentation.
 - This is a check by hand. It is not repeated by CI; the automated tests of the console are in [tests/console/](../../tests/console/).
 
 ## Steps and results

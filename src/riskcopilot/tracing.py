@@ -255,7 +255,7 @@ class Handle:
 def annotate(**attributes: object) -> None:
     """Add allowed attributes to the span that is current (the request a function runs in).
 
-    Example: annotate(user__id="u-fraud-1"). Without a current span this does nothing.
+    Example: annotate(user__id="u-analyst-1"). Without a current span this does nothing.
 
     いま有効なスパン（関数が動いているリクエスト）に、許された属性を足す。
     """

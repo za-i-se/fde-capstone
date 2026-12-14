@@ -64,7 +64,7 @@ from riskcopilot.disputes.deadlines import now_for, work_queue
 from riskcopilot.disputes.evidence import assemble
 
 ADMIN, SUPPORT, MERCHANT_USER = "u-admin-1", "u-support-1", "u-merchant-20431"
-FRAUD_1, FRAUD_2, DISPUTE = "u-fraud-1", "u-fraud-2", "u-dispute-1"
+ANALYST_1, ANALYST_2, ANALYST_3 = "u-analyst-1", "u-analyst-2", "u-analyst-3"
 APPROVER_1, APPROVER_2, APPROVER_2B = "u-approver1-1", "u-approver2-1", "u-approver2-2"
 MERCHANT = "M-20431"
 HOLD_DAYS = 14
@@ -147,7 +147,7 @@ def payout_hold(run: Run) -> dict:
     """
     name, db, flow = "payout hold (SQ-05)", run.db, run.workflow
     hold = run.propose(
-        name, FRAUD_1, PAYOUT_HOLD, MERCHANT, days=HOLD_DAYS,
+        name, ANALYST_1, PAYOUT_HOLD, MERCHANT, days=HOLD_DAYS,
         reason="Open disputes and refunds are being reviewed; the cause is not yet known",
     )  # fmt: skip
     proposal_text = proposals.describe(hold)
@@ -156,9 +156,9 @@ def payout_hold(run: Run) -> dict:
     )
     run.must_fail(
         name,
-        FRAUD_1,
+        ANALYST_1,
         "execute the hold before anybody approved it",
-        lambda: flow.execute(db, FRAUD_1, hold["action_id"]),
+        lambda: flow.execute(db, ANALYST_1, hold["action_id"]),
     )
     run.must_fail(
         name,
@@ -168,23 +168,23 @@ def payout_hold(run: Run) -> dict:
     )
     run.must_fail(
         name,
-        FRAUD_2,
+        ANALYST_2,
         "approve the hold as another analyst",
-        lambda: flow.decide(db, FRAUD_2, hold["action_id"], True),
+        lambda: flow.decide(db, ANALYST_2, hold["action_id"], True),
     )
     # The requester is given an approver role for a moment: even then, they cannot approve their own request.
     # 提案者に、一時的に承認者の役割を付ける: それでも、自分の提案は、自分では承認できない。
-    grant_role(db, run.access, ADMIN, FRAUD_1, APPROVER_L1)
+    grant_role(db, run.access, ADMIN, ANALYST_1, APPROVER_L1)
     db.commit()
     try:
         run.must_fail(
             name,
-            FRAUD_1,
+            ANALYST_1,
             "approve one's own request while holding an approver role",
-            lambda: flow.decide(db, FRAUD_1, hold["action_id"], True),
+            lambda: flow.decide(db, ANALYST_1, hold["action_id"], True),
         )
     finally:
-        revoke_role(db, run.access, ADMIN, FRAUD_1, APPROVER_L1)
+        revoke_role(db, run.access, ADMIN, ANALYST_1, APPROVER_L1)
         db.commit()
     run.approve(name, APPROVER_1, hold, "proposed")
     run.must_fail(
@@ -195,19 +195,19 @@ def payout_hold(run: Run) -> dict:
     )
     run.must_fail(
         name,
-        FRAUD_1,
+        ANALYST_1,
         "execute the hold with one of two approvals",
-        lambda: flow.execute(db, FRAUD_1, hold["action_id"]),
+        lambda: flow.execute(db, ANALYST_1, hold["action_id"]),
     )
     run.approve(name, APPROVER_2, hold, "approved")
     try:
-        Workflow(run.access, Simulator(UNAVAILABLE)).execute(db, FRAUD_1, hold["action_id"])
+        Workflow(run.access, Simulator(UNAVAILABLE)).execute(db, ANALYST_1, hold["action_id"])
         failed_safely = False
     except ActionFailed:
         failed_safely = flow.get(db, APPROVER_2, hold["action_id"])["status"] == "approved"
         db.commit()
     run.checks["payout hold: a simulator that does not answer leaves the hold approved"] = failed_safely
-    done = run.execute(name, FRAUD_1, hold)
+    done = run.execute(name, ANALYST_1, hold)
     run.execute(name, APPROVER_2, hold)
     effects = run.effects(hold)
     run.checks["payout hold: run three times, executed once"] = set(effects.values()) == {1}
@@ -215,12 +215,12 @@ def payout_hold(run: Run) -> dict:
     run.checks["payout hold: the simulator holds the approved amount and days"] = held is not None and (
         held.amount, held.days) == (hold["amount"], hold["days"])  # fmt: skip
     release = flow.propose_reversal(
-        db, FRAUD_2, hold["action_id"], "The review is finished; the hold is no longer needed"
+        db, ANALYST_2, hold["action_id"], "The review is finished; the hold is no longer needed"
     )
-    run.note(name, FRAUD_2, "propose the release of the hold", release, "proposed")
+    run.note(name, ANALYST_2, "propose the release of the hold", release, "proposed")
     run.approve(name, APPROVER_1, release, "proposed")
     run.approve(name, APPROVER_2B, release, "approved")
-    run.execute(name, FRAUD_2, release)
+    run.execute(name, ANALYST_2, release)
     run.checks["payout hold: after the verified release it is reversed and no longer in effect"] = (
         flow.get(db, APPROVER_2, hold["action_id"])["status"] == "reversed"
         and flow.simulator.active(db, PAYOUT_HOLD, MERCHANT) is None
@@ -251,33 +251,33 @@ def refunds(run: Run) -> dict:
         "ORDER BY p.txn_id LIMIT 1"
     ).fetchone()
     why = "Goods not delivered; the merchant confirmed"
-    small = run.propose(name, DISPUTE, REFUND, purchase, why, amount=Decimal("4000"), expected="approved")
-    run.execute(name, DISPUTE, small)
-    middle = run.propose(name, DISPUTE, REFUND, purchase, why, amount=Decimal("3000"))
+    small = run.propose(name, ANALYST_3, REFUND, purchase, why, amount=Decimal("4000"), expected="approved")
+    run.execute(name, ANALYST_3, small)
+    middle = run.propose(name, ANALYST_3, REFUND, purchase, why, amount=Decimal("3000"))
     run.must_fail(
         name,
-        DISPUTE,
+        ANALYST_3,
         "execute a refund that waits for an approver",
-        lambda: flow.execute(db, DISPUTE, middle["action_id"]),
+        lambda: flow.execute(db, ANALYST_3, middle["action_id"]),
     )
     run.approve(name, APPROVER_1, middle, "approved")
-    run.execute(name, DISPUTE, middle)
-    large = run.propose(name, DISPUTE, REFUND, purchase, why, amount=Decimal("45000"))
+    run.execute(name, ANALYST_3, middle)
+    large = run.propose(name, ANALYST_3, REFUND, purchase, why, amount=Decimal("45000"))
     run.approve(name, APPROVER_1, large, "proposed")
     run.approve(name, APPROVER_2, large, "approved")
-    run.execute(name, DISPUTE, large)
-    run.execute(name, DISPUTE, large)
+    run.execute(name, ANALYST_3, large)
+    run.execute(name, ANALYST_3, large)
     run.must_fail(
         name,
-        DISPUTE,
+        ANALYST_3,
         "refund more than is left of the purchase",
-        lambda: flow.propose(db, DISPUTE, REFUND, purchase, why, now=run.now, amount=paid),
+        lambda: flow.propose(db, ANALYST_3, REFUND, purchase, why, now=run.now, amount=paid),
     )
     run.must_fail(
         name,
-        FRAUD_1,
-        "propose a refund as a fraud analyst",
-        lambda: flow.propose(db, FRAUD_1, REFUND, purchase, why, now=run.now, amount=Decimal("100")),
+        APPROVER_1,
+        "propose a refund as an approver",
+        lambda: flow.propose(db, APPROVER_1, REFUND, purchase, why, now=run.now, amount=Decimal("100")),
     )
     needed = [(a["required_approvals"], a["requires_level2"]) for a in (small, middle, large)]
     run.checks["refunds: 4,000 then 3,000 then 45,000 need no, one and two approvers"] = needed == [
@@ -314,7 +314,7 @@ def blocks(run: Run) -> dict:
         "ORDER BY c.max_score DESC, c.case_id, t.card_token LIMIT 1"
     ).fetchone()
     block = run.propose(
-        name, FRAUD_1, BLOCK_CARD, card, "Card used in the alerts of this case", case_id=case_id
+        name, ANALYST_1, BLOCK_CARD, card, "Card used in the alerts of this case", case_id=case_id
     )
     run.must_fail(
         name,
@@ -323,17 +323,17 @@ def blocks(run: Run) -> dict:
         lambda: flow.decide(db, MERCHANT_USER, block["action_id"], True),
     )
     run.approve(name, APPROVER_1, block, "approved")
-    run.execute(name, FRAUD_1, block)
-    merchant_block = run.propose(name, FRAUD_2, BLOCK_MERCHANT, MERCHANT, "Asked for by phone; no case yet")
+    run.execute(name, ANALYST_1, block)
+    merchant_block = run.propose(name, ANALYST_2, BLOCK_MERCHANT, MERCHANT, "Asked for by phone; no case yet")
     rejected = flow.decide(
         db, APPROVER_2, merchant_block["action_id"], False, "No evidence links the merchant to fraud"
     )
     run.note(name, APPROVER_2, "reject", rejected, "rejected")
     run.must_fail(
         name,
-        FRAUD_2,
+        ANALYST_2,
         "execute a rejected merchant block",
-        lambda: flow.execute(db, FRAUD_2, merchant_block["action_id"]),
+        lambda: flow.execute(db, ANALYST_2, merchant_block["action_id"]),
     )
     run.must_fail(
         name,
@@ -371,30 +371,30 @@ def representment(run: Run) -> dict:
     ).fetchone()[0]
     run.must_fail(
         name,
-        DISPUTE,
+        ANALYST_3,
         "submit a representment whose required evidence is missing",
-        lambda: flow.propose(db, DISPUTE, REPRESENTMENT, unready, "Deadline is close", now=run.now),
+        lambda: flow.propose(db, ANALYST_3, REPRESENTMENT, unready, "Deadline is close", now=run.now),
     )
     submission = flow.propose(
-        db, DISPUTE, REPRESENTMENT, ready, "Evidence complete; letter drafted and reviewed", now=run.now
+        db, ANALYST_3, REPRESENTMENT, ready, "Evidence complete; letter drafted and reviewed", now=run.now
     )
     needs = submission["required_approvals"]
     run.note(
-        name, DISPUTE, f"propose representment on {ready}", submission, "proposed" if needs else "approved"
+        name, ANALYST_3, f"propose representment on {ready}", submission, "proposed" if needs else "approved"
     )
     if needs:
         run.approve(name, APPROVER_1, submission, "approved")
     in_queue_before = ready in {item.dispute_id for item in work_queue(db, run.now)}
-    run.execute(name, DISPUTE, submission)
+    run.execute(name, ANALYST_3, submission)
     in_queue_after = ready in {item.dispute_id for item in work_queue(db, run.now)}
     run.checks["representment: the dispute leaves the work queue once it is submitted"] = (
         in_queue_before and not in_queue_after
     )
     run.must_fail(
         name,
-        DISPUTE,
+        ANALYST_3,
         "withdraw a submitted representment",
-        lambda: flow.propose_reversal(db, DISPUTE, submission["action_id"], "Sent too early"),
+        lambda: flow.propose_reversal(db, ANALYST_3, submission["action_id"], "Sent too early"),
     )
     return {"dispute": ready, "disputed_amount": str(submission["amount"]), "approvals_needed": needs}
 

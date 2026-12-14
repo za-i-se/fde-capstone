@@ -15,9 +15,9 @@ from riskcopilot.retrieval.indexer import sync_chunks
 
 ADMIN = "u-admin-1"
 SUPPORT = "u-support-1"
-FRAUD_1 = "u-fraud-1"
-FRAUD_2 = "u-fraud-2"
-DISPUTE = "u-dispute-1"
+ANALYST_1 = "u-analyst-1"
+ANALYST_2 = "u-analyst-2"
+ANALYST_3 = "u-analyst-3"
 APPROVER_1 = "u-approver1-1"
 APPROVER_2 = "u-approver2-1"
 COMPLIANCE = "u-compliance-1"

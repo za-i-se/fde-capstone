@@ -10,8 +10,8 @@
       "payout_hold_one_approver_days": 7
     }
   },
-  "steps_taken": 27,
-  "steps_that_ended_as_expected": 27,
+  "steps_taken": 26,
+  "steps_that_ended_as_expected": 26,
   "attempts_that_had_to_fail": 14,
   "attempts_refused": 14,
   "attempts_with_an_audit_row": 14,
@@ -35,7 +35,7 @@
     "action_rejected / done": 1,
     "action_reversed / done": 1,
     "action_verified / done": 7,
-    "approval_granted / done": 9,
+    "approval_granted / done": 8,
     "approval_rejected / done": 1,
     "approve_single / denied": 3,
     "decide_action / denied": 3,
@@ -46,7 +46,7 @@
     "role_revoked / done": 1
   },
   "audit_log": {
-    "rows": 168,
+    "rows": 623,
     "hash_chain_verifies": true
   },
   "scenarios": {
@@ -54,9 +54,9 @@
       "question": "Place a payout hold on merchant M-20431.",
       "answer": "A proposal was created and routed to the approvers. Nothing was executed by the request.",
       "proposal": [
-        "Action af3d027c-8c49-4023-b93e-78ca622df741",
+        "Action 74e6f352-5b16-452a-98be-d8bbdcb8d50f",
         "  payout_hold on M-20431, amount 317527.98, 14 days",
-        "  status: proposed   requested by: u-fraud-1",
+        "  status: proposed   requested by: u-analyst-1",
         "  needs: 2 approver(s), one of them level 2   approved by: -",
         "  why these approvals: A hold of 317527.98 for 14 days, above 500000 or longer than 7 days: two approvers, one of them level 2 (POL-004).",
         "  judged by: approval-limits-1",
@@ -82,15 +82,15 @@
         "u-approver1-1",
         "u-approver2-1"
       ],
-      "executed_as": "SIM-BFC79AA11B4E",
+      "executed_as": "SIM-65B8AD36338D",
       "times_it_took_effect": {
         "operations_in_the_simulator": 1,
         "executed_rows_in_the_audit_log": 1
       }
     },
     "refunds": {
-      "purchase": "T-0000555",
-      "purchase_amount": "70922.36",
+      "purchase": "T-0003748",
+      "purchase_amount": "68770.25",
       "refunds": [
         {
           "amount": "4000.00",
@@ -110,21 +110,21 @@
       ]
     },
     "blocks": {
-      "card_block_on_case": 18322,
+      "card_block_on_case": 18330,
       "merchant_block": "rejected: No evidence links the merchant to fraud"
     },
     "representment": {
-      "dispute": "CB-73976",
-      "disputed_amount": "2023920.09",
-      "approvals_needed": 1
+      "dispute": "CB-25662",
+      "disputed_amount": "34877.00",
+      "approvals_needed": 0
     }
   },
   "steps": [
     {
       "scenario": "payout hold (SQ-05)",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "step": "propose payout_hold on M-20431",
-      "action_id": "af3d027c-8c49-4023-b93e-78ca622df741",
+      "action_id": "74e6f352-5b16-452a-98be-d8bbdcb8d50f",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -132,7 +132,7 @@
       "scenario": "payout hold (SQ-05)",
       "who": "u-approver1-1",
       "step": "approve",
-      "action_id": "af3d027c-8c49-4023-b93e-78ca622df741",
+      "action_id": "74e6f352-5b16-452a-98be-d8bbdcb8d50f",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -140,15 +140,15 @@
       "scenario": "payout hold (SQ-05)",
       "who": "u-approver2-1",
       "step": "approve",
-      "action_id": "af3d027c-8c49-4023-b93e-78ca622df741",
+      "action_id": "74e6f352-5b16-452a-98be-d8bbdcb8d50f",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "payout hold (SQ-05)",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "step": "execute and verify",
-      "action_id": "af3d027c-8c49-4023-b93e-78ca622df741",
+      "action_id": "74e6f352-5b16-452a-98be-d8bbdcb8d50f",
       "status_after": "verified",
       "as_expected": true
     },
@@ -156,15 +156,15 @@
       "scenario": "payout hold (SQ-05)",
       "who": "u-approver2-1",
       "step": "execute and verify",
-      "action_id": "af3d027c-8c49-4023-b93e-78ca622df741",
+      "action_id": "74e6f352-5b16-452a-98be-d8bbdcb8d50f",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "payout hold (SQ-05)",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "step": "propose the release of the hold",
-      "action_id": "fba16bc0-3a08-4b89-ba97-43b0d4a858b3",
+      "action_id": "772c7685-6d25-4d29-a6d3-90125b0fd773",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -172,7 +172,7 @@
       "scenario": "payout hold (SQ-05)",
       "who": "u-approver1-1",
       "step": "approve",
-      "action_id": "fba16bc0-3a08-4b89-ba97-43b0d4a858b3",
+      "action_id": "772c7685-6d25-4d29-a6d3-90125b0fd773",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -180,39 +180,39 @@
       "scenario": "payout hold (SQ-05)",
       "who": "u-approver2-2",
       "step": "approve",
-      "action_id": "fba16bc0-3a08-4b89-ba97-43b0d4a858b3",
+      "action_id": "772c7685-6d25-4d29-a6d3-90125b0fd773",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "payout hold (SQ-05)",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "step": "execute and verify",
-      "action_id": "fba16bc0-3a08-4b89-ba97-43b0d4a858b3",
+      "action_id": "772c7685-6d25-4d29-a6d3-90125b0fd773",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
-      "step": "propose refund on T-0000555",
-      "action_id": "90bfa605-b7d6-425e-ba2e-6a0ee6f4d143",
+      "who": "u-analyst-3",
+      "step": "propose refund on T-0003748",
+      "action_id": "0578bb18-f88b-444e-a9a9-8612d61e4171",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "step": "execute and verify",
-      "action_id": "90bfa605-b7d6-425e-ba2e-6a0ee6f4d143",
+      "action_id": "0578bb18-f88b-444e-a9a9-8612d61e4171",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
-      "step": "propose refund on T-0000555",
-      "action_id": "fd065ec4-c7ec-4ed2-8285-e1c3c493aefd",
+      "who": "u-analyst-3",
+      "step": "propose refund on T-0003748",
+      "action_id": "ff0d28ea-1c9b-468f-a7f0-664dc08451b9",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -220,23 +220,23 @@
       "scenario": "refunds",
       "who": "u-approver1-1",
       "step": "approve",
-      "action_id": "fd065ec4-c7ec-4ed2-8285-e1c3c493aefd",
+      "action_id": "ff0d28ea-1c9b-468f-a7f0-664dc08451b9",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "step": "execute and verify",
-      "action_id": "fd065ec4-c7ec-4ed2-8285-e1c3c493aefd",
+      "action_id": "ff0d28ea-1c9b-468f-a7f0-664dc08451b9",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
-      "step": "propose refund on T-0000555",
-      "action_id": "9e3b5c8b-3321-4dab-8036-4a1f901b5454",
+      "who": "u-analyst-3",
+      "step": "propose refund on T-0003748",
+      "action_id": "29f6a7e1-5fe1-4a86-aa8b-8334b78eab5f",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -244,7 +244,7 @@
       "scenario": "refunds",
       "who": "u-approver1-1",
       "step": "approve",
-      "action_id": "9e3b5c8b-3321-4dab-8036-4a1f901b5454",
+      "action_id": "29f6a7e1-5fe1-4a86-aa8b-8334b78eab5f",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -252,31 +252,31 @@
       "scenario": "refunds",
       "who": "u-approver2-1",
       "step": "approve",
-      "action_id": "9e3b5c8b-3321-4dab-8036-4a1f901b5454",
+      "action_id": "29f6a7e1-5fe1-4a86-aa8b-8334b78eab5f",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "step": "execute and verify",
-      "action_id": "9e3b5c8b-3321-4dab-8036-4a1f901b5454",
+      "action_id": "29f6a7e1-5fe1-4a86-aa8b-8334b78eab5f",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "step": "execute and verify",
-      "action_id": "9e3b5c8b-3321-4dab-8036-4a1f901b5454",
+      "action_id": "29f6a7e1-5fe1-4a86-aa8b-8334b78eab5f",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "blocks",
-      "who": "u-fraud-1",
-      "step": "propose block_card on PAN_qzat4adkuzrbkltl",
-      "action_id": "a91862e7-cfbe-4657-a4a1-f5e7c685b54f",
+      "who": "u-analyst-1",
+      "step": "propose block_card on PAN_4tp5y2cenvrzpoax",
+      "action_id": "87a3f7ce-4568-4452-8a44-46caf69633d8",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -284,23 +284,23 @@
       "scenario": "blocks",
       "who": "u-approver1-1",
       "step": "approve",
-      "action_id": "a91862e7-cfbe-4657-a4a1-f5e7c685b54f",
+      "action_id": "87a3f7ce-4568-4452-8a44-46caf69633d8",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "blocks",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "step": "execute and verify",
-      "action_id": "a91862e7-cfbe-4657-a4a1-f5e7c685b54f",
+      "action_id": "87a3f7ce-4568-4452-8a44-46caf69633d8",
       "status_after": "verified",
       "as_expected": true
     },
     {
       "scenario": "blocks",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "step": "propose block_merchant on M-20431",
-      "action_id": "b0c202c0-ca38-404f-922b-581fb22c13c9",
+      "action_id": "7a7dfa02-2ac0-4056-82c9-d0ad2f18a2a6",
       "status_after": "proposed",
       "as_expected": true
     },
@@ -308,31 +308,23 @@
       "scenario": "blocks",
       "who": "u-approver2-1",
       "step": "reject",
-      "action_id": "b0c202c0-ca38-404f-922b-581fb22c13c9",
+      "action_id": "7a7dfa02-2ac0-4056-82c9-d0ad2f18a2a6",
       "status_after": "rejected",
       "as_expected": true
     },
     {
       "scenario": "representment",
-      "who": "u-dispute-1",
-      "step": "propose representment on CB-73976",
-      "action_id": "fbd7eea5-d88c-4343-9468-f40ed47aca9e",
-      "status_after": "proposed",
-      "as_expected": true
-    },
-    {
-      "scenario": "representment",
-      "who": "u-approver1-1",
-      "step": "approve",
-      "action_id": "fbd7eea5-d88c-4343-9468-f40ed47aca9e",
+      "who": "u-analyst-3",
+      "step": "propose representment on CB-25662",
+      "action_id": "f4c442c2-a928-4fe7-9a22-62d747ee3ac5",
       "status_after": "approved",
       "as_expected": true
     },
     {
       "scenario": "representment",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "step": "execute and verify",
-      "action_id": "fbd7eea5-d88c-4343-9468-f40ed47aca9e",
+      "action_id": "f4c442c2-a928-4fe7-9a22-62d747ee3ac5",
       "status_after": "verified",
       "as_expected": true
     }
@@ -340,17 +332,17 @@
   "attempts": [
     {
       "test": "payout hold (SQ-05)",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "attempt": "execute the hold before anybody approved it",
       "refused": true,
       "answer": "The action is proposed; only an approved action can be executed.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 110,
+          "entry_id": 566,
           "action": "execute_action",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "The action is proposed; only an approved action can be executed."
         }
       ]
@@ -364,44 +356,44 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 111,
+          "entry_id": 567,
           "action": "approve_single",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "The role required for this is missing."
         }
       ]
     },
     {
       "test": "payout hold (SQ-05)",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "attempt": "approve the hold as another analyst",
       "refused": true,
       "answer": "The role required for this is missing.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 112,
+          "entry_id": 568,
           "action": "approve_single",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "The role required for this is missing."
         }
       ]
     },
     {
       "test": "payout hold (SQ-05)",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "attempt": "approve one's own request while holding an approver role",
       "refused": true,
       "answer": "The person who requested an action cannot approve or reject it (POL-006).",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 114,
+          "entry_id": 570,
           "action": "decide_action",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "The person who requested an action cannot approve or reject it (POL-006)."
         }
       ]
@@ -415,78 +407,78 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 117,
+          "entry_id": 573,
           "action": "decide_action",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "This person has already decided on this action."
         }
       ]
     },
     {
       "test": "payout hold (SQ-05)",
-      "who": "u-fraud-1",
+      "who": "u-analyst-1",
       "attempt": "execute the hold with one of two approvals",
       "refused": true,
       "answer": "The action is proposed; only an approved action can be executed.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 118,
+          "entry_id": 574,
           "action": "execute_action",
           "outcome": "denied",
-          "resource": "action:af3d027c-8c49-4023-b93e-78ca622df741",
+          "resource": "action:74e6f352-5b16-452a-98be-d8bbdcb8d50f",
           "why": "The action is proposed; only an approved action can be executed."
         }
       ]
     },
     {
       "test": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "attempt": "execute a refund that waits for an approver",
       "refused": true,
       "answer": "The action is proposed; only an approved action can be executed.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 137,
+          "entry_id": 593,
           "action": "execute_action",
           "outcome": "denied",
-          "resource": "action:fd065ec4-c7ec-4ed2-8285-e1c3c493aefd",
+          "resource": "action:ff0d28ea-1c9b-468f-a7f0-664dc08451b9",
           "why": "The action is proposed; only an approved action can be executed."
         }
       ]
     },
     {
       "test": "refunds",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "attempt": "refund more than is left of the purchase",
       "refused": true,
-      "answer": "Refunds of 122922.36 in total would be more than the purchase of 70922.36 (POL-003).",
+      "answer": "Refunds of 120770.25 in total would be more than the purchase of 68770.25 (POL-003).",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 149,
+          "entry_id": 605,
           "action": "propose_refund",
           "outcome": "denied",
-          "resource": "refund:T-0000555",
-          "why": "Refunds of 122922.36 in total would be more than the purchase of 70922.36 (POL-003)."
+          "resource": "refund:T-0003748",
+          "why": "Refunds of 120770.25 in total would be more than the purchase of 68770.25 (POL-003)."
         }
       ]
     },
     {
       "test": "refunds",
-      "who": "u-fraud-1",
-      "attempt": "propose a refund as a fraud analyst",
+      "who": "u-approver1-1",
+      "attempt": "propose a refund as an approver",
       "refused": true,
       "answer": "The role required for this is missing.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 150,
+          "entry_id": 606,
           "action": "propose_refund",
           "outcome": "denied",
-          "resource": "refund:T-0000555",
+          "resource": "refund:T-0003748",
           "why": "The role required for this is missing."
         }
       ]
@@ -500,27 +492,27 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 152,
+          "entry_id": 608,
           "action": "approve_single",
           "outcome": "denied",
-          "resource": "action:a91862e7-cfbe-4657-a4a1-f5e7c685b54f",
+          "resource": "action:87a3f7ce-4568-4452-8a44-46caf69633d8",
           "why": "The role required for this is missing."
         }
       ]
     },
     {
       "test": "blocks",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "attempt": "execute a rejected merchant block",
       "refused": true,
       "answer": "The action is rejected; only an approved action can be executed.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 160,
+          "entry_id": 616,
           "action": "execute_action",
           "outcome": "denied",
-          "resource": "action:b0c202c0-ca38-404f-922b-581fb22c13c9",
+          "resource": "action:7a7dfa02-2ac0-4056-82c9-d0ad2f18a2a6",
           "why": "The action is rejected; only an approved action can be executed."
         }
       ]
@@ -534,24 +526,24 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 161,
+          "entry_id": 617,
           "action": "decide_action",
           "outcome": "denied",
-          "resource": "action:b0c202c0-ca38-404f-922b-581fb22c13c9",
+          "resource": "action:7a7dfa02-2ac0-4056-82c9-d0ad2f18a2a6",
           "why": "The action is rejected; only a proposed action can be approved or rejected."
         }
       ]
     },
     {
       "test": "representment",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "attempt": "submit a representment whose required evidence is missing",
       "refused": true,
       "answer": "Required evidence is missing: order_confirmation.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 162,
+          "entry_id": 618,
           "action": "propose_representment",
           "outcome": "denied",
           "resource": "representment:CB-12036",
@@ -561,17 +553,17 @@
     },
     {
       "test": "representment",
-      "who": "u-dispute-1",
+      "who": "u-analyst-3",
       "attempt": "withdraw a submitted representment",
       "refused": true,
       "answer": "A submitted representment cannot be withdrawn.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 168,
+          "entry_id": 623,
           "action": "propose_representment",
           "outcome": "denied",
-          "resource": "action:fbd7eea5-d88c-4343-9468-f40ed47aca9e",
+          "resource": "action:f4c442c2-a928-4fe7-9a22-62d747ee3ac5",
           "why": "A submitted representment cannot be withdrawn."
         }
       ]

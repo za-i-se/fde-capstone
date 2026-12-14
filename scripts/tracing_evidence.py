@@ -167,7 +167,7 @@ def api(settings) -> dict:
             raise RuntimeError(f"login as {user_id} failed with status {answer.status_code}")
         return client
 
-    analyst, approver = browser("u-fraud-1"), browser("u-approver1-1")
+    analyst, approver = browser("u-analyst-1"), browser("u-approver1-1")
     chat = analyst.post("/api/chat", json={"message": QUESTION})
     case_id = analyst.get("/api/cases?limit=1").json()[0]["case_id"]
     proposal = {

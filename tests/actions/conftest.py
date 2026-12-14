@@ -17,16 +17,16 @@ from decimal import Decimal
 import psycopg
 import pytest
 
-from riskcopilot.access.roles import APPROVER_L1, APPROVER_L2, FRAUD_ANALYST
+from riskcopilot.access.roles import ANALYST, APPROVER_L1, APPROVER_L2
 from riskcopilot.access.users import create_user, grant_role
 from riskcopilot.actions.simulator import Simulator
 from riskcopilot.actions.workflow import Workflow
 from riskcopilot.disputes.evidence import assemble
 from tests.access.conftest import ADMIN, World, audit_of, db, world  # noqa: F401
 
-# A fraud analyst who is also a level 2 approver, and a second level 1 approver.
+# An analyst who is also a level 2 approver, and a second level 1 approver.
 # 承認者レベル2でもある不正アナリストと、2人目の承認者レベル1。
-ANALYST_AND_APPROVER = "u-test-fraud-approver"
+ANALYST_AND_APPROVER = "u-test-analyst-approver"
 APPROVER_1B = "u-test-approver1-b"
 
 
@@ -57,8 +57,8 @@ def stage(world):  # noqa: F811
     取り込んだデータに、人を2人足し、操作の種類ごとに対象の記録を選んだもの。
     """
     owner, app = world.owner, world.app
-    create_user(app, world.access, ADMIN, ANALYST_AND_APPROVER, "Fraud analyst and approver")
-    grant_role(app, world.access, ADMIN, ANALYST_AND_APPROVER, FRAUD_ANALYST)
+    create_user(app, world.access, ADMIN, ANALYST_AND_APPROVER, "Analyst and approver")
+    grant_role(app, world.access, ADMIN, ANALYST_AND_APPROVER, ANALYST)
     grant_role(app, world.access, ADMIN, ANALYST_AND_APPROVER, APPROVER_L2)
     create_user(app, world.access, ADMIN, APPROVER_1B, "Approver level 1 (second)")
     grant_role(app, world.access, ADMIN, APPROVER_1B, APPROVER_L1)

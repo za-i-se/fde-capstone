@@ -18,9 +18,9 @@ from datagen.policies import POLICY_VALUES
 from riskcopilot.access import audit, notes, scoped, unmask
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.access.roles import (
+    ANALYST,
     APPROVE_ANY,
     APPROVER_L1,
-    FRAUD_ANALYST,
     PERMISSIONS,
     PROPOSE_PAYOUT_HOLD,
     READ_DISPUTES,
@@ -38,12 +38,12 @@ from riskcopilot.retrieval.chunking import CASE_WORK, RESTRICTED, STAFF
 from riskcopilot.retrieval.search import Retriever
 from tests.access.conftest import (
     ADMIN,
+    ANALYST_1,
+    ANALYST_2,
+    ANALYST_3,
     APPROVER_1,
     APPROVER_2,
     COMPLIANCE,
-    DISPUTE,
-    FRAUD_1,
-    FRAUD_2,
     MERCHANT_A_USER,
     SUPPORT,
 )
@@ -55,24 +55,29 @@ KEYWORDS = Retriever(None, None)
 
 
 def test_every_role_has_permissions_and_only_approvers_approve():
-    """All eight roles are defined; an administrator and an analyst hold no approval right.
+    """All seven roles are defined; an administrator and an analyst hold no approval right.
 
-    8つの役割がすべて定義されている。管理者とアナリストは、承認の権限を持たない。
+    The one analyst role proposes all four kinds of action and approves none.
+
+    7つの役割がすべて定義されている。管理者とアナリストは、承認の権限を持たない。
+    1つのアナリストの役割が、4種類の操作すべてを提案でき、どれも承認できない。
     """
-    assert set(PERMISSIONS) == set(ROLES) and len(ROLES) == 8
+    assert set(PERMISSIONS) == set(ROLES) and len(ROLES) == 7
     approving = {role for role in ROLES if {"approve_single", APPROVE_ANY} & PERMISSIONS[role]}
     assert approving == {"approver_l1", "approver_l2"}
-    assert PROPOSE_PAYOUT_HOLD in permissions_of({FRAUD_ANALYST})
+    proposing = {name for name in permissions_of({ANALYST}) if name.startswith("propose")}
+    assert proposing == {PROPOSE_PAYOUT_HOLD, "propose_block", "propose_refund", "propose_representment"}
     assert not any(name.startswith(("propose", "approve")) for name in PERMISSIONS["support_agent"])
 
 
 def test_search_audience_follows_the_role():
-    """Notes are for fraud analysts and level 2 approvers; a merchant user sees nothing internal.
+    """Notes are for analysts and level 2 approvers; a merchant user sees nothing internal.
 
-    調査メモは、不正アナリストと承認者レベル2のもの。加盟店ユーザーには、社内のものは何も見えない。
+    調査メモは、アナリストと承認者レベル2のもの。加盟店ユーザーには、社内のものは何も見えない。
     """
     assert audiences_for({"support_agent"}) == (STAFF, CASE_WORK)
-    assert audiences_for({"fraud_analyst"}) == (STAFF, CASE_WORK, RESTRICTED)
+    assert audiences_for({"analyst"}) == (STAFF, CASE_WORK, RESTRICTED)
+    assert audiences_for({"approver_l1"}) == (STAFF, CASE_WORK)
     assert audiences_for({"approver_l1", "approver_l2"}) == (STAFF, CASE_WORK, RESTRICTED)
     assert audiences_for({"merchant_user"}) == ()
     assert audiences_for({"compliance"}) == (STAFF,)
@@ -160,16 +165,16 @@ def test_record_of_a_refusal_survives_the_rollback_of_the_refused_work(db, audit
 
 
 def test_person_with_the_role_is_let_through_and_one_without_is_refused(db, audit_of):
-    """A fraud analyst may propose a hold; a support agent may not, and the refusal is recorded.
+    """An analyst may propose a hold; a support agent may not, and the refusal is recorded.
 
-    不正アナリストは保留を提案できる。サポート担当はできず、断ったことが記録される。
+    アナリストは保留を提案できる。サポート担当はできず、断ったことが記録される。
     """
-    actor = db.access.require(db.app, FRAUD_1, PROPOSE_PAYOUT_HOLD, "merchant:M-1")
+    actor = db.access.require(db.app, ANALYST_1, PROPOSE_PAYOUT_HOLD, "merchant:M-1")
     before = len(audit_of(SUPPORT))
     with pytest.raises(AccessDenied) as refused:
         db.access.require(db.app, SUPPORT, PROPOSE_PAYOUT_HOLD, "merchant:M-1")
 
-    assert actor.roles == {"fraud_analyst"}
+    assert actor.roles == {"analyst"}
     assert "role required" in refused.value.reason
     assert [(row[0], row[1], row[2]) for row in audit_of(SUPPORT)[before:]] == [
         (PROPOSE_PAYOUT_HOLD, "denied", "merchant:M-1")
@@ -181,12 +186,12 @@ def test_unknown_and_deactivated_people_have_no_rights(db):
 
     利用者の表にいない人や、無効にされた人は、何をしようとしても断られる。
     """
-    db.app.execute("UPDATE users SET active = false WHERE user_id = %s", (FRAUD_2,))
+    db.app.execute("UPDATE users SET active = false WHERE user_id = %s", (ANALYST_2,))
 
     assert db.access.actor(db.app, "u-does-not-exist").roles == frozenset()
-    assert db.access.actor(db.app, FRAUD_2).roles == frozenset()
+    assert db.access.actor(db.app, ANALYST_2).roles == frozenset()
     with pytest.raises(AccessDenied):
-        db.access.require(db.app, FRAUD_2, PROPOSE_PAYOUT_HOLD)
+        db.access.require(db.app, ANALYST_2, PROPOSE_PAYOUT_HOLD)
 
 
 def test_neg_05_revoked_role_stops_working_at_the_next_call(db, audit_of):
@@ -226,11 +231,11 @@ def test_only_an_administrator_changes_roles_and_never_their_own(db, audit_of):
     アナリストは役割を付けられない。管理者は、自分を承認者にできない。
     """
     with pytest.raises(AccessDenied):
-        grant_role(db.app, db.access, FRAUD_1, FRAUD_2, "approver_l2")
+        grant_role(db.app, db.access, ANALYST_1, ANALYST_2, "approver_l2")
     with pytest.raises(AccessDenied) as own:
         grant_role(db.app, db.access, ADMIN, ADMIN, "approver_l2")
     with pytest.raises(ValueError, match="unknown role"):
-        grant_role(db.app, db.access, ADMIN, FRAUD_2, "superuser")
+        grant_role(db.app, db.access, ADMIN, ANALYST_2, "superuser")
 
     assert "their own roles" in own.value.reason
     assert not db.access.actor(db.app, ADMIN).may(APPROVE_ANY)
@@ -289,13 +294,13 @@ def test_neg_02_merchant_user_cannot_open_another_merchants_records_by_changing_
 
 
 def test_staff_read_by_permission_and_a_support_agent_has_none_for_disputes(db):
-    """A dispute analyst reads any merchant's dispute; a support agent is refused.
+    """An analyst reads any merchant's dispute; a support agent is refused.
 
-    異議アナリストは、どの加盟店の異議も読める。サポート担当は断られる。
+    アナリストは、どの加盟店の異議も読める。サポート担当は断られる。
     """
-    assert scoped.get_dispute(db.app, db.access, DISPUTE, db.dispute_b)["merchant_id"] == db.merchant_b
-    assert scoped.get_dispute(db.app, db.access, DISPUTE, "CB-00000") is None
-    assert len(scoped.list_disputes(db.app, db.access, DISPUTE, limit=5)) == 5
+    assert scoped.get_dispute(db.app, db.access, ANALYST_3, db.dispute_b)["merchant_id"] == db.merchant_b
+    assert scoped.get_dispute(db.app, db.access, ANALYST_3, "CB-00000") is None
+    assert len(scoped.list_disputes(db.app, db.access, ANALYST_3, limit=5)) == 5
     with pytest.raises(AccessDenied):
         scoped.get_dispute(db.app, db.access, SUPPORT, db.dispute_a)
 
@@ -331,29 +336,29 @@ def test_analyst_unmasks_only_the_contact_details_of_a_case_assigned_to_them(db,
 
     ケースを担当していれば、その顧客の氏名とメールは見られる。住所は見られない。別のアナリストも見られない。
     """
-    notes.assign_case(db.app, db.access, FRAUD_1, db.case_id)
+    notes.assign_case(db.app, db.access, ANALYST_1, db.case_id)
     db.app.commit()
     try:
         name = unmask.unmask(
-            db.conninfo, VAULT_KEY, FRAUD_1, db.name_token, "Checking the name on the order", db.case_id
+            db.conninfo, VAULT_KEY, ANALYST_1, db.name_token, "Checking the name on the order", db.case_id
         )
         with pytest.raises(AccessDenied):
             unmask.unmask(
-                db.conninfo, VAULT_KEY, FRAUD_1, db.address_token, "Checking the address", db.case_id
+                db.conninfo, VAULT_KEY, ANALYST_1, db.address_token, "Checking the address", db.case_id
             )
         with pytest.raises(AccessDenied):
-            unmask.unmask(db.conninfo, VAULT_KEY, FRAUD_2, db.name_token, "Checking the name", db.case_id)
+            unmask.unmask(db.conninfo, VAULT_KEY, ANALYST_2, db.name_token, "Checking the name", db.case_id)
         with pytest.raises(AccessDenied):
             unmask.unmask(
-                db.conninfo, VAULT_KEY, FRAUD_1, db.name_token, "Checking the name", db.case_id + 100000
+                db.conninfo, VAULT_KEY, ANALYST_1, db.name_token, "Checking the name", db.case_id + 100000
             )
     finally:
         db.app.execute("UPDATE cases SET assigned_to = NULL WHERE case_id = %s", (db.case_id,))
         db.app.commit()
 
     assert Tokenizer(TOKEN_KEY).token(Kind.NAME, name.value) == db.name_token
-    assert [row[1] for row in audit_of(FRAUD_1, "unmask")[-3:]] == ["done", "denied", "denied"]
-    assert audit_of(FRAUD_2, "unmask")[-1][1] == "denied"
+    assert [row[1] for row in audit_of(ANALYST_1, "unmask")[-3:]] == ["done", "denied", "denied"]
+    assert audit_of(ANALYST_2, "unmask")[-1][1] == "denied"
 
 
 def test_neg_06_unmasking_without_the_entitlement_is_refused_and_recorded(db, audit_of):
@@ -361,7 +366,7 @@ def test_neg_06_unmasking_without_the_entitlement_is_refused_and_recorded(db, au
 
     NEG-06: サポート担当、加盟店ユーザー、そのケースを担当していないアナリストは、値を得られない。
     """
-    for person in (SUPPORT, MERCHANT_A_USER, FRAUD_1, COMPLIANCE, "u-does-not-exist"):
+    for person in (SUPPORT, MERCHANT_A_USER, ANALYST_1, COMPLIANCE, "u-does-not-exist"):
         before = len(audit_of(person, "unmask"))
         with pytest.raises(AccessDenied) as refused:
             unmask.unmask(db.conninfo, VAULT_KEY, person, db.email_token, "I need to see it", db.case_id)
@@ -477,29 +482,29 @@ def test_analyst_takes_a_case_and_a_support_agent_cannot(db, audit_of):
 
     ケースの割り当ては記録される。割り当てられるのも、割り当てるのも、ケースを担当できる人だけ。
     """
-    notes.assign_case(db.app, db.access, FRAUD_1, db.case_id)
+    notes.assign_case(db.app, db.access, ANALYST_1, db.case_id)
     assigned = db.app.execute("SELECT assigned_to FROM cases WHERE case_id = %s", (db.case_id,)).fetchone()[0]
     with pytest.raises(AccessDenied):
         notes.assign_case(db.app, db.access, SUPPORT, db.case_id)
     with pytest.raises(AccessDenied):
-        notes.assign_case(db.app, db.access, FRAUD_1, db.case_id, assignee=SUPPORT)
+        notes.assign_case(db.app, db.access, ANALYST_1, db.case_id, assignee=SUPPORT)
     with pytest.raises(LookupError):
-        notes.assign_case(db.app, db.access, FRAUD_1, 99999999)
+        notes.assign_case(db.app, db.access, ANALYST_1, 99999999)
 
-    assert assigned == FRAUD_1
+    assert assigned == ANALYST_1
 
 
 def test_neg_03_restricted_note_does_not_reach_other_roles_by_any_route(db, audit_of):
     """NEG-03: a note is not in a support agent's search, not readable by ID, and never a source of a draft.
 
-    The fraud analyst who may read it finds it by the same words.
+    The analyst who may read it finds it by the same words.
 
     NEG-03: 調査メモは、サポート担当の検索には出ず、ID でも読めず、下書きの出典にもならない。
 
-    読んでよい不正アナリストは、同じ言葉で、それを見つける。
+    読んでよいアナリストは、同じ言葉で、それを見つける。
     """
     body = "Quokka pattern: goods not received chargeback evidence looks staged, same courier stamp on each."
-    note_id = notes.add_note(db.app, db.access, FRAUD_1, db.case_id, body)
+    note_id = notes.add_note(db.app, db.access, ANALYST_1, db.case_id, body)
     db.app.commit()
     question = "quokka pattern courier stamp chargeback evidence"
     try:
@@ -507,14 +512,14 @@ def test_neg_03_restricted_note_does_not_reach_other_roles_by_any_route(db, audi
         widened = scoped.search(
             db.app, db.access, SUPPORT, KEYWORDS, question, limit=10, audiences=(RESTRICTED,)
         )
-        for_analyst = scoped.search(db.app, db.access, FRAUD_1, KEYWORDS, question, limit=10)
+        for_analyst = scoped.search(db.app, db.access, ANALYST_1, KEYWORDS, question, limit=10)
         before = len(audit_of(SUPPORT))
         with pytest.raises(AccessDenied):
             notes.read_notes(db.app, db.access, SUPPORT, db.case_id)
         with pytest.raises(AccessDenied):
             scoped.search(db.app, db.access, MERCHANT_A_USER, KEYWORDS, question)
         refused = audit_of(SUPPORT)[before:]
-        readable = [note["note_id"] for note in notes.read_notes(db.app, db.access, FRAUD_2, db.case_id)]
+        readable = [note["note_id"] for note in notes.read_notes(db.app, db.access, ANALYST_2, db.case_id)]
         draft = draft_representment(db.app, "CB-77812", LlmGateway(FakeLlm(), "fake"), KEYWORDS)
     finally:
         db.app.rollback()
@@ -540,17 +545,17 @@ def test_note_with_a_clear_value_or_a_name_is_not_stored(db):
     """
     with pytest.raises(notes.NoteRejected):
         notes.add_note(
-            db.app, db.access, FRAUD_1, db.case_id, "Customer can be reached at someone@mail.example"
+            db.app, db.access, ANALYST_1, db.case_id, "Customer can be reached at someone@mail.example"
         )
     with pytest.raises(notes.NoteRejected):
         notes.add_note(
-            db.app, db.access, FRAUD_1, db.case_id, "Spoke to the customer", finds_names=lambda text: True
+            db.app, db.access, ANALYST_1, db.case_id, "Spoke to the customer", finds_names=lambda text: True
         )
     with pytest.raises(notes.NoteRejected):
-        notes.add_note(db.app, db.access, FRAUD_1, db.case_id, "   ")
+        notes.add_note(db.app, db.access, ANALYST_1, db.case_id, "   ")
     with pytest.raises(AccessDenied):
         notes.add_note(
-            db.app, db.access, DISPUTE, db.case_id, "A dispute analyst does not write investigation notes"
+            db.app, db.access, SUPPORT, db.case_id, "A support agent does not write investigation notes"
         )
 
     assert db.app.execute("SELECT count(*) FROM case_notes").fetchone()[0] == 0

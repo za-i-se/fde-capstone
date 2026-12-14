@@ -502,7 +502,7 @@ def llm_drill(settings: Settings, folder: Path) -> dict:
 
     # Two askers, because a person may ask the copilot 30 questions in ten minutes and no more.
     # 質問する人は2人。1人がコパイロットに尋ねられるのは、10 分に 30 問までのため。
-    analyst, disputes = browser("u-fraud-2"), browser("u-dispute-1")
+    analyst, disputes = browser("u-analyst-2"), browser("u-analyst-3")
 
     def ask(asker: TestClient | None = None) -> dict:
         """One question to the copilot: what came back, and after how long. / コパイロットへの質問1回。"""
@@ -569,7 +569,7 @@ def llm_drill(settings: Settings, folder: Path) -> dict:
             # ふつうのタイムアウトの窓口を通して行う。
             normal = Services(settings=settings, gateway=build_gateway(settings))
             usual = TestClient(create_app(normal), headers=HEADERS)
-            usual.post("/api/login", json={"user_id": "u-dispute-1", "password": password})
+            usual.post("/api/login", json={"user_id": "u-analyst-3", "password": password})
             started = time.monotonic()
             again = usual.post(f"/api/disputes/{drafted}/draft").json()
             result["recovery_after_hanging"]["draft_of_the_same_dispute"] = {

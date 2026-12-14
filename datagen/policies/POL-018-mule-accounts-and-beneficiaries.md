@@ -3,7 +3,7 @@ Policy ID: POL-018
 Version: 1.2
 Effective from: 2026-06-01
 Owner: Risk Operations
-Applies to: Fraud analysts
+Applies to: Analysts
 
 ## What a mule account is
 A mule account receives money taken from victims and passes it on. Victims are tricked or their accounts are taken over. Each transfer looks like an ordinary payment from a genuine customer, on the customer's own device.

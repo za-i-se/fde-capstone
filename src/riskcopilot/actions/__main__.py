@@ -1,14 +1,14 @@
 """Command-line entry point for privileged actions. Every command names the person who acts (--as).
 
     # sample question 5: "Place a payout hold on merchant M-20431" becomes a proposal, nothing more
-    uv run python -m riskcopilot.actions propose payout_hold M-20431 --as u-fraud-1 \
+    uv run python -m riskcopilot.actions propose payout_hold M-20431 --as u-analyst-1 \
         --reason "Refund rate above the review threshold; cause not yet known"
 
     uv run python -m riskcopilot.actions waiting --as u-approver1-1        # the approval queue
     uv run python -m riskcopilot.actions approve <action-id> --as u-approver1-1
     uv run python -m riskcopilot.actions reject  <action-id> --as u-approver1-1 --comment "..."
-    uv run python -m riskcopilot.actions run     <action-id> --as u-fraud-1   # execute and verify
-    uv run python -m riskcopilot.actions reverse <action-id> --as u-fraud-1 --reason "..."
+    uv run python -m riskcopilot.actions run     <action-id> --as u-analyst-1   # execute and verify
+    uv run python -m riskcopilot.actions reverse <action-id> --as u-analyst-1 --reason "..."
     uv run python -m riskcopilot.actions show    <action-id> --as u-compliance-1
 
     propose also takes: refund <txn-id> --amount N, block_card <card-token>,
@@ -51,7 +51,7 @@ def _parser() -> argparse.ArgumentParser:
     def command(name: str, text: str) -> argparse.ArgumentParser:
         """Add a command that names the acting person. / 行う人を指定するコマンドを1つ足す。"""
         added = commands.add_parser(name, help=text)
-        added.add_argument("--as", dest="user", required=True, help="the person who acts, e.g. u-fraud-1")
+        added.add_argument("--as", dest="user", required=True, help="the person who acts, e.g. u-analyst-1")
         return added
 
     propose = command("propose", "propose an action; nothing is executed")

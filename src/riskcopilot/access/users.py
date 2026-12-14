@@ -15,26 +15,25 @@ from riskcopilot.access import audit
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
     ADMINISTRATOR,
+    ANALYST,
     APPROVER_L1,
     APPROVER_L2,
     COMPLIANCE,
-    DISPUTE_ANALYST,
-    FRAUD_ANALYST,
     MANAGE_USERS,
     MERCHANT_USER,
     ROLES,
     SUPPORT_AGENT,
 )
 
-# The people of the demonstration. Two fraud analysts and three approvers, so that "not the
+# The people of the demonstration. Three analysts and three approvers, so that "not the
 # requester" and "two different approvers" can be shown. IDs name the role, not a person.
-# デモの登場人物。不正アナリスト2人と承認者3人を用意し、「提案した本人ではない」と「別々の承認者2人」を
+# デモの登場人物。アナリスト3人と承認者3人を用意し、「提案した本人ではない」と「別々の承認者2人」を
 # 見せられるようにする。ID は、人ではなく役割を表す。
 DEMO_USERS: tuple[tuple[str, str, str, str | None], ...] = (
     ("u-support-1", "Support agent 1", SUPPORT_AGENT, None),
-    ("u-fraud-1", "Fraud analyst 1", FRAUD_ANALYST, None),
-    ("u-fraud-2", "Fraud analyst 2", FRAUD_ANALYST, None),
-    ("u-dispute-1", "Dispute analyst 1", DISPUTE_ANALYST, None),
+    ("u-analyst-1", "Analyst 1", ANALYST, None),
+    ("u-analyst-2", "Analyst 2", ANALYST, None),
+    ("u-analyst-3", "Analyst 3", ANALYST, None),
     ("u-approver1-1", "Approver level 1", APPROVER_L1, None),
     ("u-approver2-1", "Approver level 2 (first)", APPROVER_L2, None),
     ("u-approver2-2", "Approver level 2 (second)", APPROVER_L2, None),

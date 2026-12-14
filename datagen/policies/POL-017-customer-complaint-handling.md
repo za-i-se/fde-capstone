@@ -3,7 +3,7 @@ Policy ID: POL-017
 Version: 2.0
 Effective from: 2026-03-15
 Owner: Customer Support
-Applies to: Support agents, fraud analysts, dispute analysts
+Applies to: Support agents, analysts
 
 ## Channels
 Complaints arrive by email, web form, app chat and phone. Notes of phone calls are written by the agent. All of them are stored as text with the customer's contact details masked (POL-008).
@@ -12,7 +12,7 @@ Complaints arrive by email, web form, app chat and phone. Notes of phone calls a
 A complaint is linked to the transaction it is about. Customers rarely give a transaction reference, so the link is made from the customer, the amount, the date and the merchant or beneficiary named in the text. A link that rests on a guess is marked as uncertain and confirmed by an agent.
 
 ## What a complaint can start
-- A complaint about a payment the customer did not make is passed to a fraud analyst on the same day.
+- A complaint about a payment the customer did not make is passed to an analyst on the same day.
 - A complaint about goods that did not arrive is linked to the merchant. Several such complaints about one merchant in a week are a signal for POL-015.
 - A complaint that names a beneficiary account is checked against POL-018.
 - A complaint about a payment that is already disputed is attached to the dispute as customer history.

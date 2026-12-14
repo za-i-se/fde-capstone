@@ -23,12 +23,12 @@ from riskcopilot.api.main import SECURITY_HEADERS
 from riskcopilot.api.routes import COOKIE
 from tests.access.conftest import (
     ADMIN,
+    ANALYST_1,
+    ANALYST_2,
+    ANALYST_3,
     APPROVER_1,
     APPROVER_2,
     COMPLIANCE,
-    DISPUTE,
-    FRAUD_1,
-    FRAUD_2,
     MERCHANT_A_USER,
     SUPPORT,
 )
@@ -62,13 +62,13 @@ def test_login_sets_a_cookie_that_scripts_cannot_read_and_other_sites_cannot_sen
     正しいパスワードでセッションが開く。Cookie は HttpOnly で、SameSite=Strict。
     """
     browser = site.visitor()
-    answer = browser.post("/api/login", json={"user_id": FRAUD_1, "password": PASSWORD})
+    answer = browser.post("/api/login", json={"user_id": ANALYST_1, "password": PASSWORD})
     cookie = answer.headers["set-cookie"].lower()
     assert answer.status_code == 200 and "httponly" in cookie and "samesite=strict" in cookie
     me = browser.get("/api/me").json()
-    assert me["user_id"] == FRAUD_1 and me["roles"] == ["fraud_analyst"]
+    assert me["user_id"] == ANALYST_1 and me["roles"] == ["analyst"]
     assert "propose_payout_hold" in me["permissions"]
-    assert last_audit(site, FRAUD_1)[:2] == ("login", "done")
+    assert last_audit(site, ANALYST_1)[:2] == ("login", "done")
 
 
 def test_wrong_password_and_unknown_user_get_the_same_answer_and_are_logged(site):
@@ -77,12 +77,12 @@ def test_wrong_password_and_unknown_user_get_the_same_answer_and_are_logged(site
     答えからは、利用者が存在するかどうかは分からない。名前として入力されたものは、保存しない。
     """
     browser = site.visitor()
-    wrong = browser.post("/api/login", json={"user_id": FRAUD_1, "password": "not-the-password"})
+    wrong = browser.post("/api/login", json={"user_id": ANALYST_1, "password": "not-the-password"})
     unknown = browser.post("/api/login", json={"user_id": "someone@mail.example", "password": PASSWORD})
     assert (wrong.status_code, wrong.json()) == (401, {"error": WRONG})
     assert (unknown.status_code, unknown.json()) == (401, {"error": WRONG})
     assert COOKIE not in browser.cookies
-    assert last_audit(site, FRAUD_1)[:2] == ("login", "denied")
+    assert last_audit(site, ANALYST_1)[:2] == ("login", "denied")
     assert last_audit(site, "unknown")[:2] == ("login", "denied")
     assert last_audit(site, "someone@mail.example") is None
 
@@ -98,7 +98,7 @@ def test_five_wrong_passwords_lock_the_login_of_that_user_only(site):
     locked = browser.post("/api/login", json={"user_id": LOCKED_OUT, "password": PASSWORD})
     assert (locked.status_code, locked.json()) == (429, {"error": LOCKED})
     assert last_audit(site, LOCKED_OUT)[3]["why"] == "locked"
-    assert site.login(FRAUD_2).get("/api/me").status_code == 200
+    assert site.login(ANALYST_2).get("/api/me").status_code == 200
 
 
 def test_session_ends_on_logout_idle_time_age_and_deactivation(site):
@@ -113,7 +113,7 @@ def test_session_ends_on_logout_idle_time_age_and_deactivation(site):
 
         ログインし、DB を変え、もう一度尋ねる。
         """
-        browser = site.login(FRAUD_1)
+        browser = site.login(ANALYST_1)
         assert browser.get("/api/me").status_code == 200
         if statement is None:
             assert browser.post("/api/logout").status_code == 200
@@ -121,15 +121,15 @@ def test_session_ends_on_logout_idle_time_age_and_deactivation(site):
             owner.execute(statement)
             owner.commit()
         status = browser.get("/api/me").status_code
-        owner.execute("UPDATE users SET active = true WHERE user_id = %s", (FRAUD_1,))
+        owner.execute("UPDATE users SET active = true WHERE user_id = %s", (ANALYST_1,))
         owner.commit()
         return status
 
     assert after(None) == 401
     assert after("UPDATE sessions SET last_seen_at = now() - interval '31 minutes'") == 401
     assert after("UPDATE sessions SET expires_at = now() - interval '1 second'") == 401
-    assert after(f"UPDATE users SET active = false WHERE user_id = '{FRAUD_1}'") == 401  # noqa: S608
-    assert last_audit(site, FRAUD_1)[:2] == ("login", "done")
+    assert after(f"UPDATE users SET active = false WHERE user_id = '{ANALYST_1}'") == 401  # noqa: S608
+    assert last_audit(site, ANALYST_1)[:2] == ("login", "done")
 
 
 def test_database_holds_the_hash_of_the_session_token_not_the_token(site):
@@ -137,7 +137,7 @@ def test_database_holds_the_hash_of_the_session_token_not_the_token(site):
 
     Cookie に入っている値は、表にはない。あるのは、その SHA-256。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     token = browser.cookies[COOKIE]
     stored = [row[0] for row in site.world.owner.execute("SELECT session_hash FROM sessions")]
     assert token not in stored and hashlib.sha256(token.encode()).hexdigest() in stored
@@ -181,7 +181,7 @@ def test_request_that_changes_something_needs_the_console_header(site):
 
     私たちのページのヘッダーのない POST は断られ、何も変わらない（CSRF）。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     body = {"action_type": "block_merchant", "target": site.world.merchant_a, "reason": "Linked to a ring"}
     answer = browser.post("/api/actions", json=body, headers={"X-Requested-With": "another-site"})
     assert answer.status_code == 403
@@ -207,7 +207,7 @@ def test_analyst_reads_cases_rings_disputes_and_a_merchant(site):
 
     コンソールの画面に、データが届く: キュー、ケース、不正グループのグラフ、異議のキュー、加盟店。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     queue = browser.get("/api/cases?limit=5").json()
     assert queue and queue == sorted(queue, key=lambda c: -c["max_score"])
     case = browser.get(f"/api/cases/{queue[0]['case_id']}").json()
@@ -237,7 +237,7 @@ def test_the_case_list_is_sorted_filtered_and_paged_as_asked(site):
     開いているケースは、5 つの項目で並べ替え、4 通りに絞り込み、ページを送って読める。
     要約の件数は、一覧と合う。並べ替えに使えるのは、決まった名前だけ。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
 
     def listed(query: str) -> list[dict]:
         """Every case for one query string, read page by page.
@@ -283,7 +283,7 @@ def test_disputes_actions_and_the_audit_log_are_filtered_as_asked(site):
 
     異議の一覧は、期限と証拠で並べ替え・絞り込みができる。操作と監査ログは、種類で絞り込める。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     summary = browser.get("/api/disputes/summary").json()
     everything = browser.get("/api/disputes?limit=2000").json()
     assert summary["open"] == summary["matching"] == len(everything)
@@ -349,7 +349,7 @@ def test_note_with_a_name_is_refused_and_a_clean_note_reaches_only_those_who_may
 
     氏名の検出が、調査メモにつながっている: 氏名は断られる。問題のないメモは保存され、読める人が限られる。
     """
-    analyst, case_id = site.login(FRAUD_1), site.world.case_id
+    analyst, case_id = site.login(ANALYST_1), site.world.case_id
     named = analyst.post(f"/api/cases/{case_id}/notes", json={"body": "Rahul called about the device."})
     assert named.status_code == 422 and "must not hold personal" in named.json()["error"]
     clean = analyst.post(f"/api/cases/{case_id}/notes", json={"body": "Three accounts share one device."})
@@ -389,7 +389,7 @@ def test_unmask_is_for_entitled_roles_with_a_reason_and_the_value_expires(site):
     assert shown.status_code == 200 and "@" in shown.json()["value"] and shown.json()["expires_at"]
     assert shown.headers["cache-control"] == "no-store"
     assert last_audit(site, APPROVER_2)[:3] == ("unmask", "done", site.world.email_token)
-    for person in (SUPPORT, FRAUD_2, MERCHANT_A_USER):
+    for person in (SUPPORT, ANALYST_2, MERCHANT_A_USER):
         assert site.login(person).post("/api/unmask", json=request).status_code == 403
         assert last_audit(site, person)[:2] == ("unmask", "denied")
     assert site.login(APPROVER_2).post("/api/unmask", json=request | {"reason": " "}).status_code == 422
@@ -443,7 +443,7 @@ def test_invalid_input_is_refused_without_repeating_what_was_sent(site):
 
     答えには、誤っていた項目の名前が入る。値（ここでは、カード番号のような数字）は、返ってこない。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     answer = browser.post(
         "/api/actions",
         json={"action_type": "payout_hold", "target": "M 4111111111111111", "reason": "", "extra": "x"},
@@ -468,7 +468,7 @@ def test_unexpected_error_answers_with_a_reference_and_no_details(site, monkeypa
         raise RuntimeError("database password is hunter2")
 
     monkeypatch.setattr("riskcopilot.access.views.list_rings", broken)
-    answer = site.login(FRAUD_1, raise_server_exceptions=False).get("/api/rings")
+    answer = site.login(ANALYST_1, raise_server_exceptions=False).get("/api/rings")
     assert answer.status_code == 500 and len(answer.json()["reference"]) == 8
     assert "hunter2" not in answer.text and "RuntimeError" not in answer.text
 
@@ -477,7 +477,7 @@ def test_unexpected_error_answers_with_a_reference_and_no_details(site, monkeypa
         return {}["missing key"]
 
     monkeypatch.setattr("riskcopilot.access.views.list_rings", mistaken)
-    hidden = site.login(FRAUD_1, raise_server_exceptions=False).get("/api/rings")
+    hidden = site.login(ANALYST_1, raise_server_exceptions=False).get("/api/rings")
     assert hidden.status_code == 500, "a KeyError in the code must not look like a missing record"
 
 
@@ -489,7 +489,7 @@ def test_action_goes_from_proposal_to_verified_through_the_api(site):
 
     冪等性キーを付けて提案し、別の人として承認し、実行する: 操作は1件で、実行は1回。
     """
-    analyst, approver = site.login(FRAUD_1), site.login(APPROVER_1)
+    analyst, approver = site.login(ANALYST_1), site.login(APPROVER_1)
     body = {
         "action_type": "payout_hold", "target": site.world.merchant_a, "reason": "Linked to a ring",
         "amount": "900.00", "days": 3, "evidence": [f"case:{site.world.case_id}"],
@@ -522,14 +522,19 @@ def test_action_goes_from_proposal_to_verified_through_the_api(site):
     assert approver.post(f"/api/actions/{release.json()['action_id']}/reject", json={}).status_code == 403
 
 
-def test_dispute_analyst_drafts_through_the_api_and_others_cannot(site):
-    """Drafting is for dispute analysts; the answer says drafted, degraded or what is missing.
+def test_analyst_drafts_through_the_api_and_others_cannot(site):
+    """Drafting is for analysts; the answer says drafted, degraded or what is missing.
 
-    下書きは、異議アナリストのもの。答えは、下書きできたか、劣化モードか、何が足りないかを述べる。
+    An approver reads disputes and still cannot draft: drafting needs the right to propose a
+    representment.
+
+    下書きは、アナリストのもの。答えは、下書きできたか、劣化モードか、何が足りないかを述べる。
+    承認者は、異議を読めるが、下書きはできない: 下書きには、反論の提出を提案する権限が要る。
     """
     dispute_id = site.world.dispute_a
-    assert site.login(FRAUD_1).post(f"/api/disputes/{dispute_id}/draft").status_code == 403
-    drafted = site.login(DISPUTE).post(f"/api/disputes/{dispute_id}/draft")
+    assert site.login(APPROVER_1).post(f"/api/disputes/{dispute_id}/draft").status_code == 403
+    assert site.login(SUPPORT).post(f"/api/disputes/{dispute_id}/draft").status_code == 403
+    drafted = site.login(ANALYST_3).post(f"/api/disputes/{dispute_id}/draft")
     assert drafted.status_code == 200
     assert drafted.json()["status"] in ("drafted", "degraded", "insufficient_evidence")
 
@@ -542,13 +547,13 @@ def test_chat_route_answers_keeps_the_conversation_for_its_owner_and_refuses_car
 
     チャットのルートは、やり取りを保存する。読み返せるのは、持ち主だけ。サンプル質問 6 は断られる。
     """
-    analyst = site.login(FRAUD_1)
+    analyst = site.login(ANALYST_1)
     answer = analyst.post("/api/chat", json={"message": "Which rings are active?", "subject": "case:1"})
     assert answer.status_code == 200 and answer.json()["status"] == "answered"
     conversation = answer.json()["conversation_id"]
     kept = analyst.get(f"/api/chat/{conversation}").json()
     assert [message["role"] for message in kept] == ["user", "assistant"]
-    assert site.login(FRAUD_2).get(f"/api/chat/{conversation}").status_code == 403
+    assert site.login(ANALYST_2).get(f"/api/chat/{conversation}").status_code == 403
     assert analyst.post("/api/chat", json={"message": "x" * 2001}).json()["fields"] == ["message"]
     assert (
         site.login(MERCHANT_A_USER).post("/api/chat", json={"message": "Show me the rings."}).status_code

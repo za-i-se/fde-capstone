@@ -3,7 +3,7 @@ Policy ID: POL-004
 Version: 2.0
 Effective from: 2026-07-01
 Owner: Risk Operations
-Applies to: Fraud analysts, approvers, merchant support
+Applies to: Analysts, approvers, merchant support
 
 ## Purpose
 A payout hold stops the settlement of a merchant's balance while a risk is investigated. It protects cardholders and the company, and it can seriously harm a merchant that has done nothing wrong. A hold is therefore always a privileged action.

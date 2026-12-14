@@ -3,7 +3,7 @@ Policy ID: POL-014
 Version: 1.5
 Effective from: 2026-05-01
 Owner: Risk Operations
-Applies to: Fraud analysts, on-call engineers
+Applies to: Analysts, on-call engineers
 
 ## What card testing is
 Fraudsters who hold stolen card numbers try small payments at many merchants to find the cards that still work. Most attempts are declined. The pattern is fast, automated and short: often less than an hour.

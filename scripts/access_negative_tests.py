@@ -55,7 +55,7 @@ from riskcopilot.config import get_settings
 from riskcopilot.db.connection import app_conninfo
 from riskcopilot.retrieval.search import Retriever
 
-ADMIN, SUPPORT, FRAUD_1, FRAUD_2 = "u-admin-1", "u-support-1", "u-fraud-1", "u-fraud-2"
+ADMIN, SUPPORT, ANALYST_1, ANALYST_2 = "u-admin-1", "u-support-1", "u-analyst-1", "u-analyst-2"
 APPROVER_1, APPROVER_2 = "u-approver1-1", "u-approver2-1"
 MERCHANT_USER, OWN_MERCHANT, OTHER_DISPUTE = "u-merchant-20431", "M-20431", "CB-77812"
 
@@ -192,9 +192,9 @@ def main() -> int:
         # NEG-03: 制限つきのメモは、アナリストには見つかり、ほかの役割には、どの経路でも見つからない。
         body = "Okapi pattern: three accounts in this case share one delivery address and one courier stamp."
         question = "okapi pattern delivery address courier stamp"
-        note_id = notes.add_note(db, access, FRAUD_1, case_id, body)
+        note_id = notes.add_note(db, access, ANALYST_1, case_id, body)
         db.commit()
-        analyst_hits = scoped.search(db, access, FRAUD_1, keywords, question, limit=10).hits
+        analyst_hits = scoped.search(db, access, ANALYST_1, keywords, question, limit=10).hits
         support_hits = scoped.search(db, access, SUPPORT, keywords, question, limit=10).hits
         controls["NEG-03 the analyst's search finds the note"] = note_id in [
             hit.doc_id for hit in analyst_hits
@@ -242,7 +242,7 @@ def main() -> int:
 
         # NEG-06: unmasking needs the entitlement; a level 2 approver has it.
         # NEG-06: マスクの解除には、権限が要る。承認者レベル2は、それを持っている。
-        for person in (SUPPORT, MERCHANT_USER, FRAUD_2):
+        for person in (SUPPORT, MERCHANT_USER, ANALYST_2):
             recorder.must_fail(
                 "NEG-06",
                 person,

@@ -38,12 +38,12 @@ from riskcopilot.actions.simulator import UNAVAILABLE, WRONG_AMOUNT, Simulator
 from riskcopilot.actions.workflow import ActionFailed
 from riskcopilot.disputes.deadlines import work_queue
 from tests.access.conftest import (
+    ANALYST_1,
+    ANALYST_2,
+    ANALYST_3,
     APPROVER_1,
     APPROVER_2,
     COMPLIANCE,
-    DISPUTE,
-    FRAUD_1,
-    FRAUD_2,
     MERCHANT_A_USER,
     SUPPORT,
 )
@@ -121,15 +121,15 @@ def test_proposal_carries_evidence_impact_rollback_plan_and_the_version_of_the_n
 
     支払いの保留は、承認者に必要なものをすべて付けて提案され、何も実行されない。
     """
-    action = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("1200"), days=5)
-    assert action["status"] == "proposed" and action["requested_by"] == FRAUD_1
+    action = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("1200"), days=5)
+    assert action["status"] == "proposed" and action["requested_by"] == ANALYST_1
     assert (action["required_approvals"], action["requires_level2"]) == (1, False)
     assert action["policy_version"] == "approval-limits-1" and "POL-004" in action["approval_basis"]
     assert "policy:POL-004" in action["evidence"]
     assert action["impact"]["held_amount"] == "1200" and action["impact"]["merchant_id"] == stage.merchant
     assert action["rollback_plan"] == ROLLBACK_PLAN[PAYOUT_HOLD]
     assert flow.simulator.read(stage.world.app, action["action_id"]) is None
-    assert flow.audit(action) == [(FRAUD_1, "action_proposed", "done")]
+    assert flow.audit(action) == [(ANALYST_1, "action_proposed", "done")]
     text = proposals.describe(action)
     assert "payout_hold on " + stage.merchant in text and "rollback plan" in text
 
@@ -141,22 +141,22 @@ def test_hold_without_an_amount_holds_what_the_merchant_is_owed(stage, flow):
     """
     owed = Simulator().pending_settlement(stage.world.owner, stage.merchant, stage.now)
     if owed <= 0:
-        assert "Nothing is waiting" in refused(lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant))
+        assert "Nothing is waiting" in refused(lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant))
         return
-    action = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant)
+    action = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant)
     assert action["amount"] == owed and action["days"] == POLICY_VALUES["payout_hold_one_approver_days"]
 
 
 def test_people_without_the_role_cannot_propose_and_the_attempt_is_logged(stage, flow, audit_of):
-    """A support agent, a merchant user and the wrong kind of analyst are refused; each attempt is recorded.
+    """A support agent, a merchant user, an approver and compliance are refused; each attempt is recorded.
 
-    サポート担当、加盟店ユーザー、担当の違うアナリストは断られ、どの試みも記録される。
+    サポート担当、加盟店ユーザー、承認者、コンプライアンスは断られ、どの試みも記録される。
     """
     for person, action_type, target in (
         (SUPPORT, PAYOUT_HOLD, stage.merchant),
         (MERCHANT_A_USER, REFUND, stage.purchase),
-        (DISPUTE, BLOCK_MERCHANT, stage.merchant),
-        (FRAUD_1, REFUND, stage.purchase),
+        (APPROVER_1, BLOCK_MERCHANT, stage.merchant),
+        (COMPLIANCE, REFUND, stage.purchase),
     ):
         options = {"amount": Decimal("100")} if action_type == REFUND else {}
         refused(lambda p=person, t=action_type, g=target, o=options: flow.propose(p, t, g, **o))
@@ -176,22 +176,24 @@ def test_proposal_is_refused_for_a_missing_reason_clear_data_or_unknown_evidence
     """
     hold = {"amount": Decimal("900"), "days": 3}
     assert "reason is required" in refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, reason="  ", **hold)
+        lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, reason="  ", **hold)
     )
     assert "without personal" in refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, reason="call 4111 1111 1111 1111", **hold)
+        lambda: flow.propose(
+            ANALYST_1, PAYOUT_HOLD, stage.merchant, reason="call 4111 1111 1111 1111", **hold
+        )
     )
     assert "case:99999999 was not found" in refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, evidence=["case:99999999"], **hold)
+        lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, evidence=["case:99999999"], **hold)
     )
     assert "more than zero" in refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("-5"), days=3)
+        lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("-5"), days=3)
     )
     with pytest.raises(LookupError):
-        flow.propose(FRAUD_1, PAYOUT_HOLD, "M-00000", **hold)
+        flow.propose(ANALYST_1, PAYOUT_HOLD, "M-00000", **hold)
     stage.world.app.rollback()
     named = flow.propose(
-        FRAUD_1, PAYOUT_HOLD, stage.merchant, evidence=[f"case:{stage.world.case_id}"], **hold
+        ANALYST_1, PAYOUT_HOLD, stage.merchant, evidence=[f"case:{stage.world.case_id}"], **hold
     )
     assert named["evidence"][0] == f"case:{stage.world.case_id}"
 
@@ -203,7 +205,7 @@ def test_hold_longer_than_the_policy_allows_is_refused(stage, flow):
     """
     too_long = POLICY_VALUES["payout_hold_max_days"] + 1
     why = refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("10"), days=too_long)
+        lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("10"), days=too_long)
     )
     assert "at most 30 days" in why
 
@@ -214,9 +216,9 @@ def test_second_open_action_on_the_same_target_is_refused(stage, flow):
     1つの加盟店に、開いている保留は一度に1つ。ほかの加盟店には影響しない。
     """
     hold = {"amount": Decimal("900"), "days": 3}
-    flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, **hold)
-    assert "already open" in refused(lambda: flow.propose(FRAUD_2, PAYOUT_HOLD, stage.merchant, **hold))
-    assert flow.propose(FRAUD_2, PAYOUT_HOLD, stage.other_merchant, **hold)["status"] == "proposed"
+    flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, **hold)
+    assert "already open" in refused(lambda: flow.propose(ANALYST_2, PAYOUT_HOLD, stage.merchant, **hold))
+    assert flow.propose(ANALYST_2, PAYOUT_HOLD, stage.other_merchant, **hold)["status"] == "proposed"
 
 
 def test_same_idempotency_key_returns_the_first_proposal(stage, flow):
@@ -225,12 +227,12 @@ def test_same_idempotency_key_returns_the_first_proposal(stage, flow):
     同じキーで2回送られた依頼は、操作を1つだけ作る。そのキーを、別の依頼に使い回すことはできない。
     """
     hold = {"amount": Decimal("900"), "days": 3, "idempotency_key": "key-1"}
-    first = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, **hold)
-    again = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, **hold)
+    first = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, **hold)
+    again = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, **hold)
     assert again["action_id"] == first["action_id"]
     assert stage.world.owner.execute("SELECT count(*) FROM actions").fetchone()[0] == 1
     assert "different request" in refused(
-        lambda: flow.propose(FRAUD_1, PAYOUT_HOLD, stage.other_merchant, **hold)
+        lambda: flow.propose(ANALYST_1, PAYOUT_HOLD, stage.other_merchant, **hold)
     )
 
 
@@ -242,9 +244,9 @@ def test_small_refund_needs_no_approver_and_is_still_recorded(stage, flow):
 
     アナリスト自身の上限までの返金は、決まりによって承認済みになり、1回だけ実行され、監査ログに残る。
     """
-    refund = flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("4000"))
+    refund = flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("4000"))
     assert (refund["status"], refund["required_approvals"], refund["approved_by"]) == ("approved", 0, [])
-    assert flow.run(DISPUTE, refund)["status"] == "verified"
+    assert flow.run(ANALYST_3, refund)["status"] == "verified"
     assert [row[1] for row in flow.audit(refund)] == [
         "action_proposed", "action_approved", "action_executed", "action_verified",
     ]  # fmt: skip
@@ -255,9 +257,9 @@ def test_refunds_to_one_purchase_are_added_together(stage, flow):
 
     上限は、合計に対して当てはめる: 2回目の少額の返金には承認者が要り、3回目には2人要る。
     """
-    first = flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("4000"))
-    second = flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("3000"))
-    third = flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("45000"))
+    first = flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("4000"))
+    second = flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("3000"))
+    third = flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("45000"))
     assert [a["required_approvals"] for a in (first, second, third)] == [0, 1, 2]
     assert third["requires_level2"] and "52000" in third["approval_basis"]
     assert second["impact"]["refunded_or_requested_before"] == "4000.00"
@@ -270,9 +272,9 @@ def test_refunds_cannot_exceed_the_purchase(stage, flow, audit_of):
     """
     too_much = stage.purchase_amount + Decimal("0.01")
     assert "more than the purchase" in refused(
-        lambda: flow.propose(DISPUTE, REFUND, stage.purchase, amount=too_much)
+        lambda: flow.propose(ANALYST_3, REFUND, stage.purchase, amount=too_much)
     )
-    assert audit_of(DISPUTE)[-1][1:3] == ("denied", f"refund:{stage.purchase}")
+    assert audit_of(ANALYST_3)[-1][1:3] == ("denied", f"refund:{stage.purchase}")
     paid, already = stage.world.owner.execute(
         "SELECT p.amount, (SELECT sum(amount) FROM transactions WHERE refund_of = p.txn_id) "
         "FROM transactions p WHERE p.txn_id = %s",
@@ -280,9 +282,9 @@ def test_refunds_cannot_exceed_the_purchase(stage, flow, audit_of):
     ).fetchone()
     rest = paid - already
     if rest > 0:
-        assert flow.propose(DISPUTE, REFUND, stage.refunded_purchase, amount=rest)["status"] != "rejected"
+        assert flow.propose(ANALYST_3, REFUND, stage.refunded_purchase, amount=rest)["status"] != "rejected"
     assert "more than the purchase" in refused(
-        lambda: flow.propose(DISPUTE, REFUND, stage.refunded_purchase, amount=Decimal("0.01"))
+        lambda: flow.propose(ANALYST_3, REFUND, stage.refunded_purchase, amount=Decimal("0.01"))
     )
 
 
@@ -306,8 +308,8 @@ def test_approval_by_a_person_without_the_right_is_refused_and_logged(stage, flo
 
     サポート担当とアナリストは承認できない。どの試みも、監査ログの行になる。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
-    for person in (SUPPORT, FRAUD_2, DISPUTE, COMPLIANCE):
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+    for person in (SUPPORT, ANALYST_2, ANALYST_3, COMPLIANCE):
         assert "role required" in refused(lambda p=person: flow.approve(p, hold))
         assert audit_of(person)[-1][:3] == ("approve_single", "denied", f"action:{hold['action_id']}")
     assert flow.status(hold) == "proposed"
@@ -318,7 +320,7 @@ def test_one_approver_is_enough_within_the_single_approver_limit(stage, flow):
 
     承認者レベル1が、小さい保留を承認する。承認者は、操作と監査ログに残る。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     waiting = flow.workflow.waiting_for(stage.world.app, APPROVER_1)
     assert [a["action_id"] for a in waiting] == [hold["action_id"]]
     approved = flow.approve(APPROVER_1, hold)
@@ -336,10 +338,10 @@ def test_high_impact_action_needs_two_different_approvers_one_of_them_level_2(st
 
     大きい保留は、2人が承認するまで proposed のままで、そのうち1人はレベル2でなければならない。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("600000"), days=7)
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("600000"), days=7)
     assert (hold["required_approvals"], hold["requires_level2"]) == (2, True)
     assert flow.approve(APPROVER_1, hold)["status"] == "proposed"
-    assert "only an approved action" in refused(lambda: flow.run(FRAUD_1, hold))
+    assert "only an approved action" in refused(lambda: flow.run(ANALYST_1, hold))
     assert "already decided" in refused(lambda: flow.approve(APPROVER_1, hold))
     assert "level 2 approver" in refused(lambda: flow.approve(APPROVER_1B, hold))
     assert flow.workflow.waiting_for(stage.world.app, APPROVER_1B) == []
@@ -355,7 +357,7 @@ def test_one_level_2_approver_alone_is_not_two_approvers(stage, flow):
 
     承認者レベル2が1人で、2人分を埋めることはできない。別の2人目が、承認を完成させる。
     """
-    block = flow.propose(FRAUD_1, BLOCK_MERCHANT, stage.merchant)
+    block = flow.propose(ANALYST_1, BLOCK_MERCHANT, stage.merchant)
     assert flow.approve(APPROVER_2, block)["status"] == "proposed"
     assert "already decided" in refused(lambda: flow.approve(APPROVER_2, block))
     assert flow.approve(APPROVER_2B, block)["status"] == "approved"
@@ -366,7 +368,7 @@ def test_rejection_needs_a_reason_and_ends_the_action(stage, flow):
 
     却下された操作は、そのあと承認も実行もできない。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     assert "needs a reason" in refused(lambda: flow.reject(APPROVER_1, hold, comment=" "))
     rejected = flow.reject(APPROVER_1, hold)
     assert rejected["status"] == "rejected" and rejected["approved_by"] == []
@@ -375,9 +377,9 @@ def test_rejection_needs_a_reason_and_ends_the_action(stage, flow):
         (APPROVER_1, "action_rejected", "done"),
     ]
     assert "only a proposed action" in refused(lambda: flow.approve(APPROVER_2, hold))
-    assert "only an approved action" in refused(lambda: flow.run(FRAUD_1, hold))
+    assert "only an approved action" in refused(lambda: flow.run(ANALYST_1, hold))
     assert (
-        flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)["status"]
+        flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)["status"]
         == "proposed"
     )
 
@@ -391,9 +393,9 @@ def test_approved_hold_is_executed_once_and_verified_against_the_simulator(stage
     2回実行しても、効果は1つ: シミュレーターの操作は1件、監査ログの `executed` も1件。
     """
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
-    done = flow.run(FRAUD_1, hold)
+    done = flow.run(ANALYST_1, hold)
     assert done["status"] == "verified" and done["verification_problems"] == []
     held = flow.simulator.active(stage.world.app, PAYOUT_HOLD, stage.merchant)
     assert (held.amount, held.days, held.reference) == (Decimal("900.00"), 3, done["execution_ref"])
@@ -416,9 +418,9 @@ def test_people_who_may_neither_propose_nor_approve_cannot_execute(stage, flow):
     承認済みの操作を実行するにも、その種類の操作に関わる役割が要る。
     """
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
-    for person in (SUPPORT, DISPUTE, MERCHANT_A_USER):
+    for person in (SUPPORT, COMPLIANCE, MERCHANT_A_USER):
         assert "role required" in refused(lambda p=person: flow.run(p, hold))
     assert flow.status(hold) == "approved"
 
@@ -429,14 +431,14 @@ def test_action_stays_approved_when_the_simulator_does_not_answer_and_can_be_run
     実行の失敗は、何も変えず、「失敗」として記録され、やり直しは1回だけ成功する。
     """
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
     with pytest.raises(ActionFailed):
-        flow.run(FRAUD_1, hold, fault=UNAVAILABLE)
+        flow.run(ANALYST_1, hold, fault=UNAVAILABLE)
     assert flow.status(hold) == "approved"
-    assert flow.audit(hold)[-1] == (FRAUD_1, "action_execution", "failed")
+    assert flow.audit(hold)[-1] == (ANALYST_1, "action_execution", "failed")
     assert flow.simulator.read(stage.world.app, hold["action_id"]) is None
-    assert flow.run(FRAUD_1, hold)["status"] == "verified"
+    assert flow.run(ANALYST_1, hold)["status"] == "verified"
 
 
 def test_result_that_differs_from_what_was_approved_is_not_verified(stage, flow):
@@ -445,17 +447,17 @@ def test_result_that_differs_from_what_was_approved_is_not_verified(stage, flow)
     シミュレーターが別の金額で実行したとき、操作は executed のまま残り、違いが記録される。
     """
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
-    done = flow.run(FRAUD_1, hold, fault=WRONG_AMOUNT)
+    done = flow.run(ANALYST_1, hold, fault=WRONG_AMOUNT)
     assert done["status"] == "executed"
     assert done["verification_problems"] == ["The amount is 450.00, not 900.00."]
-    assert flow.audit(hold)[-1] == (FRAUD_1, "action_verification", "failed")
-    assert flow.run(FRAUD_1, hold)["status"] == "executed"
+    assert flow.audit(hold)[-1] == (ANALYST_1, "action_verification", "failed")
+    assert flow.run(ANALYST_1, hold)["status"] == "executed"
     # What was applied wrongly can still be taken back, through the usual approval.
     # 誤って実行されたものも、通常の承認を通って、元に戻せる。
-    release = flow.approve(APPROVER_1, flow.reverse(FRAUD_1, hold))
-    assert flow.run(FRAUD_1, release)["status"] == "verified"
+    release = flow.approve(APPROVER_1, flow.reverse(ANALYST_1, hold))
+    assert flow.run(ANALYST_1, release)["status"] == "verified"
     assert flow.status(hold) == "reversed"
     assert flow.simulator.active(stage.world.app, PAYOUT_HOLD, stage.merchant) is None
 
@@ -468,27 +470,27 @@ def test_reversal_is_an_action_of_its_own_with_the_same_approvals(stage, flow):
 
     大きい保留の解除にも、もう一度、承認者が2人要る。確認済みになると、保留は `reversed` になる。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("600000"), days=7)
-    assert "only an executed action" in refused(lambda: flow.reverse(FRAUD_1, hold))
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("600000"), days=7)
+    assert "only an executed action" in refused(lambda: flow.reverse(ANALYST_1, hold))
     flow.approve(APPROVER_1, hold)
     flow.approve(APPROVER_2, hold)
-    flow.run(FRAUD_1, hold)
-    release = flow.reverse(FRAUD_2, hold)
+    flow.run(ANALYST_1, hold)
+    release = flow.reverse(ANALYST_2, hold)
     assert (release["reverses"], release["amount"], release["target"]) == (
         hold["action_id"], hold["amount"], stage.merchant,
     )  # fmt: skip
     assert (release["required_approvals"], release["requires_level2"]) == (2, True)
-    assert "already open" in refused(lambda: flow.reverse(FRAUD_1, hold))
-    assert "only an approved action" in refused(lambda: flow.run(FRAUD_2, release))
+    assert "already open" in refused(lambda: flow.reverse(ANALYST_1, hold))
+    assert "only an approved action" in refused(lambda: flow.run(ANALYST_2, release))
     flow.approve(APPROVER_1, release)
     flow.approve(APPROVER_2B, release)
-    assert flow.run(FRAUD_2, release)["status"] == "verified"
+    assert flow.run(ANALYST_2, release)["status"] == "verified"
     assert flow.status(hold) == "reversed"
     assert flow.simulator.active(stage.world.app, PAYOUT_HOLD, stage.merchant) is None
-    assert flow.audit(hold)[-1] == (FRAUD_2, "action_reversed", "done")
-    assert "cannot itself be reversed" in refused(lambda: flow.reverse(FRAUD_1, release))
+    assert flow.audit(hold)[-1] == (ANALYST_2, "action_reversed", "done")
+    assert "cannot itself be reversed" in refused(lambda: flow.reverse(ANALYST_1, release))
     assert (
-        flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)["status"]
+        flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)["status"]
         == "proposed"
     )
 
@@ -499,19 +501,19 @@ def test_reversed_refund_no_longer_counts_against_the_purchase(stage, flow):
     返金を取り戻したあとは、その金額を、同じ購入にもう一度使える。
     """
     whole = stage.purchase_amount
-    refund = flow.propose(DISPUTE, REFUND, stage.purchase, amount=whole)
+    refund = flow.propose(ANALYST_3, REFUND, stage.purchase, amount=whole)
     flow.approve(APPROVER_1, refund)
     flow.approve(APPROVER_2, refund)
-    flow.run(DISPUTE, refund)
+    flow.run(ANALYST_3, refund)
     assert "more than the purchase" in refused(
-        lambda: flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("1"))
+        lambda: flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("1"))
     )
-    recovery = flow.reverse(DISPUTE, refund)
+    recovery = flow.reverse(ANALYST_3, refund)
     flow.approve(APPROVER_2, recovery)
     flow.approve(APPROVER_2B, recovery)
-    flow.run(DISPUTE, recovery)
+    flow.run(ANALYST_3, recovery)
     assert flow.status(refund) == "reversed"
-    assert flow.propose(DISPUTE, REFUND, stage.purchase, amount=Decimal("1"))["status"] == "approved"
+    assert flow.propose(ANALYST_3, REFUND, stage.purchase, amount=Decimal("1"))["status"] == "approved"
 
 
 # --- blocks and representments / ブロックと反論の提出 ---
@@ -522,16 +524,16 @@ def test_blocks_follow_the_same_workflow(stage, flow):
 
     カードやアカウントのブロックには承認者が1人、加盟店のブロックには2人要る。ブロックに金額はない。
     """
-    card = flow.propose(FRAUD_1, BLOCK_CARD, stage.card)
-    account = flow.propose(FRAUD_1, BLOCK_ACCOUNT, stage.customer)
-    merchant = flow.propose(FRAUD_1, BLOCK_MERCHANT, stage.merchant)
+    card = flow.propose(ANALYST_1, BLOCK_CARD, stage.card)
+    account = flow.propose(ANALYST_1, BLOCK_ACCOUNT, stage.customer)
+    merchant = flow.propose(ANALYST_1, BLOCK_MERCHANT, stage.merchant)
     assert [a["required_approvals"] for a in (card, account, merchant)] == [1, 1, 2]
     assert card["amount"] is None and account["case_id"] is not None
     assert f"case:{account['case_id']}" in account["evidence"]
-    assert flow.run(FRAUD_1, flow.approve(APPROVER_1, card))["status"] == "verified"
+    assert flow.run(ANALYST_1, flow.approve(APPROVER_1, card))["status"] == "verified"
     assert flow.simulator.active(stage.world.app, BLOCK_CARD, stage.card) is not None
     with pytest.raises(LookupError):
-        flow.propose(FRAUD_1, BLOCK_CARD, "PAN_aaaaaaaaaaaaaaaa")
+        flow.propose(ANALYST_1, BLOCK_CARD, "PAN_aaaaaaaaaaaaaaaa")
 
 
 def test_representment_is_submitted_only_with_complete_evidence_and_leaves_the_queue(stage, flow):
@@ -540,9 +542,9 @@ def test_representment_is_submitted_only_with_complete_evidence_and_leaves_the_q
     証拠の欠けた異議は提出できない。提出した異議は、作業キューから外れる。
     """
     assert "evidence is missing" in refused(
-        lambda: flow.propose(DISPUTE, REPRESENTMENT, stage.unready_dispute)
+        lambda: flow.propose(ANALYST_3, REPRESENTMENT, stage.unready_dispute)
     )
-    submission = flow.propose(DISPUTE, REPRESENTMENT, stage.ready_dispute, amount=Decimal("1"))
+    submission = flow.propose(ANALYST_3, REPRESENTMENT, stage.ready_dispute, amount=Decimal("1"))
     disputed = stage.world.owner.execute(
         "SELECT amount FROM disputes WHERE dispute_id = %s", (stage.ready_dispute,)
     ).fetchone()[0]
@@ -551,9 +553,9 @@ def test_representment_is_submitted_only_with_complete_evidence_and_leaves_the_q
     if submission["required_approvals"]:
         flow.approve(APPROVER_1, submission)
     assert stage.ready_dispute in {item.dispute_id for item in work_queue(stage.world.app, stage.now)}
-    assert flow.run(DISPUTE, submission)["status"] == "verified"
+    assert flow.run(ANALYST_3, submission)["status"] == "verified"
     assert stage.ready_dispute not in {item.dispute_id for item in work_queue(stage.world.app, stage.now)}
-    assert "cannot be withdrawn" in refused(lambda: flow.reverse(DISPUTE, submission))
+    assert "cannot be withdrawn" in refused(lambda: flow.reverse(ANALYST_3, submission))
 
 
 # --- reading / 読み取り ---
@@ -565,7 +567,7 @@ def test_actions_are_read_by_people_who_work_with_them(stage, flow):
     コンプライアンスと承認者は、操作とその判断を読める。サポート担当と加盟店ユーザーは、読めない。
     """
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
     seen = flow.workflow.get(stage.world.app, COMPLIANCE, hold["action_id"])
     assert [(d["approver"], d["decision"], d["level"]) for d in seen["decisions"]] == [
@@ -590,7 +592,7 @@ def insert_action(connection, **overrides) -> uuid.UUID:
     """
     row = {
         "action_id": uuid.uuid4(), "action_type": PAYOUT_HOLD, "target": "M-1", "amount": Decimal("900000"),
-        "days": 7, "requested_by": FRAUD_1, "reason": "direct", "rollback_plan": "none",
+        "days": 7, "requested_by": ANALYST_1, "reason": "direct", "rollback_plan": "none",
         "idempotency_key": uuid.uuid4().hex,
     } | overrides  # fmt: skip
     columns = ", ".join(row)
@@ -635,7 +637,7 @@ def test_database_refuses_every_shortcut_through_the_states(stage, flow):
         with pytest.raises(psycopg.errors.RaiseException, match=complaint):
             app.execute(
                 f"UPDATE actions SET {setting}, acted_by = %s WHERE action_id = %s",  # noqa: S608
-                (FRAUD_1, action_id),
+                (ANALYST_1, action_id),
             )
         app.rollback()
 
@@ -655,7 +657,7 @@ def test_database_refuses_every_shortcut_through_the_states(stage, flow):
     change("status = 'proposed'", "cannot become proposed")
     app.execute(
         "UPDATE actions SET status = 'executed', execution_ref = 'X', acted_by = %s WHERE action_id = %s",
-        (FRAUD_1, action_id),
+        (ANALYST_1, action_id),
     )
     app.commit()
     change("status = 'executed', execution_ref = 'Y'", "cannot become executed")
@@ -682,7 +684,7 @@ def test_database_refuses_approvals_that_break_the_rules(stage, flow):
         app.rollback()
 
     decide(ANALYST_AND_APPROVER, "requested an action cannot approve")
-    decide(FRAUD_2, "Only a person with an approver role")
+    decide(ANALYST_2, "Only a person with an approver role")
     decide(SUPPORT, "Only a person with an approver role")
     # A level 1 approver who claims level 2 is recorded as level 1, and a second one is refused.
     # レベル2だと偽ったレベル1の承認者は、レベル1として記録され、2人目は断られる。
@@ -706,7 +708,7 @@ def test_what_an_action_says_and_what_was_decided_cannot_be_changed(stage, flow)
     """
     app, owner = stage.world.app, stage.world.owner
     hold = flow.approve(
-        APPROVER_1, flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+        APPROVER_1, flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     )
     for statement in (
         "UPDATE actions SET amount = 9, status = 'executed', execution_ref = 'X' WHERE action_id = %s",
@@ -740,7 +742,7 @@ def test_audit_chain_holds_after_all_of_this(stage, flow):
 
     ワークフローと、断ったことが書いた行は、どれも、前の行とつながっている。
     """
-    hold = flow.propose(FRAUD_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
+    hold = flow.propose(ANALYST_1, PAYOUT_HOLD, stage.merchant, amount=Decimal("900"), days=3)
     refused(lambda: flow.approve(SUPPORT, hold))
-    flow.run(FRAUD_1, flow.approve(APPROVER_1, hold))
+    flow.run(ANALYST_1, flow.approve(APPROVER_1, hold))
     assert first_broken_entry(stage.world.owner) is None

@@ -1,14 +1,13 @@
 # Segregation of Duties and Approver Entitlements
 Policy ID: POL-006
-Version: 2.0
-Effective from: 2026-07-01
+Version: 3.0
+Effective from: 2026-12-01
 Owner: Compliance
 Applies to: All staff with access to the risk console
 
 ## Roles
 - Support agent: reads cases and customer messages with personal data masked. Cannot propose privileged actions.
-- Fraud analyst: investigates alerts and rings, and proposes holds and blocks.
-- Dispute analyst: works disputes, issues refunds within the limit of POL-003 and proposes larger ones.
+- Analyst: investigates alerts and rings, works disputes, proposes holds, blocks and representments, issues refunds within the limit of POL-003 and proposes larger ones.
 - Approver level 1: approves requests within the single-approver limits.
 - Approver level 2: approves any request and is required as one of the two approvers of a high-impact action.
 - Merchant user: sees only the disputes and transactions of their own merchant.

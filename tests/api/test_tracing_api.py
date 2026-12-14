@@ -11,7 +11,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from riskcopilot import tracing
 from riskcopilot.config import Settings
 
-FRAUD_1, APPROVER_1 = "u-fraud-1", "u-approver1-1"
+ANALYST_1, APPROVER_1 = "u-analyst-1", "u-approver1-1"
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def test_a_chat_request_is_one_trace_with_the_model_call_inside_and_no_text(site
     リクエスト、コパイロット、モデルの呼び出しが、1本のトレースになる。答えに、その ID が付く。
     質問や答えの文面は、トレースに入らない。
     """
-    browser = site.login(FRAUD_1)
+    browser = site.login(ANALYST_1)
     spans.clear()
     question = "What is known about merchant M-20431 and the customer Rahul?"
 
@@ -44,7 +44,7 @@ def test_a_chat_request_is_one_trace_with_the_model_call_inside_and_no_text(site
     assert answer.headers["X-Trace-Id"] == f"{request.context.trace_id:032x}"
     assert copilot.parent.span_id == request.context.span_id
     assert model.parent.span_id == copilot.context.span_id
-    assert request.attributes["user.id"] == FRAUD_1 and request.attributes["http.status"] == 200
+    assert request.attributes["user.id"] == ANALYST_1 and request.attributes["http.status"] == 200
     assert copilot.attributes["copilot.status"] == "answered" and copilot.attributes["prompt.version"]
     assert model.attributes["openinference.span.kind"] == "LLM" and model.attributes["llm.outcome"] == "ok"
     assert model.attributes["llm.token_count.prompt"] > 0
@@ -60,7 +60,7 @@ def test_the_steps_of_one_action_can_be_found_by_its_id_across_people(site, span
     提案・承認・実行は、別々の人のリクエスト。どのスパンにも、操作の ID が入る。
     ルートは、その型で追う。記録の ID は属性に入り、名前には入らない。
     """
-    analyst, approver = site.login(FRAUD_1), site.login(APPROVER_1)
+    analyst, approver = site.login(ANALYST_1), site.login(APPROVER_1)
     spans.clear()
     proposal = {"action_type": "payout_hold", "target": site.world.merchant_a, "reason": "Refunds rose"}
     proposal["case_id"] = site.world.case_id
@@ -80,7 +80,7 @@ def test_the_steps_of_one_action_can_be_found_by_its_id_across_people(site, span
         name for name in names if action_id in name
     ]
     by_id = {s.context.span_id: s for s in exported}
-    assert {by_id[s.parent.span_id].attributes["user.id"] for s in steps} == {FRAUD_1, APPROVER_1}
+    assert {by_id[s.parent.span_id].attributes["user.id"] for s in steps} == {ANALYST_1, APPROVER_1}
 
 
 def test_a_refused_request_and_a_request_nobody_is_logged_in_for_are_traced_too(site, spans):
@@ -90,7 +90,7 @@ def test_a_refused_request_and_a_request_nobody_is_logged_in_for_are_traced_too(
     """
     spans.clear()
     assert site.visitor().get("/api/cases").status_code == 401
-    assert site.login(FRAUD_1).get("/api/audit").status_code == 403
+    assert site.login(ANALYST_1).get("/api/audit").status_code == 403
     assert site.visitor().get("/api/nothing/4001317634757180").status_code == 404
 
     exported = spans.get_finished_spans()

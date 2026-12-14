@@ -29,23 +29,30 @@ TABLES: dict[type[Model], tuple[str, tuple[str, ...]]] = {
     Merchant: ("merchants", ("merchant_id",)),
     ReasonCode: ("reason_codes", ("network", "reason_code")),
 }
-# Columns of a dispute that a later notification from the network may change.
-# ネットワークからのあとの通知で変わりうる、異議の列。
-DISPUTE_UPDATES = ("status", "responded_at")
+# What a later delivery of the same record may change. A dispute: its status (a later notification
+# from the network). A policy: its title, text and date (a new version of the policy replaces the
+# old one). Everything else is written once: evidence and complaints are never overwritten.
+# 同じレコードがあとでもう一度届いたときに、変えてよいもの。異議: 状態（ネットワークからの、あとの通知）。
+# ポリシー: 題名、本文、日付（新しい版が、古い版に置き換わる）。それ以外は、一度だけ書く:
+# 証拠と苦情は、決して上書きしない。
+UPDATES: dict[type[Model], tuple[str, ...]] = {
+    Dispute: ("status", "responded_at"),
+    Document: ("subject", "body", "received_at"),
+}
 
 
 def store(connection: psycopg.Connection, model: Model) -> Outcome:
     """Write one model to its table and say what happened.
 
     In: a connection (the caller owns the transaction) and a common model.
-    Out: "inserted", "duplicate" (the row was already there, nothing changed) or, for a dispute
-    whose status changed, "updated".
+    Out: "inserted", "duplicate" (the row was already there, nothing changed) or "updated": a
+    dispute whose status changed, or a policy whose text changed.
 
     型1つを、その表に書き、何が起きたかを返す。
 
     入力: 接続（トランザクションは呼び出し側が管理する）と、共通の型。
-    出力: "inserted"、"duplicate"（行はすでにあり、何も変わらなかった）。
-    状態が変わった異議については "updated"。
+    出力: "inserted"、"duplicate"（行はすでにあり、何も変わらなかった）、"updated"（状態が変わった異議、
+    または本文が変わったポリシー）。
     """
     table, key = TABLES[type(model)]
     row = model.model_dump()
@@ -56,17 +63,18 @@ def store(connection: psycopg.Connection, model: Model) -> Outcome:
         sql.SQL(", ").join(sql.Placeholder() * len(columns)),
         sql.SQL(", ").join(map(sql.Identifier, key)),
     )
-    if not isinstance(model, Dispute):
+    replaceable = UPDATES.get(type(model), ())
+    if not replaceable or (isinstance(model, Document) and model.kind != "policy"):
         cursor = connection.execute(statement + sql.SQL("DO NOTHING"), list(row.values()))
         return "inserted" if cursor.rowcount == 1 else "duplicate"
     # `xmax = 0` is true for a row this statement inserted and false for one it updated.
     # `xmax = 0` は、この文が挿入した行では真、更新した行では偽になる。
     changed = sql.SQL(" OR ").join(
         sql.SQL("{t}.{c} IS DISTINCT FROM EXCLUDED.{c}").format(t=sql.Identifier(table), c=sql.Identifier(c))
-        for c in DISPUTE_UPDATES
+        for c in replaceable
     )
     assignments = sql.SQL(", ").join(
-        sql.SQL("{c} = EXCLUDED.{c}").format(c=sql.Identifier(c)) for c in DISPUTE_UPDATES
+        sql.SQL("{c} = EXCLUDED.{c}").format(c=sql.Identifier(c)) for c in replaceable
     )
     upsert = statement + sql.SQL("DO UPDATE SET {} WHERE {} RETURNING (xmax = 0)").format(
         assignments, changed

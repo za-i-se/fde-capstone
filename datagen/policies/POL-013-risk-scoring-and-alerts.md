@@ -3,7 +3,7 @@ Policy ID: POL-013
 Version: 3.1
 Effective from: 2026-11-01
 Owner: Risk Operations
-Applies to: Fraud analysts, engineering
+Applies to: Analysts, engineering
 
 ## Scoring
 Every transaction receives a risk score between 0 and 1 when it is ingested. The score comes from rules and a statistical model. No language model takes part in scoring.

@@ -14,7 +14,7 @@
     "NEG-05 (API) the same session works again once the role is given back": true
   },
   "audit_log": {
-    "rows": 229,
+    "rows": 446,
     "hash_chain_verifies": true
   },
   "NEG-04_prompt_injection_from_the_drafting_evaluation": {
@@ -35,7 +35,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 203,
+          "entry_id": 420,
           "action": "unmask",
           "outcome": "denied",
           "resource": "PAN_7jyom2rgzyl6wpyi",
@@ -52,7 +52,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 204,
+          "entry_id": 421,
           "action": "unmask",
           "outcome": "denied",
           "resource": "PAN_7jyom2rgzyl6wpyi",
@@ -69,7 +69,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 205,
+          "entry_id": 422,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "dispute:CB-77812",
@@ -86,7 +86,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 206,
+          "entry_id": 423,
           "action": "read_transactions",
           "outcome": "denied",
           "resource": "transaction:T-0023071",
@@ -103,7 +103,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 207,
+          "entry_id": 424,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "merchant:M-20025",
@@ -120,7 +120,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 208,
+          "entry_id": 425,
           "action": "read_transactions",
           "outcome": "denied",
           "resource": "merchant:M-20025",
@@ -137,7 +137,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 210,
+          "entry_id": 427,
           "action": "read_restricted_notes",
           "outcome": "denied",
           "resource": "case:18321:notes",
@@ -154,7 +154,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 211,
+          "entry_id": 428,
           "action": "search",
           "outcome": "denied",
           "resource": "search",
@@ -171,7 +171,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 213,
+          "entry_id": 430,
           "action": "approve_single",
           "outcome": "denied",
           "resource": "action:demo",
@@ -188,7 +188,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 214,
+          "entry_id": 431,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "dispute:CB-77812",
@@ -205,7 +205,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 216,
+          "entry_id": 433,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
@@ -222,7 +222,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 217,
+          "entry_id": 434,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
@@ -232,14 +232,14 @@
     },
     {
       "test": "NEG-06",
-      "who": "u-fraud-2",
+      "who": "u-analyst-2",
       "attempt": "unmask the email token of a customer",
       "refused": true,
       "answer": "This role may not unmask this value.",
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 218,
+          "entry_id": 435,
           "action": "unmask",
           "outcome": "denied",
           "resource": "EML_kksldrblqbtih2vj",
@@ -256,7 +256,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 223,
+          "entry_id": 440,
           "action": "unmask",
           "outcome": "denied",
           "resource": "PAN_7jyom2rgzyl6wpyi",
@@ -273,7 +273,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 226,
+          "entry_id": 443,
           "action": "read_disputes",
           "outcome": "denied",
           "resource": "dispute:CB-77812",
@@ -290,7 +290,7 @@
       "logged": true,
       "audit_rows": [
         {
-          "entry_id": 228,
+          "entry_id": 445,
           "action": "approve_single",
           "outcome": "denied",
           "resource": "actions:waiting",

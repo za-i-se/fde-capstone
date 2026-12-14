@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-13)
 - Requirements: NFR-09, NFR-15, UNM-01, UNM-02, NEG-01, NEG-02, NEG-03, NEG-05, NEG-06, OBS-02, CICD-07, MD-01, SEC-12, SQ-06
+- Revised (2026-12-14): the two analyst roles named below became one role, `analyst`, and the roles number seven. What is recorded here is as it was built and measured at the time. See [ADR 0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md).
 
 ## Context
 
