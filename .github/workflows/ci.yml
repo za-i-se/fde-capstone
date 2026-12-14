@@ -10,6 +10,10 @@ name: ci
 #
 # Which test belongs to which gate is decided in one place, tests/conftest.py.
 #
+# Before the gates, one short job decides the scope of the change (scripts/ci_scope.py, ADR 0027):
+# a push that changed only listed documents since the last release gets the secret scan and the
+# requirements check and no gate, and no new release. Everything else runs all three gates.
+#
 # リリースのパイプライン。3つのゲートが並んで動く。リリース（イメージと、その一覧）は、3つとも通ったときにだけ
 # 作る。どれかのゲートで落ちた変更は、そこで止まる。
 #
@@ -19,6 +23,10 @@ name: ci
 #   quality      測ったしきい値: recall と precision、不正グループ、証拠、出典に支えられた主張
 #
 # どのテストがどのゲートに属するかは、tests/conftest.py の1か所で決める。
+#
+# ゲートの前に、短いジョブが変更の範囲を決める（scripts/ci_scope.py、ADR 0027）: 前のリリースから、一覧に
+# ある文書だけが変わった push には、シークレットのスキャンと要件の検査だけを動かす。ゲートは動かさず、新しい
+# リリースも作らない。それ以外は、3つのゲートをすべて動かす。
 
 on:
   push:
@@ -31,6 +39,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces the run before it: the older commit is part of the newer
+# one, and the scope job measures from the last release, so nothing goes untested.
+# The `gate-demo/*` runs are the evidence that a gate stops a change; they are never cancelled.
+# 同じブランチへの新しい push は、前の実行に取って代わる: 古い commit は新しい commit に含まれ、範囲を決める
+# ジョブは前のリリースから測るので、テストされないものは残らない。
+# `gate-demo/*` の実行は、ゲートが変更を止める証拠なので、取り消さない。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/heads/gate-demo/') }}
+
 env:
   APP_ENV: ci
   # The database tests must run here: without a database they fail instead of being skipped.
@@ -41,8 +59,42 @@ env:
   POSTGRES_PASSWORD: ci-only-throwaway
 
 jobs:
+  scope:
+    name: Scope of the change
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To list the release artifacts: the last commit that became a release is the point to compare with.
+      # リリースの成果物を一覧するため: リリースになった最後の commit が、比べる相手になる。
+      actions: read
+    outputs:
+      scope: ${{ steps.decide.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The whole history: to find the last release, and for the secret scan below.
+          # 履歴の全体: 前のリリースを探すためと、下のシークレットのスキャンのため。
+          fetch-depth: 0
+      # Standard library only, on the runner's own Python (3.12): no dependency is installed here.
+      # 標準ライブラリだけを使い、ランナーに入っている Python（3.12）で動かす。ここでは依存を入れない。
+      - name: Decide what this change needs
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_scope.py
+      # Documents are scanned for secrets too, and the requirements matrix is a document.
+      # 文書にもシークレットのスキャンをかける。要件の対応表も文書である。
+      - name: Secret scan (documents only; otherwise the security gate runs it)
+        if: steps.decide.outputs.scope == 'documents'
+        run: make scan-secrets
+      - name: Requirements matrix matches the brief (documents only; otherwise the functional gate runs it)
+        if: steps.decide.outputs.scope == 'documents'
+        run: python3 scripts/check_requirements.py
+
   functional-gate:
     name: Functional gate
+    needs: scope
+    if: needs.scope.outputs.scope == 'code'
     runs-on: ubuntu-latest
     env:
       # The tests on the real event stream, the real vector database and the real embedding model
@@ -79,6 +131,8 @@ jobs:
 
   security-gate:
     name: Security gate
+    needs: scope
+    if: needs.scope.outputs.scope == 'code'
     runs-on: ubuntu-latest
     env:
       REQUIRE_STREAM: "1"
@@ -120,6 +174,8 @@ jobs:
 
   quality-gate:
     name: Quality gate
+    needs: scope
+    if: needs.scope.outputs.scope == 'code'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -148,7 +204,9 @@ jobs:
     # Only what passed every gate becomes a release: when a gate fails, this job is skipped.
     # It runs for pushed branches (not for pull requests), the `gate-demo/*` branches included, so
     # that a stopped change shows a release that was not built.
+    # A change of documents only skips the gates, and so this job: the release before it stays the release.
     # すべてのゲートを通ったものだけが、リリースになる: どれかのゲートが落ちると、このジョブは飛ばされる。
+    # 文書だけの変更では、ゲートが飛ばされ、このジョブも飛ばされる: 前のリリースが、そのままリリースである。
     # push されたブランチで動く（pull request では動かない）。`gate-demo/*` も含める。止められた変更で、
     # リリースが作られなかったことが見えるようにするため。
     needs: [functional-gate, security-gate, quality-gate]

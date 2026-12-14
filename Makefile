@@ -1,4 +1,4 @@
-.PHONY: setup lint test scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test prepush scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -17,6 +17,12 @@ lint: ## Static checks (style, likely bugs, security rules) / 静的検査（書
 
 test: lint ## Lint, then run the test suite / lint のあと、テストを実行する
 	uv run pytest
+
+# One command that must pass before a push; the push is chained behind it: `make prepush && git push`.
+# It reads the committed history, so commit first. A hosted run costs about 26 minutes; this costs none.
+# push の前に通すべきものを1つにまとめたコマンド。push はこの後ろにつなぐ: `make prepush && git push`。
+# commit 済みの履歴を読むので、先に commit する。ホストされた実行は約 26 分かかるが、これは分数を使わない。
+prepush: lint scan-secrets test ## Before a push: lint, the secret scan, every test (then `&& git push`) / push の前に: lint、シークレットのスキャン、すべてのテスト（そのあと `&& git push`）
 
 scan-dependencies: ## Look up every locked dependency in the vulnerability databases; fails on a known vulnerability / lock した依存をすべて脆弱性のデータベースで調べる。既知の脆弱性があれば失敗する
 	mkdir -p .cache

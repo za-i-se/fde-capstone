@@ -32,5 +32,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md) | The roles follow the people the brief names: one analyst role in place of two; compliance kept apart from administration; a revised policy replaces its text at ingestion | Accepted |
 | [0025](0025-the-full-card-number-is-refused-the-last-four-digits-are-given.md) | Asked for a full card number, the copilot refuses by code, records the request and gives the last four digits of a card the person may see | Accepted |
 | [0026](0026-merchant-evidence-submitted-from-the-console-taken-unopened-read-by-the-intake.md) | A merchant user submits evidence from the console for a dispute of their own merchant; the API takes the file unopened and a separate intake reads, protects and deletes it | Accepted |
+| [0027](0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md) | The pipeline runs what a change needs: a newer push replaces the run before it; a change of listed documents gets the secret scan and the requirements check only, measured from the last release | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).
