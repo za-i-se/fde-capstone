@@ -26,5 +26,6 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0018](0018-server-side-sessions-one-json-api-refund-analysis-by-code.md) | Server-side sessions; one JSON API in front of functions that act "as" a person; the cause of a refund spike is counted, not guessed | Accepted |
 | [0019](0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.md) | The copilot calls read-only tools inside the LLM gateway; its statements are checked against the tool results; it can prepare a draft and nothing more | Accepted |
 | [0020](0020-console-as-a-static-page-built-from-text-only.md) | The console is one static page without a build step, built from text only under a content policy without exceptions; a clear value leaves the screen by itself | Accepted |
+| [0021](0021-release-manifest-three-gates-scanners-chosen-by-measurement.md) | A release is a manifest of its parts, checked at start; three gates side by side before a release is built; scanners chosen by running the candidates | Accepted |
 
 Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).

@@ -145,10 +145,14 @@ jobs:
 
   release:
     name: Build the release
-    # Only what passed every gate becomes a release, and only from the two release branches.
-    # すべてのゲートを通ったものだけが、リリースになる。作るのは、2つのリリース用のブランチからだけ。
+    # Only what passed every gate becomes a release: when a gate fails, this job is skipped.
+    # It runs for pushed branches (not for pull requests), the `gate-demo/*` branches included, so
+    # that a stopped change shows a release that was not built.
+    # すべてのゲートを通ったものだけが、リリースになる: どれかのゲートが落ちると、このジョブは飛ばされる。
+    # push されたブランチで動く（pull request では動かない）。`gate-demo/*` も含める。止められた変更で、
+    # リリースが作られなかったことが見えるようにするため。
     needs: [functional-gate, security-gate, quality-gate]
-    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'capstone')
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

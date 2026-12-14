@@ -1,0 +1,177 @@
+{
+  "measured_on": "2026-12-14",
+  "where": "GitHub Actions, ubuntu-latest (workflow scanner-comparison)",
+  "run": "https://github.com/za-i-se/fde-capstone/actions/runs/49213141420",
+  "earlier_run_without_our_gitleaks_configuration": {
+    "run": "https://github.com/za-i-se/fde-capstone/actions/runs/49212699119",
+    "gitleaks_repository_findings": 6,
+    "note": "All six were made-up values in test fixtures and in the comparison script; they are now in the allowlist of .gitleaks.toml."
+  },
+  "versions": {
+    "ruff": "the project's locked version",
+    "bandit": "1.8.6",
+    "semgrep": "1.189.0 (rule pack p/python)",
+    "pip-audit": "2.9.0",
+    "osv-scanner": "v2.7.1",
+    "trivy": "v0.77.0",
+    "detect-secrets": "1.5.0",
+    "gitleaks": "v8.30.1",
+    "trufflehog": "v3.100.1"
+  },
+  "how_to_read": "planted_found counts the planted cases a tool reported (eight pieces of insecure code, five old packages, five made-up secrets). repository_findings counts what the tool reported on this repository as committed. Seconds include the start of the tool; for tools in containers the first run also includes pulling the image.",
+  "planted": {
+    "static": [
+      "eval_input",
+      "no_tls_check",
+      "pickle_from_input",
+      "shell_from_input",
+      "sql_from_input",
+      "temp_file_race",
+      "weak_hash",
+      "yaml_load"
+    ],
+    "dependencies": [
+      "django",
+      "jinja2",
+      "pyyaml",
+      "requests",
+      "urllib3"
+    ],
+    "secrets": [
+      "gateway_key",
+      "generic_api_key",
+      "password",
+      "private_key",
+      "session_token"
+    ]
+  },
+  "tools": {
+    "ruff (S rules)": {
+      "kind": "static",
+      "ran": true,
+      "planted_found": 8,
+      "planted_total": 8,
+      "planted_missed": [],
+      "planted_seconds": 0.1,
+      "repository_findings": 0,
+      "repository_seconds": 0.1,
+      "note": ""
+    },
+    "bandit": {
+      "kind": "static",
+      "ran": true,
+      "planted_found": 8,
+      "planted_total": 8,
+      "planted_missed": [],
+      "planted_seconds": 0.3,
+      "repository_findings": 8,
+      "repository_seconds": 0.6,
+      "note": ""
+    },
+    "semgrep": {
+      "kind": "static",
+      "ran": true,
+      "planted_found": 2,
+      "planted_total": 8,
+      "planted_missed": [
+        "eval_input",
+        "no_tls_check",
+        "pickle_from_input",
+        "sql_from_input",
+        "temp_file_race",
+        "yaml_load"
+      ],
+      "planted_seconds": 2.4,
+      "repository_findings": 1,
+      "repository_seconds": 4.9,
+      "note": ""
+    },
+    "pip-audit": {
+      "kind": "dependencies",
+      "ran": true,
+      "planted_found": 5,
+      "planted_total": 5,
+      "planted_missed": [],
+      "planted_seconds": 0.7,
+      "repository_findings": 0,
+      "repository_seconds": 2.1,
+      "note": ""
+    },
+    "osv-scanner": {
+      "kind": "dependencies",
+      "ran": true,
+      "planted_found": 5,
+      "planted_total": 5,
+      "planted_missed": [],
+      "planted_seconds": 16.2,
+      "repository_findings": 0,
+      "repository_seconds": 0.7,
+      "note": ""
+    },
+    "trivy": {
+      "kind": "dependencies",
+      "ran": true,
+      "planted_found": 5,
+      "planted_total": 5,
+      "planted_missed": [],
+      "planted_seconds": 31.2,
+      "repository_findings": 0,
+      "repository_seconds": 25.0,
+      "note": ""
+    },
+    "detect-secrets": {
+      "kind": "secrets",
+      "ran": true,
+      "planted_found": 4,
+      "planted_total": 5,
+      "planted_missed": [
+        "gateway_key"
+      ],
+      "planted_seconds": 0.3,
+      "repository_findings": 22,
+      "repository_seconds": 7.4,
+      "note": ""
+    },
+    "gitleaks": {
+      "kind": "secrets",
+      "ran": true,
+      "planted_found": 4,
+      "planted_total": 5,
+      "planted_missed": [
+        "password"
+      ],
+      "planted_seconds": 2.0,
+      "repository_findings": 0,
+      "repository_seconds": 1.5,
+      "note": ""
+    },
+    "gitleaks + own rule": {
+      "kind": "secrets",
+      "ran": true,
+      "planted_found": 5,
+      "planted_total": 5,
+      "planted_missed": [],
+      "planted_seconds": 0.5,
+      "repository_findings": 0,
+      "repository_seconds": 2.0,
+      "note": ""
+    },
+    "trufflehog": {
+      "kind": "secrets",
+      "ran": true,
+      "planted_found": 0,
+      "planted_total": 5,
+      "planted_missed": [
+        "gateway_key",
+        "generic_api_key",
+        "password",
+        "private_key",
+        "session_token"
+      ],
+      "planted_seconds": 4.9,
+      "repository_findings": 0,
+      "repository_seconds": 1.9,
+      "note": ""
+    }
+  }
+}
