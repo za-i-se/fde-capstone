@@ -38,6 +38,7 @@ LLM の窓口: 言語モデルへの呼び出しは、すべて `LlmGateway.ask`
 この出口の漏えいテストは、それで全文を読む。保存はしない。
 """
 
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -46,7 +47,7 @@ import psycopg
 from pydantic import BaseModel
 
 from riskcopilot.config import Settings
-from riskcopilot.llm.client import LlmClient, OpenAIClient
+from riskcopilot.llm.client import Item, LlmClient, OpenAIClient, Turn
 from riskcopilot.llm.fake import FakeLlm
 from riskcopilot.protection.text import remaining_shapes
 
@@ -156,6 +157,83 @@ class LlmGateway:
             )
         self._record(connection, purpose, subject_ref, "ok", seconds=seconds, **tokens)
         return Answer(generated.parsed, self.model, generated.input_tokens, generated.output_tokens, seconds)
+
+    def converse(
+        self,
+        connection: psycopg.Connection,
+        purpose: str,
+        subject_ref: str,
+        instructions: str,
+        items: list[Item],
+        tools: list[dict],
+        shape: type[BaseModel],
+    ) -> Turn:
+        """Take one step of a conversation with tools, with the same checks and record as `ask`.
+
+        In: a connection (the caller commits), the purpose and subject, the instructions, the
+        conversation so far (messages, earlier tool calls and their results), the tools on offer
+        and the shape of the final answer. Out: a `Turn` with tool calls to run or the answer.
+        Everything that is sent (messages, tool results, tool arguments) and everything that
+        comes back (the answer, the arguments of new tool calls) passes the leakage check.
+        Raises `LlmUnavailable` like `ask`.
+
+        道具つきの会話を1段階進める。検査と記録は、`ask` と同じ。
+
+        入力: 接続（確定は呼ぶ側）、目的と対象、指示、ここまでの会話（メッセージ、以前の道具の呼び出しと
+        結果）、使える道具、最終の答えの形。出力: 実行する道具の呼び出しか、答えの入った `Turn`。
+        送るもの（メッセージ、道具の結果、道具の引数）も、返ってきたもの（答え、新しい道具の呼び出しの引数）も、
+        すべて漏えいの検査を通る。だめなときは、`ask` と同じく `LlmUnavailable` を出す。
+        """
+        outgoing = [instructions]
+        for item in items:
+            if "call" in item:
+                outgoing.append(json.dumps(item["call"].arguments))
+            else:
+                outgoing.append(item.get("content") or item.get("output") or "")
+        shapes = [shape_ for text in outgoing for shape_ in remaining_shapes(text)]
+        if shapes:
+            self._blocked(connection, purpose, subject_ref, "prompt", shapes, "blocked_before_send")
+        if self.client is None:
+            self._record(connection, purpose, subject_ref, "failed", detail="no model configured")
+            raise LlmUnavailable("No language model is configured.")
+        started = time.monotonic()
+        try:
+            turn = self.client.converse(self.model, instructions, items, tools, shape)
+        except Exception as error:
+            seconds = time.monotonic() - started
+            self._record(
+                connection, purpose, subject_ref, "failed", seconds=seconds, detail=type(error).__name__
+            )
+            logger.warning("language model call failed (%s) for %s", type(error).__name__, subject_ref)
+            raise LlmUnavailable("The language model did not answer.") from None
+        seconds = time.monotonic() - started
+        tokens = {"input_tokens": turn.input_tokens, "output_tokens": turn.output_tokens}
+        if not turn.calls and turn.parsed is None:
+            self._record(
+                connection, purpose, subject_ref, "failed", seconds=seconds, detail="refused", **tokens
+            )
+            raise LlmUnavailable("The language model declined to answer.")
+        answer = (
+            json.dumps([call.arguments for call in turn.calls])
+            if turn.calls
+            else turn.parsed.model_dump_json()
+        )
+        if self.transcript is not None:
+            entry = {
+                "purpose": purpose,
+                "subject": subject_ref,
+                "prompt": "\n".join(outgoing),
+                "answer": answer,
+            }
+            self.transcript.append(entry)
+        shapes = remaining_shapes(answer)
+        if shapes:
+            self._blocked(
+                connection, purpose, subject_ref, "answer", shapes, "blocked_response", seconds, tokens
+            )
+        detail = "tools: " + ", ".join(call.name for call in turn.calls) if turn.calls else ""
+        self._record(connection, purpose, subject_ref, "ok", seconds=seconds, detail=detail, **tokens)
+        return turn
 
     def _blocked(
         self,

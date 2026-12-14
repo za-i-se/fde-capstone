@@ -23,8 +23,9 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Re
 
 from riskcopilot.access import notes, sessions, unmask, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
-from riskcopilot.api.schemas import DecideIn, LoginIn, NoteIn, ProposeIn, ReverseIn, UnmaskIn
+from riskcopilot.api.schemas import ChatIn, DecideIn, LoginIn, NoteIn, ProposeIn, ReverseIn, UnmaskIn
 from riskcopilot.api.services import Services
+from riskcopilot.copilot import memory
 
 COOKIE = "rc_session"
 CONSOLE_HEADER = "riskcopilot-console"
@@ -299,6 +300,29 @@ def reverse(
     )
     connection.commit()
     return reversal
+
+
+# --- copilot / コパイロット ---
+
+
+@router.post("/chat", dependencies=[Changing])
+def chat(body: ChatIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Ask the copilot. It answers from the records as this person, and can change nothing.
+
+    コパイロットに尋ねる。この人として、記録から答える。コパイロットは、何も変えられない。
+    """
+    reply = services.copilot.answer(
+        connection, user_id, body.message, now=services.now(), conversation_id=body.conversation_id,
+        subject=body.subject,
+    )  # fmt: skip
+    connection.commit()
+    return services.copilot.as_dict(reply)
+
+
+@router.get("/chat/{conversation_id}")
+def conversation(conversation_id: str, user_id: User, connection: Db, services: Shared) -> list[dict]:
+    """The messages of one's own conversation, oldest first. / 自分の会話のメッセージ。古い順。"""
+    return memory.history(connection, services.access, user_id, conversation_id)
 
 
 # --- unmask and audit / マスクの解除と監査ログ ---

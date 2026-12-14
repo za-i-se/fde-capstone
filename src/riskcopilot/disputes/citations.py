@@ -58,18 +58,22 @@ class CheckedClaim:
 def facts_in(text: str) -> set[str]:
     """The checkable facts in a text: tokens, IDs and numbers of two or more digits.
 
-    Numbers are compared without thousands separators, so "17,900.01" and "17900.01" are the same.
+    Numbers are compared without thousands separators and without zeros at the end of the decimals,
+    so "17,900.01" and "17900.01" are the same, and so are "900.00" and "900".
     Example: "Order ORD-1950417 for 17,900.01 INR to NAM_jviwysfy2aosuff2"
     -> {"ORD-1950417", "17900.01", "NAM_jviwysfy2aosuff2"}.
 
     文章の中の、確かめられる事実: トークン、ID、2桁以上の数。
 
-    数は、桁区切りを除いて比べる。"17,900.01" と "17900.01" は同じとみなす。
+    数は、桁区切りと、小数の末尾の 0 を除いて比べる。"17,900.01" と "17900.01" は同じとみなす。
+    "900.00" と "900" も同じとみなす。
     """
     facts = set(_TOKEN.findall(text)) | set(_IDENTIFIER.findall(text))
     rest = _IDENTIFIER.sub(" ", _TOKEN.sub(" ", text))
     for number in _NUMBER.findall(rest):
         plain = number.replace(",", "").rstrip(".")
+        if "." in plain:
+            plain = plain.rstrip("0").rstrip(".")
         if sum(character.isdigit() for character in plain) >= 2:
             facts.add(plain)
     return facts

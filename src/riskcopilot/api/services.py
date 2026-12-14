@@ -24,6 +24,8 @@ from riskcopilot.access.control import Access
 from riskcopilot.actions.simulator import Simulator
 from riskcopilot.actions.workflow import Workflow
 from riskcopilot.config import Settings
+from riskcopilot.copilot.chat import Copilot
+from riskcopilot.copilot.tools import Toolbox
 from riskcopilot.db.connection import app_conninfo
 from riskcopilot.disputes.deadlines import now_for
 from riskcopilot.llm.gateway import LlmGateway, build_gateway
@@ -153,6 +155,14 @@ class Services:
             return any(span.kind == Kind.NAME for span in detector.detect(plain))
 
         return holds_a_name
+
+    @cached_property
+    def copilot(self) -> Copilot:
+        """The chat, on the same access check, workflow, search and model as everything else.
+
+        チャット。権限の検査、ワークフロー、検索、モデルは、ほかのすべてと同じものを使う。
+        """
+        return Copilot(self.access, self.llm, Toolbox(self.access, self.workflow, self.search, self.llm))
 
     def now(self) -> datetime:
         """The moment to treat as now for deadlines and windows (APP_NOW, or the real time).

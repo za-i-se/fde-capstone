@@ -69,6 +69,17 @@ class ReverseIn(Strict):
     reason: Sentence
 
 
+class ChatIn(Strict):
+    """A message to the copilot, with the conversation it continues and what the conversation is about.
+
+    コパイロットへのメッセージと、続ける会話、会話が何についてか。
+    """
+
+    message: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
+    conversation_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f-]{36}$")] | None = None
+    subject: Annotated[str, StringConstraints(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]*$")] = ""
+
+
 class UnmaskIn(Strict):
     """A request to see the clear value behind a token. / トークンの裏の平文の値を見る依頼。"""
 

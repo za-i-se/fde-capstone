@@ -116,6 +116,7 @@ class Workflow:
         evidence: Iterable[str] = (),
         case_id: int | None = None,
         idempotency_key: str | None = None,
+        dry_run: bool = False,
     ) -> dict:
         """Propose a privileged action. Nothing is executed; the action waits for its approvals.
 
@@ -139,13 +140,18 @@ class Workflow:
 
         金額のない保留は、いま加盟店に支払われる予定の金額を止める。日数がなければ、承認者1人で承認できる
         最長の日数にする。
+
+        With `dry_run` nothing is stored: the proposal is written, judged by the database and
+        taken back, and what it would have looked like is returned (see `preview`).
+        `dry_run` を付けると、何も保存しない: 提案を書き、データベースに判断させ、取り消して、
+        「提案していたらどうなっていたか」を返す（`preview` を参照）。
         """
         if action_type not in ACTION_TYPES:
             raise ValueError(f"unknown action type {action_type!r}")
         permission, resource = PROPOSE_PERMISSION[action_type], f"{action_type}:{target}"
         self.access.require(connection, user_id, permission, resource)
         key = idempotency_key or uuid.uuid4().hex
-        earlier = self._by_key(connection, key)
+        earlier = None if dry_run else self._by_key(connection, key)
         if earlier is not None:
             return self._same_request(connection, user_id, earlier, action_type, target, None, permission)
         reason = self._clean_reason(connection, user_id, permission, resource, reason)
@@ -174,11 +180,38 @@ class Workflow:
             uuid.uuid4(), action_type, target, amount, days, None, user_id, reason, Jsonb(references),
             Jsonb(impact), ROLLBACK_PLAN[action_type], key, case_id,
         )  # fmt: skip
-        stored = self._store(connection, user_id, permission, resource, values)
+        stored = self._store(connection, user_id, permission, resource, values, dry_run)
         if stored is None:
             earlier = self._by_key(connection, key)
             return self._same_request(connection, user_id, earlier, action_type, target, None, permission)
         return stored
+
+    def preview(
+        self,
+        connection: psycopg.Connection,
+        user_id: str,
+        action_type: str,
+        target: str,
+        reason: str,
+        **options,
+    ) -> dict:
+        """What a proposal would look like, without creating it: the copilot's "draft of a proposal".
+
+        The proposal goes through everything a real one does (the role check, the evidence, the
+        database's rules and its count of approvals) inside a part of the transaction that is
+        always rolled back. So the preview cannot disagree with what `propose` would do, and it
+        leaves nothing behind: no action, no audit row of a proposal, no case event. A refusal is
+        recorded like any other. Out: the action with `action_id` None and status "not_created".
+
+        提案していたらどうなるかを、作らずに返す: コパイロットの「提案の下書き」。
+
+        提案は、本物と同じものをすべて通る（役割の検査、証拠、データベースの決まりと、承認の数）。ただし、
+        必ず取り消されるトランザクションの一部の中で行う。だから、下書きは `propose` の結果と食い違わず、
+        あとに何も残さない: 操作も、提案の監査ログの行も、ケースの記録も。
+        断ったことは、ほかと同じく記録される。
+        出力: 操作。`action_id` は None、状態は "not_created"。
+        """
+        return self.propose(connection, user_id, action_type, target, reason, dry_run=True, **options)
 
     def propose_reversal(
         self,
@@ -521,7 +554,13 @@ class Workflow:
             self.access.deny(connection, user_id, permission, resource, why)
 
     def _store(
-        self, connection: psycopg.Connection, user_id: str, permission: str, resource: str, values: tuple
+        self,
+        connection: psycopg.Connection,
+        user_id: str,
+        permission: str,
+        resource: str,
+        values: tuple,
+        dry_run: bool = False,
     ) -> dict | None:
         """Insert a proposal. The database sets the approvals it needs and may refuse it.
 
@@ -538,6 +577,11 @@ class Workflow:
         """
         action_id = values[0]
         try:
+            if dry_run:
+                with connection.transaction(force_rollback=True):
+                    connection.execute(_INSERT, values)
+                    draft = self._load(connection, action_id)
+                return draft | {"action_id": None, "status": "not_created", "idempotency_key": None}
             connection.execute(_INSERT, values)
         except psycopg.errors.RaiseException as refused:
             self.access.deny(connection, user_id, permission, resource, refused.diag.message_primary)

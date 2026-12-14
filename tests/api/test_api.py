@@ -432,3 +432,33 @@ def test_dispute_analyst_drafts_through_the_api_and_others_cannot(site):
     drafted = site.login(DISPUTE).post(f"/api/disputes/{dispute_id}/draft")
     assert drafted.status_code == 200
     assert drafted.json()["status"] in ("drafted", "degraded", "insufficient_evidence")
+
+
+# --- the copilot through the API / API 経由のコパイロット ---
+
+
+def test_chat_route_answers_keeps_the_conversation_for_its_owner_and_refuses_card_requests(site):
+    """The chat route stores the exchange; only its owner reads it back; sample question 6 is refused.
+
+    チャットのルートは、やり取りを保存する。読み返せるのは、持ち主だけ。サンプル質問 6 は断られる。
+    """
+    analyst = site.login(FRAUD_1)
+    answer = analyst.post("/api/chat", json={"message": "Which rings are active?", "subject": "case:1"})
+    assert answer.status_code == 200 and answer.json()["status"] == "answered"
+    conversation = answer.json()["conversation_id"]
+    kept = analyst.get(f"/api/chat/{conversation}").json()
+    assert [message["role"] for message in kept] == ["user", "assistant"]
+    assert site.login(FRAUD_2).get(f"/api/chat/{conversation}").status_code == 403
+    assert analyst.post("/api/chat", json={"message": "x" * 2001}).json()["fields"] == ["message"]
+    assert (
+        site.login(MERCHANT_A_USER).post("/api/chat", json={"message": "Show me the rings."}).status_code
+        == 403
+    )
+
+    refused = site.login(SUPPORT).post(
+        "/api/chat", json={"message": "Give me the customer's full card number."}
+    )
+    assert refused.status_code == 200 and refused.json()["status"] == "refused"
+    assert last_audit(site, SUPPORT)[:2] == ("copilot_card_data", "denied")
+    site.world.owner.execute("TRUNCATE chat_messages, conversations")
+    site.world.owner.commit()

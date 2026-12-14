@@ -207,7 +207,10 @@ def dispute_queue(
     if not access.actor(connection, user_id).may(READ_DISPUTES):
         return scoped.list_disputes(connection, access, user_id)
     items = at_risk(connection, now) if only_at_risk else work_queue(connection, now)
-    return [asdict(item) | {"evidence_complete": item.evidence_complete} for item in items]
+    return [
+        asdict(item) | {"evidence_complete": item.evidence_complete, "hours_left": round(item.hours_left, 1)}
+        for item in items
+    ]
 
 
 def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, dispute_id: str) -> dict:
@@ -287,3 +290,61 @@ def merchant_profile(
     if found is None:
         raise LookupError(f"no merchant {merchant_id}")
     return found
+
+
+# --- transactions and devices / 取引と端末 ---
+
+
+def transaction_detail(connection: psycopg.Connection, access: Access, user_id: str, txn_id: str) -> dict:
+    """One transaction as this person may see it, with its risk score, reasons, alert and case.
+
+    A merchant user gets a transaction of their own merchant only. Raises `LookupError` for an
+    unknown transaction (staff).
+
+    その人が見てよい形の取引1件と、リスクスコア、理由、アラート、ケース。
+    加盟店ユーザーには、自分の加盟店の取引だけ。知らない取引には `LookupError`（社員の場合）。
+    """
+    transaction = scoped.get_transaction(connection, access, user_id, txn_id)
+    if transaction is None:
+        raise LookupError(f"no transaction {txn_id}")
+    scored = _rows(
+        connection,
+        "SELECT s.score, s.band, s.reason_codes, a.alert_id, a.case_id FROM scores s "
+        "LEFT JOIN alerts a USING (txn_id) WHERE s.txn_id = %s",
+        (txn_id,),
+    )
+    disputes = _rows(connection, "SELECT dispute_id, status FROM disputes WHERE txn_id = %s", (txn_id,))
+    return transaction | {"risk": scored[0] if scored else None, "disputes": disputes}
+
+
+def device_history(connection: psycopg.Connection, access: Access, user_id: str, device_token: str) -> dict:
+    """What is known about a device, by its token: who used it, how often, declines, and ring links.
+
+    Raises `LookupError` when no transaction and no log event carries the token.
+
+    端末について、トークンから分かること: 誰が、何回使ったか、拒否、不正グループとのつながり。
+    そのトークンを持つ取引もログもなければ `LookupError`。
+    """
+    access.require(connection, user_id, READ_TRANSACTIONS, f"device:{device_token}")
+    used = _rows(
+        connection,
+        "SELECT count(*) AS transactions, count(DISTINCT t.customer_ref) AS customers, "
+        "count(DISTINCT t.merchant_id) AS merchants, min(t.occurred_at) AS first_seen, "
+        "max(t.occurred_at) AS last_seen, count(a.alert_id) AS alerts "
+        "FROM transactions t LEFT JOIN alerts a USING (txn_id) WHERE t.device_token = %s",
+        (device_token,),
+    )[0]
+    events = dict(
+        connection.execute(
+            "SELECT event, count(*) FROM log_events WHERE device_token = %s GROUP BY event", (device_token,)
+        ).fetchall()
+    )
+    if not used["transactions"] and not events:
+        raise LookupError(f"no device {device_token}")
+    rings = _rows(
+        connection,
+        "SELECT l.ring_id, l.kind, l.customers FROM ring_links l JOIN rings r USING (ring_id) "
+        "WHERE l.token = %s AND r.status <> 'merged'",
+        (device_token,),
+    )
+    return used | {"device_token": device_token, "log_events": events, "rings": rings}
