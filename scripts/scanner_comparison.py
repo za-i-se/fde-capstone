@@ -119,18 +119,26 @@ def plant(folder: Path) -> None:
 
 
 def run(command: list[str], cwd: Path) -> tuple[str, float, int | None]:
-    """Run a command. Out: (its standard output, the seconds it took, its status).
+    """Run a command. Out: (its report, the seconds it took, its status).
 
-    The status is None when the command could not run at all.
+    The report is the file the tool wrote to "{out}/report.json" when there is one, otherwise
+    its standard output. The status is None when the command could not run at all.
 
     コマンドを実行する。出力:（標準出力、かかった秒数、終了コード。実行できなかったときは None）。
     """
-    started = time.monotonic()
-    try:
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)  # noqa: S603
-    except (OSError, subprocess.TimeoutExpired) as problem:
-        return str(problem), round(time.monotonic() - started, 1), None
-    return done.stdout or done.stderr, round(time.monotonic() - started, 1), done.returncode
+    with tempfile.TemporaryDirectory() as out:
+        Path(out).chmod(0o777)
+        command = [part.replace("{out}", out) for part in command]
+        started = time.monotonic()
+        try:
+            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)  # noqa: S603
+        except (OSError, subprocess.TimeoutExpired) as problem:
+            return str(problem), round(time.monotonic() - started, 1), None
+        seconds = round(time.monotonic() - started, 1)
+        written = Path(out) / "report.json"
+        if written.exists():
+            return written.read_text(encoding="utf-8"), seconds, done.returncode
+        return done.stdout or done.stderr, seconds, done.returncode
 
 
 def parsed(text: str) -> object:
@@ -211,15 +219,21 @@ def read(tool: str, text: str) -> tuple[set[str], int] | None:
         return None
 
 
-def docker(image: str, *args: str) -> list[str]:
+def docker(image: str, *args: str, writes_report: bool = False) -> list[str]:
     """A command that runs a tool from its container image on the current folder, mounted read-only.
 
+    With `writes_report`, a second folder is mounted at /out for a tool that writes its report to
+    a file; "{out}" is replaced by a fresh folder for each run.
+
     道具を、コンテナのイメージから動かすコマンド。いまのフォルダを、読み取り専用で見せる。
+    `writes_report` を付けると、レポートをファイルに書く道具のために、2つ目のフォルダを /out に見せる。
+    "{out}" は、実行のたびに、新しいフォルダに置き換える。
     """
-    return ["docker", "run", "--rm", "-v", ".:/work:ro", "-w", "/work", image, *args]
+    extra = ["--user", "0", "-v", "{out}:/out"] if writes_report else []
+    return ["docker", "run", "--rm", *extra, "-v", ".:/work:ro", "-w", "/work", image, *args]
 
 
-GITLEAKS = ("--report-format", "json", "--report-path", "/dev/stdout", "--exit-code", "0", "--no-banner")
+GITLEAKS = ("--report-format", "json", "--report-path", "/out/report.json", "--exit-code", "0", "--no-banner")
 JSON_OUT = ("--output-format", "json")
 AUDIT = ("--disable-pip", "--no-deps", "-f", "json", "--progress-spinner", "off")
 OSV, TRIVY = "ghcr.io/google/osv-scanner:latest", "aquasec/trivy:latest"
@@ -294,7 +308,11 @@ CANDIDATES = {
             ["uvx", "detect-secrets", "scan", "--all-files", "secrets"],
             ["uvx", "detect-secrets", "scan", "--all-files", "."],
         ),
-        "gitleaks": (True, docker(LEAKS, "dir", "secrets", *GITLEAKS), docker(LEAKS, "dir", ".", *GITLEAKS)),
+        "gitleaks": (
+            True,
+            docker(LEAKS, "dir", "secrets", *GITLEAKS, writes_report=True),
+            docker(LEAKS, "dir", ".", *GITLEAKS, writes_report=True),
+        ),
         "trufflehog": (
             True,
             docker(HOG, "filesystem", "secrets", "--json", "--no-update", "--no-verification"),
