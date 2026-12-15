@@ -31,9 +31,13 @@ runs:
       shell: bash
       run: docker compose up -d redpanda qdrant --wait
       env:
-        # Compose reads the whole file; this value belongs to a service that is not started here.
-        # Compose はファイル全体を読む。この値は、ここでは起動しないサービスのもの。
+        # Compose reads the whole file and refuses it when a required value is missing, also for services
+        # that are not started here. A test holds this list against compose.yaml (tests/test_ci_scope.py).
+        # Compose はファイル全体を読み、必須の値が1つでも欠けていると、ここで起動しないサービスの分でも断る。
+        # テストが、この一覧を compose.yaml と突き合わせる（tests/test_ci_scope.py）。
         APP_DB_PASSWORD: not-used-in-ci
+        METRICS_DB_PASSWORD: not-used-in-ci
+        GRAFANA_ADMIN_PASSWORD: not-used-in-ci
     # The embedding model (66 MB) is downloaded on first use; the cache spares the download next time.
     # embedding のモデル（66 MB）は、最初に使うときにダウンロードされる。キャッシュがあれば、次からは省ける。
     - name: Cache the embedding model

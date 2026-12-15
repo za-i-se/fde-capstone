@@ -4,6 +4,7 @@ push に対してパイプラインが何を動かすか（scripts/ci_scope.py�
 """
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -251,3 +252,28 @@ def test_document_checks_of_the_scope_job_are_the_secret_scan_and_the_requiremen
     on_documents = [step["run"] for step in steps if step.get("if") == condition]
 
     assert on_documents == ["make scan-secrets", "python3 scripts/check_requirements.py"]
+
+
+def test_pipeline_gives_compose_every_value_the_compose_file_requires():
+    """Compose refuses the whole file when one required variable is missing, whichever service it belongs to.
+
+    So every variable compose.yaml marks as required must be set where the pipeline calls Compose.
+
+    Compose は、必須の変数が1つでも欠けていると、それがどのサービスのものでも、ファイル全体を断る。
+
+    だから、compose.yaml が必須としている変数は、pipeline が Compose を呼ぶ場所で、
+    すべて設定されていなければならない。
+    """
+    root = Path(__file__).resolve().parent.parent
+    required = set(re.findall(r"\$\{([A-Z_]+):\?", (root / "compose.yaml").read_text(encoding="utf-8")))
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    action = yaml.safe_load(
+        (root / ".github" / "actions" / "setup" / "action.yml").read_text(encoding="utf-8")
+    )
+    given = set(workflow.get("env", {}))
+    for step in action["runs"]["steps"]:
+        if "docker compose" in step.get("run", ""):
+            given |= set(step.get("env", {}))
+
+    assert len(required) >= 4
+    assert required <= given, sorted(required - given)
