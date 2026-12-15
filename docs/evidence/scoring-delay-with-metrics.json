@@ -1,0 +1,48 @@
+{
+  "what": "The steady scoring test of docs/evidence/load-test.json run again with the worker counting every event and every commit for Prometheus (riskcopilot.monitoring.metrics.WorkerMetrics), to see what counting costs.",
+  "measured_at": "2026-12-15T08:43:43+00:00",
+  "machine": {
+    "processor": "arm",
+    "cores": 10,
+    "system": "Darwin 24.6.0",
+    "everything_on_this_one_machine": true
+  },
+  "command": "uv run python -m scripts.load_test --only steady --seconds 90",
+  "with_counting": {
+    "seconds": 90,
+    "events_a_second": 290,
+    "sent": 26100,
+    "stored": 26100,
+    "lost": 0,
+    "delay": {
+      "measured": 26100,
+      "p50_ms": 34,
+      "p95_ms": 44,
+      "p99_ms": 45,
+      "max_ms": 84
+    },
+    "worker_cpu_percent_of_one_core": {
+      "median": 20.8,
+      "highest": 26.0
+    }
+  },
+  "without_counting_measured_earlier": {
+    "seconds": 180,
+    "events_a_second": 290,
+    "sent": 52200,
+    "stored": 52200,
+    "lost": 0,
+    "delay": {
+      "measured": 52200,
+      "p50_ms": 35,
+      "p95_ms": 45,
+      "p99_ms": 49,
+      "max_ms": 112
+    },
+    "worker_cpu_percent_of_one_core": {
+      "median": 21.2,
+      "highest": 23.6
+    }
+  },
+  "how_to_read": "Two runs on one laptop, of different length; differences of a few milliseconds are within what two runs of the same code show."
+}

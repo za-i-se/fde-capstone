@@ -1,0 +1,330 @@
+"""Monitoring: the role a dashboard reads with, the views it reads, and the numbers the processes give out.
+
+監視: ダッシュボードが読むときの役割、読む view、そしてプロセスが自分について出す数字。
+"""
+
+import re
+import secrets
+import socket
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+from prometheus_client import generate_latest
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from riskcopilot.disputes.deadlines import work_queue
+from riskcopilot.monitoring import metrics
+from riskcopilot.monitoring.reader import CONNECTION_LIMIT, ensure_reader
+from riskcopilot.protection.text import remaining_shapes
+from riskcopilot.protection.tokens import Kind
+from training import copilot_evaluation, draft_evaluation
+
+NOW = datetime(2026, 12, 2, tzinfo=UTC)
+
+# Every view of the schema and the columns it may hold. A new column fails the test until it is
+# written here, which is the moment to ask whether a dashboard should see it.
+# schema のすべての view と、持ってよい列。新しい列は、ここに書くまでテストが落ちる。そのときが、
+# 「ダッシュボードに見せてよいか」を考えるとき。
+COLUMNS = {
+    "clock": {"now"},
+    "alerts": {
+        "raised_at", "band", "reason_codes", "status", "model_version", "rules_version", "case_status",
+        "outcome", "closed_at", "simulated",
+    },
+    "scores": {"scored_at", "band", "model_version", "rules_version"},
+    "cases": {
+        "status", "opened_at", "last_alert_at", "closed_at", "outcome", "alerts", "max_score", "assigned",
+        "in_ring", "simulated",
+    },
+    "rings": {"status", "customers", "transactions", "alerts", "merchants", "first_seen", "last_seen"},
+    "disputes": {
+        "network", "reason_code", "category", "payment_method", "status", "received_at", "due_at",
+        "responded_at", "amount", "currency", "representment_sent",
+    },
+    "deadlines": {"bucket", "disputes", "amount"},
+    "actions": {
+        "action_type", "status", "required_approvals", "requires_level2", "proposed_at", "decided_at",
+        "executed_at", "verified_at", "reversed_at",
+    },
+    "llm_calls": {
+        "called_at", "purpose", "model", "outcome", "input_tokens", "output_tokens", "seconds", "usd",
+    },
+    "model_prices": {"model", "usd_per_million_input", "usd_per_million_output", "as_of"},
+    "transactions": {"ingested_at", "channel", "payment_method", "txn_kind"},
+    "ingestion_runs": {
+        "source", "status", "started_at", "finished_at", "records_read", "inserted", "updated",
+        "duplicates", "rejected",
+    },
+    "rejected_records": {"source", "started_at", "error_kind"},
+    "security_events": {"occurred_at", "kind", "source"},
+    "audit_outcomes": {"occurred_at", "action", "outcome"},
+    "pipeline": {"newest_stored", "newest_scored", "transactions", "unscored", "failed_runs", "stuck_runs"},
+}  # fmt: skip
+
+# What names a record or a person in this system: tokens, and the IDs of customers, transactions,
+# merchants, disputes, evidence and users.
+# このシステムで、記録や人を名指しするもの: トークンと、顧客・取引・加盟店・dispute・evidence・利用者の ID。
+IDENTIFIERS = re.compile(
+    r"\b(?:" + "|".join(kind.value for kind in Kind) + r")_[a-z0-9]{8,}"
+    r"|\bCUST-\d+|\bT-\d{5,}|\bM-\d{4,}|\bEV-\d+|\bu-[a-z]+\d*-\d+"
+)
+
+
+@pytest.fixture(scope="module")
+def reader(loaded, database):
+    """A connection as the reader role of the loaded test database; the role is removed afterwards.
+
+    取り込み済みのテスト用のデータベースへの、読む役割での接続。役割は、あとで消す。
+    """
+    role, password = f"{database['app_role']}_metrics", secrets.token_urlsafe(16)
+    ensure_reader(database["owner"], role, password, NOW)
+    with psycopg.connect(make_conninfo(database["owner"], user=role, password=password)) as connection:
+        yield connection
+    with psycopg.connect(database["owner"], autocommit=True) as owner:
+        owner.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
+        owner.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+def role_of(connection) -> str:
+    """The role a connection is logged in as. / 接続がログインしている役割。"""
+    return connection.execute("SELECT current_user").fetchone()[0]
+
+
+def test_reader_role_is_denied_every_table_and_every_privileged_function(reader, loaded):
+    """It reads the views of `metrics`, and nothing else in the database: no table, no vault, no function.
+
+    Checked twice: by asking the database what the role may do, and by trying.
+
+    `metrics` の view は読める。データベースのほかのものは、何も読めない: 表も、vault も、関数も。
+
+    2通りで確かめる: 役割に何が許されているかをデータベースに尋ねる。そして、実際に試す。
+    """
+    role = role_of(reader)
+    readable = loaded.execute(
+        "SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE c.relkind IN ('r', 'v', 'm', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+        "AND n.nspname NOT LIKE 'pg\\_%%' "
+        "AND has_table_privilege(%s, c.oid, 'SELECT, INSERT, UPDATE, DELETE')",
+        (role,),
+    ).fetchall()
+    callable_ = loaded.execute(
+        "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosecdef "
+        "AND has_function_privilege(%s, p.oid, 'EXECUTE')",
+        (role,),
+    ).fetchall()
+    loaded.rollback()
+
+    assert {name for (name,) in readable} == {f"metrics.{view}" for view in COLUMNS}
+    assert callable_ == []
+    for statement in (
+        "SELECT * FROM public.transactions LIMIT 1",
+        "SELECT * FROM public.cases LIMIT 1",
+        "SELECT * FROM vault.entries LIMIT 1",
+        "SELECT * FROM public.users LIMIT 1",
+        "SELECT * FROM public.audit_log LIMIT 1",
+        "SELECT * FROM public.dashboard_clock",
+        "SELECT * FROM public.close_case('u-analyst-1', 1, 'fraud', now())",
+        "UPDATE public.model_prices SET usd_per_million_input = 0",
+        "INSERT INTO metrics.model_prices VALUES ('free', 0, 0, now())",
+        "CREATE TABLE metrics.mine (x int)",
+        "CREATE TABLE public.mine (x int)",
+    ):
+        with pytest.raises((psycopg.errors.InsufficientPrivilege, psycopg.errors.ReadOnlySqlTransaction)):
+            reader.execute(statement)
+        reader.rollback()
+    limits = loaded.execute(
+        "SELECT rolconnlimit, rolsuper, rolcreaterole FROM pg_roles WHERE rolname = %s", (role,)
+    )
+    assert limits.fetchone() == (CONNECTION_LIMIT, False, False)
+    assert reader.execute("SHOW default_transaction_read_only").fetchone() == ("on",)
+    assert reader.execute("SHOW statement_timeout").fetchone() == ("5s",)
+    reader.rollback()
+    loaded.rollback()
+
+
+def test_no_view_of_the_metrics_schema_leaks_a_column_outside_the_list(reader):
+    """The views are exactly the listed ones, each with exactly the listed columns.
+
+    view は、一覧にあるものだけ。列も、一覧にあるものだけ。
+    """
+    found = {}
+    for view, column in reader.execute(
+        "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'metrics'"
+    ):
+        found.setdefault(view, set()).add(column)
+    reader.rollback()
+
+    assert found == COLUMNS
+
+
+def test_rows_of_the_metrics_views_leak_no_token_no_identifier_and_no_personal_value(reader, loaded):
+    """Every row of every view, read as the dashboard would: nothing that names a record or a person.
+
+    The same data does hold such values behind the views, so the check can fail.
+
+    すべての view のすべての行を、ダッシュボードと同じように読む: 記録や人を名指しするものは、何もない。
+
+    同じデータは、view の裏では、そういう値を持っている。だから、この検査は、落ちることがある検査である。
+    """
+    rows_read, offending = 0, []
+    for view in COLUMNS:
+        rows = reader.execute(sql.SQL("SELECT * FROM metrics.{}").format(sql.Identifier(view))).fetchall()
+        rows_read += len(rows)
+        text = "\n".join(" | ".join(str(value) for value in row) for row in rows)
+        if IDENTIFIERS.search(text) or remaining_shapes(text[:200_000]):
+            offending.append(view)
+    reader.rollback()
+    behind = loaded.execute(
+        "SELECT concat_ws(' ', t.txn_id, t.customer_ref, t.merchant_id, t.email_token) "
+        "FROM transactions t LIMIT 5"
+    ).fetchall()
+    loaded.rollback()
+
+    assert offending == [] and rows_read > 1000
+    assert all(len(IDENTIFIERS.findall(row[0])) >= 3 for row in behind)
+
+
+def test_dashboard_clock_is_the_applications_clock_and_deadlines_match_the_work_queue(reader, loaded):
+    """The view counts overdue, due soon and later exactly as the dispute queue does at the same "now".
+
+    view は、期限切れ・48 時間以内・それ以降を、同じ「いま」での dispute の待ち行列と、まったく同じに数える。
+    """
+    queue = work_queue(loaded, NOW)
+    loaded.rollback()
+    expected = {}
+    for item in queue:
+        expected[item.bucket] = expected.get(item.bucket, 0) + 1
+    counted = dict(reader.execute("SELECT bucket, disputes FROM metrics.deadlines").fetchall())
+    clock = reader.execute("SELECT now FROM metrics.clock").fetchone()[0]
+    reader.rollback()
+
+    assert clock == NOW
+    assert counted == expected and sum(counted.values()) > 10 and len(counted) >= 2
+
+
+def test_false_positive_rate_and_cost_are_counted_from_the_views_as_they_are_from_the_tables(loaded):
+    """Two cases closed, one each way, and three model calls: the views give the same counts and money.
+
+    ケースを2件、それぞれ別の outcome で閉じ、モデルを3回呼ぶ: view は、同じ件数と同じ金額を返す。
+    """
+    try:
+        loaded.execute(
+            "INSERT INTO users (user_id, display_name) VALUES ('u-analyst-1', 'A'), ('u-sim-analyst-1', 'S') "
+            "ON CONFLICT DO NOTHING"
+        )
+        (fraud, fraud_alerts), (false_alarm, false_alarms) = loaded.execute(
+            "SELECT case_id, alerts FROM cases ORDER BY alerts DESC, case_id LIMIT 2"
+        ).fetchall()
+        closing = ((fraud, "fraud", "u-analyst-1"), (false_alarm, "false_alarm", "u-sim-analyst-1"))
+        for case_id, outcome, analyst in closing:
+            loaded.execute("UPDATE cases SET assigned_to = %s WHERE case_id = %s", (analyst, case_id))
+            assert loaded.execute(
+                "SELECT closed FROM close_case(%s, %s, %s, %s)", (analyst, case_id, outcome, NOW)
+            ).fetchone() == (True,)
+        loaded.execute(
+            "INSERT INTO llm_calls (called_at, purpose, subject_ref, model, outcome, input_tokens, "
+            "output_tokens, seconds, detail) VALUES "
+            "(now(), 'copilot_chat', 'x', 'gpt-6-luna', 'ok', 1000000, 200000, 2.0, ''), "
+            "(now(), 'copilot_chat', 'x', 'gpt-6-luna', 'ok', 500000, 0, 1.0, ''), "
+            "(now(), 'copilot_chat', 'x', 'unpriced-model', 'ok', 900, 100, 1.0, '')"
+        )
+        rate = loaded.execute(
+            "SELECT count(*) FILTER (WHERE outcome = 'false_alarm'), count(*), "
+            "count(*) FILTER (WHERE simulated) FROM metrics.alerts WHERE case_status = 'closed'"
+        ).fetchone()
+        cases = loaded.execute(
+            "SELECT outcome, simulated, alerts, closed_at FROM metrics.cases "
+            "WHERE status = 'closed' ORDER BY 1"
+        ).fetchall()
+        money = loaded.execute(
+            "SELECT round(sum(usd)::numeric, 4), count(*), count(usd) FROM metrics.llm_calls"
+        ).fetchone()
+        prices = loaded.execute(
+            "SELECT model, usd_per_million_input, usd_per_million_output FROM metrics.model_prices"
+        ).fetchall()
+    finally:
+        loaded.rollback()
+
+    assert rate == (false_alarms, fraud_alerts + false_alarms, false_alarms)
+    assert cases == [("false_alarm", True, false_alarms, NOW), ("fraud", False, fraud_alerts, NOW)]
+    assert money == (round(1.0 * 0.10 + 0.2 * 0.50 + 0.5 * 0.10, 4), 3, 2)
+    listed = {model: (float(price_in), float(price_out)) for model, price_in, price_out in prices}
+    assert listed == copilot_evaluation.PRICE_PER_MILLION == draft_evaluation.PRICE_PER_MILLION
+
+
+def test_api_request_is_counted_under_its_route_as_written_and_an_unknown_address_under_one_name():
+    """Labels are fixed words: the route with its placeholder, a status, a method from a short list.
+
+    ラベルは、決まった言葉だけ: プレースホルダーつきの route、状態、短い一覧にあるメソッド。
+    """
+
+    def counted(method, route, status):
+        """How many requests were counted under these labels. / このラベルで数えたリクエストの数。"""
+        labels = {"method": method, "route": route, "status": status}
+        return metrics.REGISTRY.get_sample_value("riskcopilot_api_request_seconds_count", labels) or 0
+
+    series = (
+        ("GET", "/api/cases/{case_id}", "200"),
+        ("GET", "unmatched", "404"),
+        ("other", "unmatched", "405"),
+    )
+    before = [counted(*labels) for labels in series]
+    metrics.observe_request("GET", "/api/cases/{case_id}", 200, 0.02)
+    metrics.observe_request("GET", "", 404, 0.001)
+    metrics.observe_request("T-0000001", "", 405, 0.001)
+
+    after = [counted(*labels) for labels in series]
+    assert [b - a for a, b in zip(before, after, strict=True)] == [1, 1, 1]
+
+
+def test_port_for_the_numbers_is_not_opened_without_being_asked_and_a_taken_port_stops_nothing():
+    """No port: nothing is served. A port another process holds: said once, and the process carries on.
+
+    ポートの指定なし: 何も出さない。別のプロセスが使っているポート: 1回そう言って、プロセスは続ける。
+    """
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        busy = taken.getsockname()[1]
+
+        assert metrics.serve(None) is False
+        assert metrics.serve(busy) is False
+
+
+def test_worker_counts_every_event_by_what_became_of_it_and_how_long_it_waited():
+    """Stored, duplicate, set aside, alerts, commits and the wait from publication to commit.
+
+    保存、重複、脇に置いたもの、alert、確定の回数、そして、置かれてから確定までの待ち時間。
+    """
+    from riskcopilot.stream.bus import Message
+
+    def value(name, **labels):
+        """The current value of one series. / 系列1つの、いまの値。"""
+        return metrics.REGISTRY.get_sample_value(name, labels) or 0
+
+    names = (
+        ("riskcopilot_worker_events_total", {"outcome": "stored"}),
+        ("riskcopilot_worker_events_total", {"outcome": "duplicate"}),
+        ("riskcopilot_worker_events_total", {"outcome": "dead_letter"}),
+        ("riskcopilot_worker_events_total", {"outcome": "other"}),
+        ("riskcopilot_worker_alerts_total", {}),
+        ("riskcopilot_worker_commits_total", {}),
+        ("riskcopilot_worker_event_to_commit_seconds_count", {}),
+        ("riskcopilot_worker_event_to_commit_seconds_bucket", {"le": "5.0"}),
+    )
+    before = [value(name, **labels) for name, labels in names]
+    worker = metrics.WorkerMetrics()
+    for outcome, alert in (("stored", True), ("stored", False), ("duplicate", False), ("dead_letter", False)):
+        worker.event(outcome, alert)
+    worker.event("CUST-00000001")
+    published = int((datetime.now(UTC) - timedelta(seconds=2)).timestamp() * 1000)
+    worker.committed([Message("t", "k", b"", 0, 0, (), published), Message("t", "k", b"", 0, 1)])
+    after = [value(name, **labels) for name, labels in names]
+
+    assert [b - a for a, b in zip(before, after, strict=True)] == [2, 1, 1, 1, 1, 1, 1, 1]
+    exposed = generate_latest(metrics.REGISTRY).decode()
+    assert "CUST-" not in exposed and "T-0000001" not in exposed
+    assert value("riskcopilot_worker_last_commit_timestamp_seconds") > published / 1000

@@ -84,6 +84,7 @@ from riskcopilot.ingestion import runner
 from riskcopilot.llm.client import ToolCall
 from riskcopilot.llm.fake import FakeLlm
 from riskcopilot.llm.gateway import LlmGateway
+from riskcopilot.monitoring.metrics import WorkerMetrics
 from riskcopilot.protection import Tokenizer
 from riskcopilot.retrieval.indexer import sync_chunks
 from riskcopilot.retrieval.search import Retriever
@@ -278,6 +279,9 @@ def run_worker(
             batch=batch,
             scorer=Scorer(LinearModel.load(), state),
             on_commit=committed,
+            # Counted as in production, so that the measured delay includes the cost of counting.
+            # 本番と同じように数える。測った遅延に、数える手間も含めるため。
+            metrics=WorkerMetrics(),
             **options,
         )
         lines.write(f"#{json.dumps(report.__dict__)}\n")

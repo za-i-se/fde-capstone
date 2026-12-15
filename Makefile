@@ -1,4 +1,4 @@
-.PHONY: setup lint test simulate-outcomes prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test simulate-outcomes monitor prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -93,10 +93,10 @@ ingest: migrate stream ## Ingest the generated dataset; transactions are publish
 	uv run python -m riskcopilot.ingestion
 
 worker: migrate stream ## Score and store the transactions waiting on the stream, then stop after 5 idle seconds / ストリームで待っている取引を採点して保存し、5秒何も来なければ止まる
-	uv run python -m riskcopilot.worker --until-idle 5
+	METRICS_PORT=$(or $(METRICS_PORT),9102) uv run python -m riskcopilot.worker --until-idle 5
 
 console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
-	uv run uvicorn riskcopilot.api.main:app --port 8000
+	METRICS_PORT=$(or $(METRICS_PORT),9101) uv run uvicorn riskcopilot.api.main:app --port 8000
 
 seed-scan: ## Look through a folder of somebody else's code for security problems without running it: make seed-scan F=path [OUT=report.json] / 他人のコードのフォルダを、実行せずに調べる: make seed-scan F=パス [OUT=レポート.json]
 	uv run python -m scripts.seed_scan $(F) $(if $(OUT),--out $(OUT),)
@@ -115,6 +115,9 @@ drill-release: migrate ## The bad-release drill with two releases the pipeline b
 
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait
+
+monitor: migrate stream ## Start Prometheus at http://127.0.0.1:9090; it collects the numbers the API (port 9101), the worker (9102) and the broker give out about themselves / Prometheus を http://127.0.0.1:9090 で起動する。API（ポート 9101）、worker（9102）、ブローカーが自分について出す数字を集める
+	docker compose --profile monitoring up -d prometheus --wait
 
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
 	docker compose up -d --build --wait

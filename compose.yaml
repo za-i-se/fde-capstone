@@ -110,12 +110,43 @@ services:
     volumes:
       - phoenix:/mnt/data
 
+  # Monitoring (`make monitor`): Prometheus collects what the processes and the broker say about
+  # themselves. It sends nothing out and is reachable from this machine only.
+  # 監視（`make monitor`）: Prometheus が、プロセスとブローカーが自分について出す数字を集める。
+  # 外には何も送らない。届くのは、この機械からだけ。
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   api:
     build: .
     environment:
       APP_ENV: local
+      METRICS_PORT: "9101"
+      METRICS_HOST: 0.0.0.0
     ports:
       - "127.0.0.1:8000:8000"
+      - "127.0.0.1:9101:9101"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 5s
@@ -134,6 +165,10 @@ services:
       POSTGRES_HOST: postgres
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run 'make setup' first to create .env}
       KAFKA_BOOTSTRAP: redpanda:9092
+      METRICS_PORT: "9102"
+      METRICS_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:9102:9102"
     depends_on:
       postgres:
         condition: service_healthy
@@ -145,3 +180,4 @@ volumes:
   redpanda:
   qdrant:
   phoenix:
+  prometheus:

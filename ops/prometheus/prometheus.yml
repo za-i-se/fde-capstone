@@ -1,0 +1,32 @@
+# What Prometheus collects on a laptop, and how often.
+#
+# The API and the worker serve their own numbers on a port each (METRICS_PORT; see
+# src/riskcopilot/monitoring/metrics.py). On a laptop they run either on the host (`make console`,
+# `make worker`) or as Compose services that publish the same ports on the host, so one address
+# reaches them in both cases: host.docker.internal.
+# The broker tells how far each consumer group has read and how long each topic is; the number of
+# events still waiting for the worker is the difference, and it is there even when the worker is not.
+#
+# ノート PC で Prometheus が何を集めるか、どの間隔で集めるか。
+#
+# API と worker は、自分の数字を、それぞれのポートから出す（METRICS_PORT。
+# src/riskcopilot/monitoring/metrics.py を参照）。ノート PC では、ホストの上で動く（`make console`、
+# `make worker`）か、同じポートをホストに公開する Compose のサービスとして動く。どちらの場合も、
+# 1つのアドレスで届く: host.docker.internal。
+# ブローカーは、consumer group がどこまで読んだかと、トピックの長さを出す。worker を待っているイベントの
+# 数は、その差。worker が止まっていても、この数は出る。
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["host.docker.internal:9101"]
+  - job_name: worker
+    static_configs:
+      - targets: ["host.docker.internal:9102"]
+  - job_name: redpanda
+    metrics_path: /public_metrics
+    static_configs:
+      - targets: ["redpanda:9644"]

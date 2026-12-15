@@ -104,6 +104,7 @@ def reset(conninfo: str) -> None:
     with psycopg.connect(conninfo) as connection:
         connection.execute("DROP SCHEMA IF EXISTS vault CASCADE")
         connection.execute("DROP SCHEMA IF EXISTS simulator CASCADE")
+        connection.execute("DROP SCHEMA IF EXISTS metrics CASCADE")
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
 
@@ -133,6 +134,18 @@ def main() -> None:
         owner_conninfo(settings), settings.app_db_user, settings.app_db_password.get_secret_value()
     )
     logger.info("applied: %s", ", ".join(applied) if applied else "nothing (already up to date)")
+    if settings.metrics_db_password is not None:
+        # The role a dashboard reads with is kept in step here, so that a new view is readable at once.
+        # ダッシュボードが読むときの役割を、ここで最新にする。新しい view を、すぐに読めるようにするため。
+        from riskcopilot.monitoring.reader import ensure_reader
+
+        ensure_reader(
+            owner_conninfo(settings),
+            settings.metrics_db_user,
+            settings.metrics_db_password.get_secret_value(),
+            settings.app_now,
+        )
+        logger.info("reader role %s is up to date", settings.metrics_db_user)
 
 
 if __name__ == "__main__":

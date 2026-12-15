@@ -658,3 +658,34 @@ def test_case_is_closed_with_an_outcome_through_the_api_and_moves_to_the_closed_
     assert [row["case_id"] for row in closed_list] == [case_id] and matching == 1
     assert closed_list[0]["outcome"] == "fraud"
     assert case_id not in {row["case_id"] for row in browser.get("/api/cases?limit=200").json()}
+
+
+def test_api_counts_requests_by_the_route_as_written_and_leaks_no_id_into_a_label(site):
+    """A case opened by its number is counted under "/api/cases/{case_id}", a made-up address as "unmatched".
+
+    Nothing a request carried (a case number, a transaction ID in the address) is in what Prometheus reads.
+
+    番号で開いたケースは "/api/cases/{case_id}" として数える。でたらめなアドレスは "unmatched" として数える。
+
+    リクエストが運んできたもの（ケースの番号、アドレスの中の取引 ID）は、Prometheus が読むものに入らない。
+    """
+    from prometheus_client import generate_latest
+
+    from riskcopilot.monitoring import metrics
+
+    def counted(route, status):
+        """Requests counted under this route and status. / この route と状態で数えたリクエスト。"""
+        labels = {"method": "GET", "route": route, "status": status}
+        return metrics.REGISTRY.get_sample_value("riskcopilot_api_request_seconds_count", labels) or 0
+
+    browser = site.login(ANALYST_1)
+    case_id = site.world.case_id
+    before = counted("/api/cases/{case_id}", "200"), counted("unmatched", "404")
+    assert browser.get(f"/api/cases/{case_id}").status_code == 200
+    assert browser.get("/api/transactions-of/T-0000001/CUST-00000001").status_code == 404
+    after = counted("/api/cases/{case_id}", "200"), counted("unmatched", "404")
+    exposed = generate_latest(metrics.REGISTRY).decode()
+
+    assert (after[0] - before[0], after[1] - before[1]) == (1, 1)
+    assert f"/api/cases/{case_id}" not in exposed and "T-0000001" not in exposed and "CUST-" not in exposed
+    assert "u-analyst-1" not in exposed

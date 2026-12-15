@@ -21,6 +21,7 @@ HTTP API の入口。起動方法: uvicorn riskcopilot.api.main:app
 """
 
 import logging
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -40,6 +41,7 @@ from riskcopilot.api.services import Services
 from riskcopilot.config import get_settings
 from riskcopilot.console import INDEX, STATIC
 from riskcopilot.log_safety import install_log_redaction
+from riskcopilot.monitoring import metrics
 from riskcopilot.release.manifest import check_at_startup
 
 logger = logging.getLogger("riskcopilot.api")
@@ -104,6 +106,11 @@ def create_app(services: Services | None = None) -> FastAPI:
         # Tracing is switched on by the process itself, not by a test that builds an application.
         # トレースを有効にするのは、プロセス自身。アプリを組み立てるテストではない。
         tracing.configure(app.state.services.settings, "api")
+        # The same holds for the port of the API's own numbers: the process opens it, not a test.
+        # API 自身の数字を出すポートも同じ: 開けるのはプロセスで、テストではない。
+        settings = app.state.services.settings
+        if metrics.serve(settings.metrics_port, settings.metrics_host):
+            metrics.running("api", commit=(app.state.release or {}).get("commit", ""))
     app.include_router(router)
 
     @app.middleware("http")
@@ -136,6 +143,31 @@ def create_app(services: Services | None = None) -> FastAPI:
             if tracing.trace_id():
                 response.headers["X-Trace-Id"] = tracing.trace_id()
             return response
+
+    @app.middleware("http")
+    async def measured(request: Request, call_next):
+        """Count every API request and how long it took, by method, route and status.
+
+        The route is the one written in the code, so no ID of a record becomes a label. A request
+        that fails with an error nobody handled is counted as a 500 before the error goes on.
+        Static files and the health check are not counted.
+
+        API のリクエストを1件ずつ数え、かかった時間を、メソッド・route・状態ごとに記録する。
+
+        route は、コードに書いたとおりのもの。だから、記録の ID が label になることはない。誰も
+        処理しなかったエラーで失敗したリクエストは、エラーを先へ渡す前に、500 として数える。
+        静的ファイルとヘルスチェックは、数えない。
+        """
+        if not request.url.path.startswith("/api/"):
+            return await call_next(request)
+        started, status = time.perf_counter(), 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = getattr(request.scope.get("route"), "path", "")
+            metrics.observe_request(request.method, route, status, time.perf_counter() - started)
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception) -> JSONResponse:

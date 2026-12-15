@@ -17,6 +17,7 @@ dependencies = [
     "pdfplumber>=0.11.11",
     "phonenumbers>=9.0.45",
     "presidio-analyzer>=2.2.366",
+    "prometheus-client>=0.26.0",
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pytesseract>=0.3.13",

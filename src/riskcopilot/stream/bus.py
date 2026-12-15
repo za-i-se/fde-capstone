@@ -45,6 +45,9 @@ class Message:
     partition: int
     offset: int
     headers: tuple[tuple[str, str], ...] = ()
+    # When the message was put on the stream, in milliseconds since 1970 (None: not known).
+    # メッセージがストリームに置かれた時刻。1970 年からのミリ秒（None: 分からない）。
+    published_ms: int | None = None
 
 
 class Producer(Protocol):

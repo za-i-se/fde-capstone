@@ -39,6 +39,8 @@ GENERATORS = {
     "TOKEN_HMAC_KEY": lambda: secrets.token_urlsafe(48),
     "VAULT_ENC_KEY": lambda: base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
     "DEMO_USER_PASSWORD": lambda: secrets.token_urlsafe(18),
+    "METRICS_DB_PASSWORD": lambda: secrets.token_urlsafe(24),
+    "GRAFANA_ADMIN_PASSWORD": lambda: secrets.token_urlsafe(18),
 }
 
 

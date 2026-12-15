@@ -36,7 +36,7 @@ def broker(connection, out):
     return broker
 
 
-def work(database, broker, limit: int | None = None):
+def work(database, broker, limit: int | None = None, metrics=None):
     """Run a freshly started worker (history rebuilt from the database) until the topic is empty.
 
     With `limit`, only that many further messages exist for it, as if the rest had not arrived yet.
@@ -65,6 +65,7 @@ def work(database, broker, limit: int | None = None):
             max_wait=None,
             poll_seconds=0,
             scorer=scorer,
+            metrics=metrics,
         )
 
 
@@ -210,3 +211,49 @@ def test_declines_are_loaded_from_the_gateway_log(connection, broker):
     assert declines.count(declined[0], declined[1], at - 1, at + 1)[0] >= 1
     assert declines.count(declined[0], declined[1], at + 1, at + 2) == (0, 0)
     assert isinstance(FeatureState(declines), FeatureState)
+
+
+def test_worker_gives_out_the_same_counts_as_its_report_and_a_wait_for_every_event(
+    connection, database, broker
+):
+    """What Prometheus collects from a run equals what the run reports: stored, duplicates, alerts.
+
+    The second run sees the same events again, so every one of them is a duplicate.
+
+    Prometheus が1回の実行から集めるものは、その実行の報告と同じ: 保存、重複、alert。
+
+    2回目の実行は、同じイベントをもう一度見る。だから、全部が重複になる。
+    """
+    from riskcopilot.monitoring import metrics
+
+    def now(name, **labels):
+        """The current value of one series. / 系列1つの、いまの値。"""
+        return metrics.REGISTRY.get_sample_value(name, labels) or 0
+
+    def numbers():
+        """Stored, duplicates, alerts, waits and commits so far.
+
+        ここまでの保存・重複・alert・待ち・確定。
+        """
+        return (
+            now("riskcopilot_worker_events_total", outcome="stored"),
+            now("riskcopilot_worker_events_total", outcome="duplicate"),
+            now("riskcopilot_worker_alerts_total"),
+            now("riskcopilot_worker_event_to_commit_seconds_count"),
+            now("riskcopilot_worker_commits_total"),
+        )
+
+    start = numbers()
+    first = work(database, broker, metrics=metrics.WorkerMetrics())
+    middle = numbers()
+    broker.committed.clear()
+    second = work(database, broker, metrics=metrics.WorkerMetrics())
+    end = numbers()
+
+    assert first.stored > 100 and first.alerts > 0 and first.duplicates == 0
+    assert [b - a for a, b in zip(start, middle, strict=True)][:4] == [
+        first.stored, 0, first.alerts, first.received,
+    ]  # fmt: skip
+    assert middle[4] - start[4] >= first.received / 200
+    assert (second.stored, second.duplicates) == (0, first.received)
+    assert [b - a for a, b in zip(middle, end, strict=True)][:4] == [0, second.duplicates, 0, second.received]

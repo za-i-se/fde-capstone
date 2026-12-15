@@ -120,9 +120,9 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Metrics and dashboards
 
-**State: not built yet. The next step of this project.**
+**State: the numbers are collected; the dashboards are the next part.** A case is closed with an outcome ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)); the database is read through a schema of views by a role that reads nothing else, and each process serves its own numbers for Prometheus ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md)).
 
-**What exists.** Every number the brief asks for can be counted from tables that exist: alerts, cases, disputes with status and deadline, approvals and rejections, refused attempts, model calls with tokens and seconds, the scores with the release that made them. The health check of a release ([releases.py](../src/riskcopilot/monitoring/releases.py)) and the refund analysis of a merchant are two such numbers, computed on request.
+**What exists.** Every business number the brief asks for can be counted from tables that exist: alerts, cases, disputes with status and deadline, approvals and rejections, refused attempts, model calls with tokens and seconds, the scores with the release that made them. The health check of a release ([releases.py](../src/riskcopilot/monitoring/releases.py)) and the refund analysis of a merchant are two such numbers, computed on request.
 
 **Plan.** Grafana reading the database through a role that can read counts and nothing else: no vault, no clear zone, no free text.
 
@@ -131,7 +131,7 @@ This is a mapping of principles to what the design does. It is not a legal or co
 | Risk | Alerts by day and by rule; share of alerts by release; open cases by age; disputes won and lost; disputes due within 48 hours and overdue |
 | Operations | Transactions stored a minute; events waiting; seconds from event to score; dead letters; refusals and security events; model calls, tokens, seconds and cost by purpose |
 
-**Open.** Delays and error rates over time are better taken from metrics the processes emit than counted from tables; whether to add that is decided when the boards exist.
+**Decided.** Delays and error rates over time are taken from what the processes emit, collected by Prometheus, and not counted from tables (ADR 0032).
 
 ## A deployment for other people to use
 

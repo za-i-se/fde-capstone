@@ -121,8 +121,17 @@ class KafkaConsumer:
             raise KafkaException(received.error())
         key = (received.key() or b"").decode()
         carried = tuple((name, (text or b"").decode()) for name, text in received.headers() or [])
+        # The broker's record of when the message was produced; 0 or less means it has none.
+        # ブローカーが持つ、メッセージが作られた時刻。0 以下は、時刻がないという意味。
+        published = received.timestamp()[1]
         return Message(
-            received.topic(), key, received.value(), received.partition(), received.offset(), carried
+            received.topic(),
+            key,
+            received.value(),
+            received.partition(),
+            received.offset(),
+            carried,
+            published if published > 0 else None,
         )
 
     def commit(self, message: Message) -> None:

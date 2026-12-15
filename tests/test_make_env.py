@@ -26,7 +26,8 @@ def make_env(tmp_path, monkeypatch):
         "# a comment\nAPP_ENV=local\nPOSTGRES_PASSWORD=generated-by-make-setup\n"
         "APP_DB_PASSWORD=generated-by-make-setup\n"
         "TOKEN_HMAC_KEY=generated-by-make-setup\nVAULT_ENC_KEY=generated-by-make-setup\n"
-        "DEMO_USER_PASSWORD=generated-by-make-setup\n",
+        "DEMO_USER_PASSWORD=generated-by-make-setup\n"
+        "METRICS_DB_PASSWORD=generated-by-make-setup\nGRAFANA_ADMIN_PASSWORD=generated-by-make-setup\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(module, "EXAMPLE", example)

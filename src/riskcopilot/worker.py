@@ -57,8 +57,10 @@ from riskcopilot.db.connection import app_conninfo
 from riskcopilot.db.repository import store
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.models import TransactionEvent
+from riskcopilot.monitoring import metrics as process_metrics
+from riskcopilot.monitoring.metrics import WorkerMetrics
 from riskcopilot.release.manifest import check_at_startup
-from riskcopilot.scoring.history import rebuild_state, save_score
+from riskcopilot.scoring.history import rebuild_state, running_rules, save_score
 from riskcopilot.scoring.model import LinearModel
 from riskcopilot.scoring.scorer import Scorer
 from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, Consumer, Message, Producer
@@ -101,6 +103,7 @@ def run(
     on_commit: Callable[[list[Message]], object] | None = None,
     max_wait: float | None = MAX_WAIT,
     dead_letter_topic: str = TRANSACTIONS_DEAD_LETTERS,
+    metrics: WorkerMetrics | None = None,
 ) -> WorkerReport:
     """Consume transaction events, score them and store them until stopped or idle.
 
@@ -118,6 +121,8 @@ def run(
     falls idle, so that the rings are up to date soon after the alerts.
     `on_commit` is called after every commit with the messages that the commit covered (the load
     test measures from it how long a transaction waited for its score to be stored).
+
+    `metrics` is told about every event and every commit, for Prometheus to collect.
     Out: the counts of this run.
 
     取引のイベントを受け取って保存する。止められるか、メッセージが来なくなるまで続ける。
@@ -135,6 +140,8 @@ def run(
     アラートのすぐあとに、グループが最新になる。
     `on_commit` は、確定のたびに、その確定に含まれたメッセージを渡して呼ぶ（負荷テストが、取引のスコアが
     保存されるまでの待ち時間を、ここから測る）。
+
+    `metrics` には、イベントと確定のたびに知らせる。Prometheus が集めるため。
     出力: この実行での件数。
     """
     report = WorkerReport()
@@ -150,8 +157,11 @@ def run(
         nonlocal last, uncommitted, new_alerts, correlated_at
         _commit(connection, consumer, dead_letters, last)
         last, uncommitted = None, 0
-        if on_commit and covered:
-            on_commit(covered[:])
+        if covered:
+            if metrics:
+                metrics.committed(covered)
+            if on_commit:
+                on_commit(covered[:])
             covered.clear()
         due = idle or time.monotonic() - correlated_at >= correlate_every
         if after_alerts and new_alerts and due:
@@ -201,6 +211,8 @@ def run(
         except (ValidationError, psycopg.DataError, psycopg.IntegrityError):
             dead_letters.publish(dead_letter_topic, message.key, message.value)
             report.dead_letters += 1
+            if metrics:
+                metrics.event("dead_letter")
         else:
             if outcome == "inserted":
                 report.stored += 1
@@ -212,10 +224,13 @@ def run(
                     new_alerts = new_alerts or score.band != "none"
             else:
                 report.duplicates += 1
+            if metrics:
+                alerted = bool(score) and outcome == "inserted" and score.band != "none"
+                metrics.event("stored" if outcome == "inserted" else "duplicate", alerted)
             _trace(message, event, score, outcome, received_at, scored_at, case_id)
         last = message
         uncommitted += 1
-        if on_commit:
+        if on_commit or metrics:
             covered.append(message)
         if uncommitted >= batch or (max_wait is not None and time.monotonic() - first_at >= max_wait):
             commit(idle=False)
@@ -323,6 +338,9 @@ def main() -> None:
     if released:
         logger.info("release %s", released.get("commit", "unknown"))
     tracing.configure(settings, "worker")
+    # The worker's own numbers, for Prometheus; without METRICS_PORT nothing is served or counted.
+    # worker 自身の数字。Prometheus 向け。METRICS_PORT がなければ、出さないし、数えない。
+    served = process_metrics.serve(settings.metrics_port, settings.metrics_host)
     topic, set_aside = settings.transactions_topic, f"{settings.transactions_topic}.dead-letters"
     ensure_topics(settings.kafka_bootstrap, [topic, set_aside])
     consumer = KafkaConsumer(settings.kafka_bootstrap, topic, GROUP)
@@ -334,6 +352,9 @@ def main() -> None:
             state, seen = rebuild_state(connection)
             connection.rollback()
             model = LinearModel.load()
+            process_metrics.running(
+                "worker", model.version, running_rules(), (released or {}).get("commit", "")
+            )
             logger.info("model %s; history rebuilt from %d stored transactions", model.version, seen)
             report = run(
                 consumer,
@@ -343,6 +364,7 @@ def main() -> None:
                 scorer=Scorer(model, state),
                 after_alerts=correlate,
                 dead_letter_topic=set_aside,
+                metrics=WorkerMetrics() if served else None,
             )
     finally:
         consumer.close()

@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     postgres_password: SecretStr | None = None
     app_db_user: str = "riskcopilot_app"
     app_db_password: SecretStr | None = None
+    # The role a dashboard reads with: the views of the schema `metrics` and nothing else
+    # (riskcopilot.monitoring.reader). Without a password the role is not made.
+    # ダッシュボードが読むときの役割: schema `metrics` の view だけを読める（riskcopilot.monitoring.reader）。
+    # パスワードがなければ、役割は作らない。
+    metrics_db_user: str = "riskcopilot_metrics"
+    metrics_db_password: SecretStr | None = None
     # How many database connections the API keeps at most. A request holds one from start to end,
     # a copilot answer included, so with fewer connections than request threads (40) requests wait
     # for a connection. With 8, 50 people at the copilot waited 3,573 seconds in all in two minutes
@@ -131,6 +137,13 @@ class Settings(BaseSettings):
     # このプロセスが属するリリースの一覧（`riskcopilot.release` を参照）。設定されていれば、API とワーカーは
     # 起動のときに自分を一覧と比べ、違っていれば起動しない。開発者の手元とテストでは、設定しない。
     release_manifest: Path | None = None
+
+    # The port a process serves its own numbers on for Prometheus (None: it serves none), and the
+    # address it listens on there. The API and the worker are two processes and get two ports.
+    # プロセスが、自分の数字を Prometheus 向けに出すポート（None: 出さない）と、そこで待ち受ける
+    # アドレス。API と worker は別のプロセスなので、ポートも別にする。
+    metrics_port: int | None = None
+    metrics_host: str = "127.0.0.1"
 
     @field_validator("release_manifest", mode="before")
     @classmethod

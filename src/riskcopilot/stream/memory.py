@@ -11,6 +11,8 @@ that was polled but not committed is delivered again to the next consumer of the
 確定しなかったメッセージは、そのグループの次の consumer にもう一度届く。
 """
 
+import time
+
 from riskcopilot.stream.bus import Message
 
 
@@ -62,7 +64,8 @@ class InMemoryProducer:
         メッセージ1件を `topic` に足す。
         """
         messages = self._broker.topics.setdefault(topic, [])
-        messages.append(Message(topic, key, value, 0, len(messages), tuple((headers or {}).items())))
+        carried = tuple((headers or {}).items())
+        messages.append(Message(topic, key, value, 0, len(messages), carried, int(time.time() * 1000)))
 
     def flush(self) -> None:
         """Nothing to wait for.
