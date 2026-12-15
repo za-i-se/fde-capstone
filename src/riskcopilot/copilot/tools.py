@@ -33,7 +33,7 @@ like any other, and what comes back holds tokens and IDs. Text written by custom
 import inspect
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 import psycopg
 
@@ -113,9 +113,19 @@ SPECS = [
     _tool(
         "search_knowledge",
         "Search the internal policies, customer complaints and merchant evidence. Use it for questions "
-        "about rules and procedures. kind is policy, complaint, evidence, or null for all.",
+        "about rules and procedures. kind is policy, complaint, evidence, or null for all. The other "
+        "arguments narrow the search and are null when not needed: merchant_id, reason_code (a network's "
+        "code as written on the dispute) and payment_method (card, upi, wallet, netbanking) apply to "
+        "merchant evidence; received_from and received_to are days (YYYY-MM-DD) for evidence and "
+        "complaints. A filter leaves out documents that do not have that field, so do not filter "
+        "when looking for a policy.",
         question=_TEXT,
         kind={"type": ["string", "null"], "enum": ["policy", "complaint", "evidence", None]},
+        merchant_id=_OPTIONAL_TEXT,
+        reason_code=_OPTIONAL_TEXT,
+        payment_method={"type": ["string", "null"], "enum": ["card", "upi", "wallet", "netbanking", None]},
+        received_from=_OPTIONAL_TEXT,
+        received_to=_OPTIONAL_TEXT,
     ),
     _tool(
         "draft_representment",
@@ -268,13 +278,43 @@ class Toolbox:
         }, {}
 
     def _search_knowledge(
-        self, connection, user_id, now, question: str, kind: str | None
+        self,
+        connection,
+        user_id,
+        now,
+        question: str,
+        kind: str | None = None,
+        merchant_id: str | None = None,
+        reason_code: str | None = None,
+        payment_method: str | None = None,
+        received_from: str | None = None,
+        received_to: str | None = None,
     ) -> tuple[dict, dict]:
         """Search as the person; what customers and merchants wrote is cleaned of instructions.
 
+        The search can be narrowed by merchant, reason code, payment method and the days a
+        document was received. A day that is not a date ends the call with a sentence saying so.
+
         その人として検索する。顧客や加盟店が書いた文章からは、指示らしい文を取り除く。
+
+        検索は、加盟店、reason code、支払い方法、文書を受け取った日で絞り込める。日付として読めない
+        日が渡されたら、そう伝える文を返して終わる。
         """
-        filters = {"kinds": [kind]} if kind else {}
+        try:
+            days = {
+                "date_from": date.fromisoformat(received_from) if received_from else None,
+                "date_to": date.fromisoformat(received_to) if received_to else None,
+            }
+        except ValueError:
+            return {"error": "received_from and received_to must be days written as YYYY-MM-DD."}, {}
+        filters = {
+            "kinds": [kind] if kind else None,
+            "merchant_id": merchant_id,
+            "reason_code": reason_code,
+            "payment_method": payment_method,
+            **days,
+        }
+        filters = {name: value for name, value in filters.items() if value}
         result = scoped.search(connection, self.access, user_id, self.retriever, question, limit=5, **filters)
         hits = []
         for hit in result.hits:

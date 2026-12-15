@@ -13,7 +13,7 @@ Release は、commit だけでは決まりません。システムの振る舞�
 | アプリケーション | 0.1.0 |
 | Fraud のモデル | `lr-20261126-40f5eb37`。alert のしきい値は 0.15（review）と 0.90（high） |
 | ルール | `rules-064a0cdd`（4 つのルール） |
-| データベース | migration は `0016_scores_say_which_rules.sql` まで |
+| データベース | migration は `0017_chunk_filters.sql` まで |
 | プロンプト | dispute の反論文 `representment-claims-1`、copilot `copilot-3` |
 | 承認の上限 | `approval-limits-1` |
 | 言語モデル | `gpt-6-luna`。gateway 経由 |
@@ -87,7 +87,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 3. **Metrics も dashboard も、まだない。** trace と audit event はある。dashboard は、次の作業。
 4. **何も配備していない。** システムは 1 台の機械で動く。ほかの人が使える形での配備は、dashboard の次の作業。
 5. **鍵が手元のファイルにある。** トークンの鍵があれば、カードのトークンを開けられる。本番には、鍵のサービスが要る。
-6. **検索の絞り込みは、加盟店と dispute だけ。** reason code、支払い方法、日付では絞り込めない。
+6. **苦情は、日でしか絞り込めない。** 検索は、加盟店・reason code・支払い方法・日で絞り込めるが、4 つすべてを持つのは加盟店の evidence だけ。
 7. **加盟店の監視は、返金だけ。** 拒否とチャージバックは見ていない。
 8. **Release の健康の検査は、尋ねられたときに動く。** 見つけるのは、alert を増やす release だけ。
 9. **長い会話は、要約なしで、直近の 4 往復に切られる。**

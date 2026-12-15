@@ -64,7 +64,7 @@ What each word means here:
 
 | Requirement | What is missing | Why | Plan |
 |---|---|---|---|
-| Metadata filters on search (merchant, reason code, payment method, date) | The filters by reason code, payment method and date. By merchant, by dispute and by what the person may see are built | The sample questions did not need them | Three more columns on the chunks and three more conditions |
+| Metadata filters on search (merchant, reason code, payment method, date) | All four are built for merchant evidence. A complaint can be filtered by its day only, and a policy by none of them | Ingestion does not keep which dispute or merchant a complaint is about as a field; a policy is about no merchant | Keep the complaint's link as a field at ingestion |
 | Memory scoped to a case | A summary of long conversations; whether people on one case share a conversation | The last four exchanges were enough for the sample questions | Decide the sharing rule with the client first |
 | Merchant risk monitoring on refund, decline and chargeback ratios | Decline and chargeback ratios | The brief's sample question is about refunds | The same analysis on the two other ratios |
 | Card networks, banks, payout systems, notifications; real payment processing | All of them: the brief allows them to be stubbed | A simulator records what would have been done | The real interfaces |

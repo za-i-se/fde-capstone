@@ -13,7 +13,7 @@ A release is not only a commit. It is the list of everything that decides how th
 | Application | 0.1.0 |
 | Fraud model | `lr-20261126-40f5eb37`; alert thresholds 0.15 (review) and 0.90 (high) |
 | Rules | `rules-064a0cdd` (four rules) |
-| Database | migrations up to `0016_scores_say_which_rules.sql` |
+| Database | migrations up to `0017_chunk_filters.sql` |
 | Prompts | dispute letters `representment-claims-1`; copilot `copilot-3` |
 | Approval limits | `approval-limits-1` |
 | Language model | `gpt-6-luna`, through the gateway |
@@ -87,7 +87,7 @@ In the order in which a client would feel them. The full list with reasons and p
 3. **There are no metrics or dashboards yet.** Traces and audit events exist. Dashboards are the next step.
 4. **Nothing is deployed.** The system runs on one machine. A deployment for others to use is the step after the dashboards.
 5. **Keys are in a local file**, and the token key would open card tokens. Production needs a key service.
-6. **Search filters only by merchant and by dispute**, not by reason code, payment method or date.
+6. **Complaints can be filtered by day only.** Search can be narrowed by merchant, reason code, payment method and days, but only merchant evidence carries all four.
 7. **Merchant monitoring covers refunds only**, not declines or chargebacks.
 8. **The health check of a release runs when asked**, and sees only a release that raises more alerts.
 9. **Long conversations are cut to the last four exchanges** without a summary.

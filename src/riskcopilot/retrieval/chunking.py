@@ -27,6 +27,7 @@ import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 
 from riskcopilot.protection.tokens import Kind
 
@@ -72,6 +73,13 @@ class Chunk:
     merchant_id: str | None
     declared_type: str | None
     audience: str
+    # What a search can be filtered by, beside the merchant and the dispute. They are labels of
+    # the chunk and not part of what is indexed, so they are not in the fingerprint below.
+    # 加盟店と dispute のほかに、検索を絞り込めるもの。チャンクに付ける札であって、索引に入れる中身では
+    # ないので、下の指紋には含めない。
+    reason_code: str | None = None
+    payment_method: str | None = None
+    document_date: date | None = None
 
     @property
     def content_hash(self) -> str:
@@ -180,11 +188,15 @@ def chunks_of(document: Mapping) -> list[Chunk]:
     """Cut one stored document into its chunks.
 
     In: a row of the `documents` table (doc_id, kind, subject, body, dispute_id, merchant_id,
-    declared_type, extraction). Out: its chunks in order; none for a document without text.
+    declared_type, extraction), with, when they are known, the reason code and payment method
+    of its dispute and the day it was received (reason_code, payment_method, document_date).
+    Out: its chunks in order; none for a document without text.
 
     保存した文書1件を、チャンクに切る。
 
-    入力: `documents` の表の1行。出力: 順番に並んだチャンク。文章のない文書からは、何も出ない。
+    入力: `documents` の表の1行。分かっていれば、その dispute の reason code と支払い方法、受け取った日
+    （reason_code、payment_method、document_date）も付ける。
+    出力: 順番に並んだチャンク。文章のない文書からは、何も出ない。
     """
     kind, body = document["kind"], document["body"] or ""
     if document.get("extraction") == "unreadable" or not body.strip():
@@ -211,6 +223,9 @@ def chunks_of(document: Mapping) -> list[Chunk]:
             merchant_id=document["merchant_id"],
             declared_type=document["declared_type"],
             audience=AUDIENCE_OF[kind],
+            reason_code=document.get("reason_code"),
+            payment_method=document.get("payment_method"),
+            document_date=document.get("document_date"),
         )
         for position, (section, text) in enumerate(passages)
         # The header of a policy (position 0) is not searched: it shares the title's words with

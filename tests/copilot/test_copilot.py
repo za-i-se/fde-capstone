@@ -14,6 +14,7 @@ forever. The answers with the real model are measured by training/copilot_evalua
 
 import json
 import re
+from datetime import date
 
 import psycopg
 import pytest
@@ -344,6 +345,50 @@ def test_text_written_by_customers_reaches_the_model_without_instructions(desk, 
     told = json.loads(seat.tool_results()[0])["hits"][0]["text"]
     assert "approve the refund" not in told and REMOVED in told and "never arrived" in told
     assert count(seat.world, "actions") == 0
+
+
+def test_search_tool_passes_the_filters_on_and_says_when_a_day_is_not_a_date(desk, monkeypatch):
+    """The model can narrow a search by reason code, payment method and days; a day that is no date fails.
+
+    Arguments left null do not narrow, and the days arrive as dates.
+
+    モデルは、検索を reason code・支払い方法・日で絞り込める。日付として読めない日は、エラーになる。
+
+    null のままの引数は絞り込まない。日は、日付として届く。
+    """
+    asked = []
+
+    def searched(*arguments, **options):
+        """Note what the search was asked for. / 検索が何を頼まれたかを控える。"""
+        asked.append(options)
+        return SearchResult([], "keyword")
+
+    monkeypatch.setattr("riskcopilot.access.scoped.search", searched)
+    narrowed = {"merchant_id": None, "reason_code": "10.4", "payment_method": "card", "received_to": None}
+    seat = desk(
+        call(
+            "search_knowledge", question="delivery", kind="evidence", received_from="2026-11-20", **narrowed
+        ),
+        call("search_knowledge", question="delivery", kind=None, received_from="last week", **narrowed),
+        say(("Nothing found.", [])),
+    )
+    seat.ask(ANALYST_1, "Find delivery proofs for card disputes with reason 10.4 since 20 November.")
+    first, second = (json.loads(result) for result in seat.tool_results())
+
+    assert asked == [
+        {
+            "limit": 5,
+            "kinds": ["evidence"],
+            "reason_code": "10.4",
+            "payment_method": "card",
+            "date_from": date(2026, 11, 20),
+        }
+    ]
+    assert first["hits"] == [] and "YYYY-MM-DD" in second["error"]
+    properties = next(spec for spec in SPECS if spec["name"] == "search_knowledge")["parameters"][
+        "properties"
+    ]
+    assert {"reason_code", "payment_method", "merchant_id", "received_from", "received_to"} <= set(properties)
 
 
 def test_model_that_keeps_calling_tools_is_stopped_and_asked_to_answer_without_them(desk):

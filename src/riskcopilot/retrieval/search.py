@@ -40,6 +40,7 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 import psycopg
 from psycopg.rows import dict_row
@@ -101,6 +102,10 @@ WHERE audience = ANY(%(audiences)s)
   AND (%(kinds)s::text[] IS NULL OR kind = ANY(%(kinds)s))
   AND (%(dispute_id)s::text IS NULL OR dispute_id = %(dispute_id)s)
   AND (%(merchant_id)s::text IS NULL OR merchant_id = %(merchant_id)s)
+  AND (%(reason_code)s::text IS NULL OR reason_code = %(reason_code)s)
+  AND (%(payment_method)s::text IS NULL OR payment_method = %(payment_method)s)
+  AND (%(date_from)s::date IS NULL OR document_date >= %(date_from)s)
+  AND (%(date_to)s::date IS NULL OR document_date <= %(date_to)s)
 GROUP BY chunk_id
 ORDER BY (
     SELECT bool_or(search @@ plainto_tsquery('english', reference))
@@ -108,6 +113,11 @@ ORDER BY (
 ) DESC NULLS LAST, sum(weight * ts_rank(%(field_weights)s::float4[], search, term, 1)) DESC, chunk_id
 LIMIT %(limit)s
 """
+
+
+# Everything a search can be narrowed by. A caller names the ones it uses; the others do not narrow.
+# 検索を絞り込めるもののすべて。呼ぶ側は、使うものだけを指定する。指定しないものは、絞り込まない。
+FILTERS = ("kinds", "dispute_id", "merchant_id", "reason_code", "payment_method", "date_from", "date_to")
 
 
 @dataclass(frozen=True)
@@ -206,12 +216,16 @@ def keyword_search(connection: psycopg.Connection, question: str, filters: dict,
     上になる。ありふれた語（"the"、"is"）は無視する。
     質問の中の正確な参照（トークン、ID）を持つチャンクは、ほかのすべてより先に並ぶ。
     """
-    parameters = filters | {
-        "question": question,
-        "limit": limit,
-        "field_weights": FIELD_WEIGHTS,
-        "references": _REFERENCE.findall(question),
-    }
+    parameters = (
+        dict.fromkeys(FILTERS)
+        | filters
+        | {
+            "question": question,
+            "limit": limit,
+            "field_weights": FIELD_WEIGHTS,
+            "references": _REFERENCE.findall(question),
+        }
+    )
     return [row[0] for row in connection.execute(_KEYWORD_SQL, parameters)]
 
 
@@ -242,18 +256,28 @@ class Retriever:
         kinds: Sequence[str] | None = None,
         dispute_id: str | None = None,
         merchant_id: str | None = None,
+        reason_code: str | None = None,
+        payment_method: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
         limit: int = 5,
     ) -> SearchResult:
         """Find the chunks that best answer a question.
 
         In: a connection, the question, the audiences the asker may see (default: what every
-        member of staff may see), and optional filters. Out: up to `limit` hits, best first, with
-        the mode they were found in.
+        member of staff may see), and optional filters: the kinds of document, a dispute, a
+        merchant, a reason code, a payment method, and the first and last day a document was
+        received. Both the full-text side and the vector side are filtered, by the same values;
+        a filter by a field leaves out what does not have that field (a policy has no reason
+        code). Out: up to `limit` hits, best first, with the mode they were found in.
         Example: search(conn, "may we keep the CVV?") -> first hit "policy:POL-007#2".
 
         質問にいちばんよく答えるチャンクを見つける。
 
-        入力: 接続、質問、尋ねた人が見てよい範囲（既定は、社員全員が見てよいもの）、任意の絞り込み。
+        入力: 接続、質問、尋ねた人が見てよい範囲（既定は、社員全員が見てよいもの）、任意の絞り込み:
+        文書の種類、dispute、加盟店、reason code、支払い方法、文書を受け取った日の最初と最後。
+        全文の側とベクトルの側の両方を、同じ値で絞り込む。ある項目で絞り込むと、その項目を持たない
+        ものは外れる（ポリシーには reason code がない）。
         出力: 最大 `limit` 件を良い順に。どのモードで見つけたかも付く。
         """
         filters = {
@@ -261,6 +285,10 @@ class Retriever:
             "kinds": list(kinds) if kinds else None,
             "dispute_id": dispute_id,
             "merchant_id": merchant_id,
+            "reason_code": reason_code,
+            "payment_method": payment_method,
+            "date_from": date_from,
+            "date_to": date_to,
         }
         by_keyword = keyword_search(connection, question, filters, CANDIDATES)
         by_vector, note = self._vector_search(question, filters)

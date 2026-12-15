@@ -173,7 +173,8 @@ def test_vector_index_holds_ids_and_filter_fields_and_no_text(indexed):
 
     assert len(payloads) == indexed.chunk_counts["added"]
     assert {key for payload in payloads for key in payload} == {
-        "chunk_id", "doc_id", "kind", "audience", "dispute_id", "merchant_id", "content_hash", "model",
+        "chunk_id", "doc_id", "kind", "audience", "dispute_id", "merchant_id", "reason_code",
+        "payment_method", "document_day", "content_hash", "model",
     }  # fmt: skip
 
 
@@ -368,7 +369,7 @@ def test_vector_index_is_rebuilt_after_it_was_lost(indexed):
     assert during.hits[0].doc_id == "policy:POL-007"
     assert (before_repair["vector_index"], before_repair["missing_or_out_of_date"]) == (0, total)
     assert not before_repair["in_sync"]
-    assert repair == {"written": total, "unchanged": 0, "removed": 0}
+    assert repair == {"written": total, "relabelled": 0, "unchanged": 0, "removed": 0}
     assert status(indexed.app, indexed.index)["in_sync"]
     assert after.mode == HYBRID
 
@@ -496,7 +497,8 @@ def test_real_vector_database_holds_no_text_and_no_planted_value(real, out):
 
     assert len(points) == written["written"] > 100
     assert {key for point in points for key in point.payload} == {
-        "chunk_id", "doc_id", "kind", "audience", "dispute_id", "merchant_id", "content_hash", "model",
+        "chunk_id", "doc_id", "kind", "audience", "dispute_id", "merchant_id", "reason_code",
+        "payment_method", "document_day", "content_hash", "model",
     }  # fmt: skip
     assert [value for value in canaries if value in dump] == []
     assert [m.group() for m in CARD_NUMBER.finditer(dump) if is_luhn_valid(m.group())] == []
@@ -559,3 +561,180 @@ def test_search_by_a_token_finds_the_complaint_that_holds_it(indexed):
 
     assert holds_it[0]
     assert holds_it == sorted(holds_it, reverse=True)
+
+
+# --- filters: reason code, payment method, days / 絞り込み: reason code、支払い方法、日 ---
+
+LABELLED = """
+SELECT c.chunk_id, c.kind, c.reason_code, c.payment_method, c.document_date, x.reason_code, x.payment_method,
+       (d.received_at AT TIME ZONE 'UTC')::date
+FROM chunks c LEFT JOIN documents d USING (doc_id) LEFT JOIN disputes x ON x.dispute_id = d.dispute_id
+"""
+
+
+def labels(connection) -> dict:
+    """The labels of every chunk: chunk ID to (reason code, payment method, day).
+
+    すべてのチャンクの札: チャンクの ID から（reason code、支払い方法、日）へ。
+    """
+    rows = connection.execute("SELECT chunk_id, reason_code, payment_method, document_date FROM chunks")
+    return {chunk_id: tuple(rest) for chunk_id, *rest in rows}
+
+
+def test_chunk_carries_the_reason_code_and_payment_method_of_its_dispute_and_the_day_of_its_document(indexed):
+    """Evidence has all three labels, a complaint only the day, a policy none.
+
+    evidence には札が3つとも付き、苦情には日だけが付き、ポリシーには何も付かない。
+    """
+    rows = indexed.app.execute(LABELLED).fetchall()
+    by_kind = {kind: [row for row in rows if row[1] == kind] for kind in ("evidence", "complaint", "policy")}
+
+    assert all(row[2:5] == row[5:8] and None not in row[2:5] for row in by_kind["evidence"])
+    assert all(row[2:4] == (None, None) and row[4] == row[7] and row[4] for row in by_kind["complaint"])
+    assert all(row[2:5] == (None, None, None) for row in by_kind["policy"])
+    assert min(len(found) for found in by_kind.values()) > 10
+
+
+def test_search_narrowed_by_reason_code_payment_method_or_days_returns_only_what_matches(indexed):
+    """Each filter alone and all together, with and without vectors: every hit has the value asked for.
+
+    絞り込みを1つずつ、そして全部まとめて当てる。ベクトルの側がある場合とない場合の両方で、
+    どの結果も、頼んだ値を持っている。
+    """
+    reason, method, day = indexed.app.execute(
+        "SELECT reason_code, payment_method, document_date FROM chunks WHERE kind = 'evidence' "
+        "GROUP BY 1, 2, 3 ORDER BY count(*) DESC, 1, 2, 3 LIMIT 1"
+    ).fetchone()
+    known = labels(indexed.app)
+    question = "proof that the order was delivered to the customer"
+
+    for retriever in (Retriever(indexed.index, indexed.embedder), Retriever(None, None)):
+        for narrowed, place, wanted in (
+            ({"reason_code": reason}, 0, reason),
+            ({"payment_method": method}, 1, method),
+            ({"date_from": day, "date_to": day}, 2, day),
+        ):
+            hits = retriever.search(indexed.app, question, audiences=EVERYONE, limit=20, **narrowed).hits
+            assert hits and {known[hit.chunk_id][place] for hit in hits} == {wanted}, narrowed
+        together = retriever.search(
+            indexed.app, question, audiences=EVERYONE, limit=20, reason_code=reason, payment_method=method,
+            date_from=day, date_to=day,
+        ).hits  # fmt: skip
+        assert together and {known[hit.chunk_id] for hit in together} == {(reason, method, day)}
+
+
+def test_both_sides_of_the_search_are_narrowed_not_only_one(indexed):
+    """The keyword ranking and the vector ranking each hold only chunks with the reason code asked for.
+
+    Were one side left unfiltered, its chunks would enter the merged result through that side.
+
+    キーワードの順位表にも、ベクトルの順位表にも、頼んだ reason code のチャンクしか入っていない。
+
+    片方を絞り込まずにおくと、その側のチャンクが、そこを通って、合わせた結果に入ってしまう。
+    """
+    reason = indexed.app.execute(
+        "SELECT min(reason_code) FROM chunks WHERE reason_code IS NOT NULL"
+    ).fetchone()[0]
+    known = labels(indexed.app)
+    question = "proof that the order was delivered"
+
+    by_keyword = keyword_search(indexed.app, question, NO_FILTER | {"reason_code": reason}, 30)
+    vector = indexed.embedder.embed([question])[0]
+    by_vector = indexed.index.search(vector, audiences=list(EVERYONE), reason_code=reason)
+
+    assert by_keyword and {known[chunk_id][0] for chunk_id in by_keyword} == {reason}
+    assert by_vector and {known[chunk_id][0] for chunk_id in by_vector} == {reason}
+
+
+def test_filter_by_a_field_leaves_out_documents_that_do_not_have_it(indexed):
+    """A question a policy answers, narrowed by payment method or by a day, returns no policy.
+
+    ポリシーが答えになる質問でも、支払い方法や日で絞り込むと、ポリシーは返らない。
+    """
+    retriever = Retriever(indexed.index, indexed.embedder)
+    question = "which evidence is needed for a delivery dispute"
+    first, last = indexed.app.execute("SELECT min(document_date), max(document_date) FROM chunks").fetchone()
+
+    unfiltered = retriever.search(indexed.app, question, audiences=EVERYONE, limit=20).hits
+    by_method = retriever.search(
+        indexed.app, question, audiences=EVERYONE, limit=20, payment_method="card"
+    ).hits
+    by_days = retriever.search(
+        indexed.app, question, audiences=EVERYONE, limit=20, date_from=first, date_to=last
+    ).hits
+
+    assert "policy" in {hit.kind for hit in unfiltered}
+    assert by_method and {hit.kind for hit in by_method} == {"evidence"}
+    assert by_days and "policy" not in {hit.kind for hit in by_days}
+
+
+def test_label_that_changed_is_replaced_on_the_point_without_embedding_the_text_again(indexed):
+    """A dispute's reason code is corrected: its chunks are relabelled, in the table and beside their vectors.
+
+    The text did not change, so nothing is embedded again: the embedder is not called at all.
+
+    dispute の reason code が訂正された: そのチャンクの札を、表でも、ベクトルの隣でも、付け直す。
+
+    文章は変わっていないので、ベクトルは作り直さない: embedding の部品は、1回も呼ばれない。
+    """
+
+    class Counting:
+        """An embedder that counts the texts it is given. / 渡された文章の数を数える embedding の部品。"""
+
+        name, size = indexed.embedder.name, indexed.embedder.size
+        texts = 0
+
+        def embed(self, texts):
+            """Count, then embed. / 数えてから、ベクトルにする。"""
+            Counting.texts += len(texts)
+            return indexed.embedder.embed(texts)
+
+    owner = indexed.owner
+    dispute_id, mine = owner.execute(
+        "SELECT dispute_id, array_agg(chunk_id) FROM chunks WHERE kind = 'evidence' "
+        "GROUP BY 1 ORDER BY 1 LIMIT 1"
+    ).fetchone()
+    owner.execute("UPDATE disputes SET reason_code = 'CORRECTED' WHERE dispute_id = %s", (dispute_id,))
+
+    chunks = sync_chunks(owner)
+    vectors = sync_vectors(owner, indexed.index, Counting())
+    on_points = indexed.index.labels()
+    found = Retriever(indexed.index, indexed.embedder).search(
+        owner, "order", audiences=EVERYONE, limit=20, reason_code="CORRECTED"
+    )
+    owner.rollback()
+    restored = sync_vectors(indexed.app, indexed.index, indexed.embedder)
+
+    assert (chunks["relabelled"], chunks["changed"], chunks["added"]) == (len(mine), 0, 0)
+    assert (vectors["relabelled"], vectors["written"]) == (len(mine), 0) and Counting.texts == 0
+    assert {on_points[chunk_id]["reason_code"] for chunk_id in mine} == {"CORRECTED"}
+    assert found.hits and {hit.chunk_id for hit in found.hits} <= set(mine)
+    assert (restored["relabelled"], restored["written"]) == (len(mine), 0)
+    assert status(indexed.app, indexed.index)["in_sync"]
+
+
+def test_real_vector_database_narrows_by_reason_code_payment_method_and_days(indexed, real):
+    """On the real server, with its own filter indexes: the nearest points all carry the labels asked for.
+
+    本物のサーバーで、サーバー自身の絞り込み用の索引を使って確かめる: 近い点は、どれも頼んだ札を持っている。
+    """
+    index, embedder, _ = real
+    reason, method, day = indexed.app.execute(
+        "SELECT reason_code, payment_method, document_date FROM chunks WHERE kind = 'evidence' "
+        "GROUP BY 1, 2, 3 ORDER BY count(*) DESC, 1, 2, 3 LIMIT 1"
+    ).fetchone()
+    known = labels(indexed.app)
+    vector = embedder.embed(["proof that the order was delivered"])[0]
+
+    found = index.search(
+        vector,
+        audiences=list(EVERYONE),
+        reason_code=reason,
+        payment_method=method,
+        date_from=day,
+        date_to=day,
+    )
+    later = index.search(vector, audiences=list(EVERYONE), date_from=day)
+
+    assert found and {known[chunk_id] for chunk_id in found} == {(reason, method, day)}
+    assert later and min(known[chunk_id][2] for chunk_id in later) >= day

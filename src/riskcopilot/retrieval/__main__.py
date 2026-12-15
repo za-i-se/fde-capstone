@@ -4,6 +4,7 @@
     uv run python -m riskcopilot.retrieval index --rebuild   # throw the vector index away and build it again
     uv run python -m riskcopilot.retrieval status            # are the two indexes in step?
     uv run python -m riskcopilot.retrieval search "may we store the CVV?" --kind policy
+    uv run python -m riskcopilot.retrieval search "proof of delivery" --payment-method card --from 2026-11-20
 
 `index` is also the repair after a vector database outage: it compares the vector index with the
 chunks and writes only what is missing or out of date.
@@ -17,6 +18,7 @@ chunks and writes only what is missing or out of date.
 import argparse
 import json
 import logging
+from datetime import date
 
 import psycopg
 
@@ -58,6 +60,11 @@ def main() -> None:
     search_command.add_argument("question")
     search_command.add_argument("--kind", action="append", choices=["policy", "complaint", "evidence"])
     search_command.add_argument("--dispute")
+    search_command.add_argument("--merchant")
+    search_command.add_argument("--reason-code")
+    search_command.add_argument("--payment-method", choices=["card", "upi", "wallet", "netbanking"])
+    search_command.add_argument("--from", dest="date_from", type=date.fromisoformat, metavar="YYYY-MM-DD")
+    search_command.add_argument("--to", dest="date_to", type=date.fromisoformat, metavar="YYYY-MM-DD")
     search_command.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
 
@@ -83,6 +90,11 @@ def main() -> None:
                 audiences=(STAFF, CASE_WORK),
                 kinds=args.kind,
                 dispute_id=args.dispute,
+                merchant_id=args.merchant,
+                reason_code=args.reason_code,
+                payment_method=args.payment_method,
+                date_from=args.date_from,
+                date_to=args.date_to,
                 limit=args.limit,
             )
             logger.info("mode: %s%s", result.mode, f" ({result.note})" if result.note else "")
