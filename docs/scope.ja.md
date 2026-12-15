@@ -55,7 +55,7 @@
 | ポリシー、evidence、苦情に対する hybrid search（全文とベクトルを合わせた検索） | **Built** | 41 の質問のうち 0.98 で、正しいポリシーが上位 3 件に入る（[retrieval-quality.json](evidence/retrieval-quality.json)）。ベクトルの置き場所に、文字はない | ベクトルの置き場所の複製 |
 | 検索の metadata filter（絞り込み） | **Partially built** | 加盟店、dispute、その人が見てよい範囲での絞り込み。reason code、支払い方法、日付では絞り込めない | 足りない 3 つの絞り込み |
 | Copilot: 読み取り専用の tool を通して、記録から質問に答える | **Built** | 課題文の 6 つの質問例が、3 回の実行の 3 回とも通る（[copilot-sample-questions.json](evidence/copilot-sample-questions.json)）。tool の結果が支えない文は、落とす | モデルを待つあいだ接続を返す。答えを、書かれるそばから見せる |
-| Case に結び付いた、会話の記憶 | **Partially built** | 会話は、人ごと・case か dispute ごとに残す。直近の 4 往復をモデルに渡す。長い会話の要約はなく、同じ case の人どうしで共有する記憶もない | 長い会話の要約。case の会話を共有するかどうかの決定 |
+| Case に結び付いた、会話の記憶 | **Partially built** | 会話は、人ごと・case か dispute ごとに残す。直近の 4 往復をモデルに渡す。長い会話の要約はなく、同じ case を扱う人どうしで共有する記憶もない | 長い会話の要約。case の会話を共有するかどうかの決定 |
 | 複数の agent の協調。agent から agent への仕事の受け渡し | **Designed only** | [production-design.md](production-design.md#several-agents-working-together) | 設計のとおり |
 
 ## 権限と privileged action
