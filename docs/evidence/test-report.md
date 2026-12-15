@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 11:58 UTC, on commit `5aab37f`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 15:22 UTC, on commit `125433c`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 412 | 412 | 0 | 0 | 0 | 436 |
-| Security gate | 244 | 244 | 0 | 0 | 0 | 188 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 60 |
-| **All** | **670** | **670** | **0** | **0** | **0** | **684** |
+| Functional gate | 414 | 414 | 0 | 0 | 0 | 542 |
+| Security gate | 245 | 245 | 0 | 0 | 0 | 335 |
+| Quality gate | 14 | 14 | 0 | 0 | 0 | 59 |
+| **All** | **673** | **673** | **0** | **0** | **0** | **936** |
 
 ## Functional gate
 
@@ -51,6 +51,7 @@ Written by `make test-report` on 2026-12-15 11:58 UTC, on commit `5aab37f`. The 
 | [tests/test_make_env.py](../../tests/test_make_env.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/test_release_drill.py](../../tests/test_release_drill.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/test_requirements_matrix.py](../../tests/test_requirements_matrix.py) | 1 | 1 | 0 | 0 | 0 |
+| [tests/test_seed_demo.py](../../tests/test_seed_demo.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/test_seed_scan.py](../../tests/test_seed_scan.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_test_report.py](../../tests/test_test_report.py) | 3 | 3 | 0 | 0 | 0 |
 
@@ -78,7 +79,7 @@ Written by `make test-report` on 2026-12-15 11:58 UTC, on commit `5aab37f`. The 
 | [tests/ingestion/test_ingestion.py](../../tests/ingestion/test_ingestion.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 1 | 1 | 0 | 0 | 0 |
-| [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 3 | 3 | 0 | 0 | 0 |
+| [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/llm/test_untrusted.py](../../tests/llm/test_untrusted.py) | 23 | 23 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 1 | 1 | 0 | 0 | 0 |
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 3 | 3 | 0 | 0 | 0 |
