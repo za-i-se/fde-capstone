@@ -1,0 +1,87 @@
+# 証拠一式: どの主張を、どの測定が支えているか
+
+[English](evidence-pack.md) の日本語版です。用語は課題文の英語のまま書きます。
+
+これらの文書の主張は、どれも [docs/evidence/](evidence/) の中の、コマンドが書いたファイルに支えられています。このページは、その索引です: 主張、数字、ファイル、同じものをもう一度作るコマンド。ファイルの中身に、手で打ち込んだものはありません（そう明記してある 2 つの手順書を除く）。
+
+課題文が求める 6 つの部分が、1〜6 章です。pipeline の実行へのリンクは、Private のリポジトリを指しています。それぞれの実行が何を示したかは、権限がなくても読めるように、[pipeline-runs.md](evidence/pipeline-runs.md) に文章で書いてあります。
+
+## 1. テストの報告
+
+| 主張 | 数字 | ファイル | 作るコマンド |
+|---|---|---|---|
+| すべてのテストが、gate ごとに通る | gate ごと・テストのファイルごとの件数。実行した commit つき | [test-report.md](evidence/test-report.md) | `make test-report` |
+| Fraud のモデルは、決めた alert の件数で、課題文の recall に届く | 時刻順で最後の 20%（学習に使っていない）で recall 0.916、precision 0.705 | [scoring-evaluation.json](evidence/scoring-evaluation.json) | `make train` |
+| Score 1 つは、マイクロ秒の単位で計算できる | P50 0.019 ms、P99 0.034 ms | [scoring-latency.json](evidence/scoring-latency.json) | `uv run python -m riskcopilot.scoring.rescore --report ...` |
+| 仕込んだ fraud ring を見つけ、作り話をしない | 5 つのうち 5 つ。網羅 1.00。誤りは 0 | [ring-detection.json](evidence/ring-detection.json) | `make evaluate-rings` |
+| Evidence がそろっているかの判定が、ラベルと合う | 3,000 件の dispute のうち 3,000 件 | [evidence-completeness.json](evidence/evidence-completeness.json) | `uv run python -m training.evidence_completeness` |
+| 反論文の主張は、すべて、挙げた出典の中にある | 67 通の 325 の主張のうち 325。evidence が足りない 27 件の dispute には、反論文を作らない | [draft-evaluation.json](evidence/draft-evaluation.json)。反論文の例 2 通: [CB-77812](evidence/draft-example-CB-77812.txt)、[CB-13783](evidence/draft-example-CB-13783.txt) | `uv run python -m training.draft_evaluation` |
+| Copilot が、課題文の質問例に答える | 本物のモデルでの 3 回の実行のそれぞれで、検査 12 のうち 12 | [copilot-sample-questions.json](evidence/copilot-sample-questions.json) | `uv run python -m training.copilot_evaluation` |
+| 検索が、正しいポリシーを見つける | 41 の質問のうち 0.98 で、上位 3 件に入る | [retrieval-quality.json](evidence/retrieval-quality.json)。順位づけの選び方: [retrieval-comparison.json](evidence/retrieval-comparison.json) | `make evaluate-search` |
+| 返金の質問には、数えて答える | 仕込んだ 2 つの加盟店を、正しい原因つきで見つけた。ふつうの 498 の加盟店には、印を付けなかった | [merchant-monitoring.json](evidence/merchant-monitoring.json) | `uv run python -m training.merchant_monitoring` |
+| Evidence のファイルを読み、保護する | 仕込んだ 970 の値のうち、PDF の文字でも OCR の文字でも、残ったものは 0 | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) | `uv run python scripts/check_evidence_ingestion.py` |
+| Trace に、機密の値が載らない | 4,307 個の span で 0。tracing が worker にかける負担 | [tracing.json](evidence/tracing.json) | `uv run python -m scripts.tracing_evidence` |
+
+## 2. Pipeline の実行（止められた実行を含む）
+
+| 主張 | 起きたこと | ファイル |
+|---|---|---|
+| どの gate も、release を止める | gate ごとに、わざと入れた誤りを 1 つ: 止められ、release は作られず、そのあと修正と、通った実行 | [pipeline-runs.md](evidence/pipeline-runs.md) |
+| Scanner は、実際に動かして選んだ | 9 つの候補を、仕込んだ例とリポジトリに当てた | [scanner-comparison.json](evidence/scanner-comparison.json) |
+| あるルールの変更が、すべての gate を通って release になった。gate を直したあとは、同じ変更が止まる | 実行 49445496469 は通った。実行 49449578168 は、quality gate で「400 of 800 alerted」と止まった | [ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md) |
+| 文書だけの変更では、文書の検査だけが動く | 28 分に対して 12 秒 | [ADR 0027](adr/0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md) |
+
+## 3. 脆弱性の修正の報告
+
+まだ書いていません。審査側は、発表のときに seed pack を渡します。修正はそのときに行い、報告のひな形に書き込みます。
+
+| 用意してあるもの | ファイル |
+|---|---|
+| 当日の手順（分刻み）。深刻度の基準と、カードデータについての言い回しつき | [vuln/playbook.ja.md](vuln/playbook.ja.md) |
+| 書き込む報告: 発見、深刻度、影響を受けるカード会員データ、根本原因、修正、回帰テスト、独立した確認 | [vuln/report-template.md](vuln/report-template.md) |
+| 他人のコードを、実行せずに読む scan | `make seed-scan F=<フォルダ>`（[seed_scan.py](../scripts/seed_scan.py)） |
+
+## 4. Negative test の結果
+
+| 主張 | 数字 | ファイル | 作るコマンド |
+|---|---|---|---|
+| 役割がしてはならないことは、拒否され、記録される | カード番号の全桁、ほかの加盟店の記録、制限されたメモ、取り消された役割、権限のない unmask: どれも拒否され、audit の行が残る | [access-control-negative-tests.json](evidence/access-control-negative-tests.json) | `uv run python scripts/access_negative_tests.py` |
+| 承認の workflow は、迂回できない | 失敗しなければならない 14 の試み。どれも拒否され、記録された。2 回実行されたものはない | [privileged-actions.json](evidence/privileged-actions.json) | `uv run python scripts/privileged_actions_evidence.py` |
+| 仕込んだ値は、検索の索引にも、ベクトルにも、プロンプトにも届かない | 410 のうち 0。28,554 個の chunk、embedding のモデルに渡したすべての文、ベクトルの置き場所のすべての点、67 のプロンプトと答えで | [search-index-leak-check.json](evidence/search-index-leak-check.json)、[draft-evaluation.json](evidence/draft-evaluation.json) | `uv run python scripts/check_search_index_leaks.py` |
+| 自由記述は、保護される | 値の種類ごと、保護の段階ごとの件数。氏名 10,000 件のうち 3 件が、一部残った | [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json) | `uv run python scripts/measure_text_protection.py` |
+| Console は、役割ごとに、その役割の画面だけを見せる | ブラウザでの確認の手順。手で書いたもの | [console-browser-check.md](evidence/console-browser-check.md) | 手作業 |
+
+## 5. Load test と障害のテストの結果
+
+全体は [load-test.md](load-test.md) にあります。
+
+| 主張 | 数字 | ファイル | 作るコマンド |
+|---|---|---|---|
+| 課題文の平均の速さを保ち、score の遅延は 100 ms を下回る | 1 秒 289 件を 3 分間: P50 35、P95 45、P99 49 ms。52,200 件を送り、保存し、scoring した | [load-test.json](evidence/load-test.json) | `make load` |
+| Worker 1 つの限界を超える負荷でも、何も失わない | 1 秒 1,580 件を 30 秒: 終わりに 17,448 件が待ち、24 秒で解消。73,500 件のうち、失ったものも二重に保存したものも 0 | 同じ | |
+| 同時 50 人 | 2,204 リクエスト、失敗なし。答えは、中央値で 6.3 秒 | 同じ | |
+| 本物のモデルの答えの時間 | P95 9.6 秒（目標 8 秒: 届いていない） | 同じ | |
+| ブローカーを kill、provider を切断、ベクトルの置き場所を停止 | 失ったものも二重になったものもなし。scoring はふだんの 1.02 倍の速さ。劣化を告げる平易な答えが 0.02 秒。キーワード検索が 0.08 秒。どれも回復した | [failure-drills.json](evidence/failure-drills.json) | `make drills` |
+
+![直す前と後の、score の遅延](images/chart-scoring-delay.ja.svg)
+
+![急増のあいだ、待っていたイベントの数](images/chart-burst-waiting.ja.svg)
+
+![同時 50 人での copilot。データベースの接続が 8 本のときと 40 本のとき](images/chart-copilot-50-people.ja.svg)
+
+グラフは、`make charts` が、ファイルの数字から描きます。
+
+## 6. 復旧の訓練の記録
+
+| 主張 | 数字 | ファイル | 作るコマンド |
+|---|---|---|---|
+| 悪い release を見つけ、戻し、直す。制限時間のうちに | 配備の 6.2 秒後に検知。その 0.4 秒後に、前の release が scoring を再開。312 件を計算し直した。検知から確認まで 16.6 秒（制限 15 分） | [bad-release-drill.json](evidence/bad-release-drill.json) | `make drill-release GOOD=a8fc0b0 BAD=786dc6f` |
+| 復旧は完全である | score 8,000、alert 1,380、case 700、fraud ring 5 が、悪い release が一度も動かなかったデータベースと等しい。fraud への alert 587 件は、前後で同じ | 同じ | |
+| 何を学んだか | 対策 7 つ。うち 2 つは済み | [postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md) | |
+
+## 証拠ではないもの
+
+- **本番の設計。** [production-design.md](production-design.md) に書いたことは、どれも測っていません。
+- **事業の効果。** 計算は見せてあります。チームのいまの働き方についての数字は、仮定です（[business-case.md](business-case.ja.md)）。
+- **課題文の規模の全体。** 未検証のものの一覧は、[exceptions.md](exceptions.ja.md#4-未検証のものを1-つの一覧に) にあります。
+- **画面のキャプチャ。** リポジトリには、まだありません。console の確認の手順は、文章です。

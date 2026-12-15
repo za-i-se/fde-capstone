@@ -63,6 +63,7 @@ DOCUMENT_FILES = frozenset(
         "docs/risks.md",
         "docs/release-notes.md",
         "docs/business-case.md",
+        "docs/evidence-pack.md",
     }
 )
 
