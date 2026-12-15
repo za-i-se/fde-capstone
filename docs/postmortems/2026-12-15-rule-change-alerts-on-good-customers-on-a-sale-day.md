@@ -74,7 +74,7 @@ A plain mistake of the same kind (a typo that makes the window 100 minutes) does
 
 | | Action | State |
 |---|---|---|
-| 1 | The quality gate scores a sale day of good purchases and allows at most 5% of them to raise an alert ([gates.py](../../src/riskcopilot/release/gates.py), [test_quality_gate.py](../../tests/quality/test_quality_gate.py), [sale_day.py](../../datagen/sale_day.py)) | Done. The same change is now stopped by the quality gate (ADR 0029) |
+| 1 | The quality gate scores a sale day of good purchases and allows at most 5% of them to raise an alert ([gates.py](../../src/riskcopilot/release/gates.py), [test_quality_gate.py](../../tests/quality/test_quality_gate.py), [sale_day.py](../../datagen/sale_day.py)) | Done. The same change is now stopped by the quality gate, with "400 of 800 alerted": [run 49449578168](https://github.com/za-i-se/fde-capstone/actions/runs/49449578168); no release was built |
 | 2 | The worker leaves its consumer group when it is terminated ([worker.py](../../src/riskcopilot/worker.py), `stop_cleanly`) | Done, with a test on the real broker |
 | 3 | Run the health check on a schedule and page on "unhealthy" | Open |
 | 4 | Let a new release score a small share of the traffic first and compare before it takes all of it | Open (design) |
