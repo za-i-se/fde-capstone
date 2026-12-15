@@ -66,6 +66,8 @@ DOCUMENT_FILES = frozenset(
     }
 )
 
+JAPANESE = ".ja.md"
+
 # How far back the last release is looked for, and how long a command may take.
 # 最後のリリースをどこまでさかのぼって探すか、コマンドに何秒まで許すか。
 ANCESTORS = 200
@@ -81,6 +83,10 @@ def is_document(path: str) -> bool:
 
     変更されたパスが、一覧にある文書かどうか。
     """
+    if path.endswith(JAPANESE):
+        # The Japanese version of a document lies beside it and is a document when the original is.
+        # 文書の日本語版は、もとの文書の隣に置く。もとが文書なら、日本語版も文書として扱う。
+        path = path[: -len(JAPANESE)] + ".md"
     return path in DOCUMENT_FILES or path.startswith(DOCUMENT_FOLDERS)
 
 

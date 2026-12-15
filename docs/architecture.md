@@ -1,5 +1,7 @@
 # Architecture: the prototype, the production target, and the difference
 
+[日本語版](architecture.ja.md)
+
 For the client's engineering, security and operations teams. It says what is built and runs today, what a production system would look like, and where the two differ. Every measured number links to its evidence; every design choice links to its decision record ([docs/adr](adr/README.md)). Designs that were not built are in [production-design.md](production-design.md).
 
 ## 1. What the system does
