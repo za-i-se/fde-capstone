@@ -14,6 +14,26 @@ RUN uv sync --frozen --no-default-groups --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-default-groups --no-editable
 
+# The seed image (`docker build --target seed`): the application plus what makes the demo data, the
+# data generator and the simulated analysts. It runs once in a deployment to fill an empty database
+# (scripts/seed_demo.py) and is not what serves requests. It carries no data and no secret.
+# seed のイメージ（`docker build --target seed`）: アプリに、デモ用のデータを作るもの（データの生成と、
+# 模擬のアナリスト）を足したもの。配備先で1回だけ動かして、空のデータベースを満たす
+# （scripts/seed_demo.py）。リクエストに応えるイメージではない。データもシークレットも入っていない。
+FROM build AS seed-build
+RUN uv sync --frozen --no-default-groups --group data --no-editable
+
+FROM python:3.12-slim AS seed
+RUN useradd --system --uid 10001 --no-create-home app
+WORKDIR /app
+COPY --from=seed-build /app/.venv /app/.venv
+COPY datagen ./datagen
+COPY training ./training
+COPY scripts ./scripts
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONPATH=/app
+USER app
+CMD ["python", "-m", "scripts.seed_demo"]
+
 FROM python:3.12-slim
 # Run as an unprivileged user.
 # 権限のないユーザーで動かす。

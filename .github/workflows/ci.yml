@@ -212,9 +212,18 @@ jobs:
     needs: [functional-gate, security-gate, quality-gate]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # id-token lets the job prove to Azure which repository and branch it is, instead of holding a password.
+    # id-token で、このジョブは、自分がどのリポジトリのどのブランチかを Azure に証明する。パスワードは持たない。
+    permissions:
+      contents: read
+      id-token: write
     env:
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       IMAGE: riskcopilot:${{ github.sha }}
+      REGISTRY: ${{ vars.AZURE_REGISTRY }}
+      # Staging exists only for the capstone branch, and only in a repository that was set up for it.
+      # staging があるのは capstone ブランチだけ。そして、そのための設定がしてあるリポジトリだけ。
+      TO_STAGING: ${{ vars.AZURE_CLIENT_ID != '' && github.ref == 'refs/heads/capstone' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
@@ -242,3 +251,71 @@ jobs:
           path: |
             release-manifest.json
             image-id.txt
+      # The release goes to the registry of the staging environment. Nothing reaches the registry
+      # that did not pass the three gates and the check of the image above.
+      # リリースを、staging の registry に入れる。3つのゲートと、上のイメージの確認を通らなかったものは、
+      # registry に届かない。
+      - name: Log in to Azure without a stored password (OpenID Connect)
+        if: env.TO_STAGING == 'true'
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Push the release and the seed image to the registry
+        if: env.TO_STAGING == 'true'
+        run: |
+          az acr login --name "$REGISTRY"
+          docker tag "$IMAGE" "$REGISTRY.azurecr.io/riskcopilot:$GITHUB_SHA"
+          docker push "$REGISTRY.azurecr.io/riskcopilot:$GITHUB_SHA"
+          docker build --target seed -t "$REGISTRY.azurecr.io/riskcopilot-seed:$GITHUB_SHA" .
+          docker push "$REGISTRY.azurecr.io/riskcopilot-seed:$GITHUB_SHA"
+
+  deploy:
+    name: Deploy to staging
+    # Promotion: only a release that was built, which means only what passed every gate, is started
+    # in staging. The container apps themselves are made once by ops/azure/provision.sh; this job
+    # gives the ones that exist the new image and then asks the deployed API which release it is.
+    # 昇格: staging で起動するのは、作られたリリースだけ。つまり、すべてのゲートを通ったものだけ。
+    # コンテナのアプリそのものは、ops/azure/provision.sh が1回だけ作る。このジョブは、すでにあるアプリに
+    # 新しいイメージを渡し、そのあと、配備された API に「どのリリースか」を尋ねる。
+    needs: release
+    if: vars.AZURE_CLIENT_ID != '' && github.ref == 'refs/heads/capstone'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: ${{ vars.AZURE_REGISTRY }}
+      GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Start the release in the container apps that exist
+        run: |
+          for app in api worker; do
+            if az containerapp show --resource-group "$GROUP" --name "$app" --output none 2>/dev/null; then
+              az containerapp update --resource-group "$GROUP" --name "$app" \
+                --image "$REGISTRY.azurecr.io/riskcopilot:$GITHUB_SHA" --output none
+              echo "$app now runs $GITHUB_SHA"
+            else
+              echo "$app does not exist yet: skipped"
+            fi
+          done
+      - name: The deployed API says it is this release
+        run: |
+          host=$(az containerapp show --resource-group "$GROUP" --name api \
+            --query properties.configuration.ingress.fqdn --output tsv 2>/dev/null || true)
+          if [ -z "$host" ]; then echo "no api yet: nothing to ask"; exit 0; fi
+          for attempt in $(seq 1 40); do
+            running=$(curl --silent --max-time 10 "https://$host/health" \
+              | python3 -c "import json, sys; print(json.load(sys.stdin).get('release', ''))" 2>/dev/null || true)
+            if [ "$running" = "$GITHUB_SHA" ]; then echo "staging runs $running"; exit 0; fi
+            sleep 15
+          done
+          echo "staging still says '$running', not $GITHUB_SHA"
+          exit 1
+
