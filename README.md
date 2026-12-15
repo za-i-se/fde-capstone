@@ -55,7 +55,24 @@ uv run pytest -m "not security and not quality" # the functional gate
 
 The pipeline ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same three gates side by side on every push and builds a release only behind all three. A push that changes nothing but listed documents gets the secret scan and the requirements check only ([ADR 0027](docs/adr/0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md)).
 
-### See the dashboards
+### Show it to people
+
+After the steps above have loaded the data once, one command starts everything a demonstration needs, checks it and prints the addresses to open:
+
+```bash
+make demo-up      # five containers, the API with the console, a scoring worker that keeps running; then 16 checks
+make demo-check   # ask every part again whether it is ready; changes nothing
+make demo-down    # stop the API and the worker (the containers and their data stay; `make down` stops them)
+```
+
+### See the numbers
+
+The console's **Overview** (the first screen for analysts, approvers and compliance) shows the risk numbers of the last 7, 30 or 90 days: alerts, the false positive rate, open cases by age, disputes won and lost, deadlines, the health of the release.
+
+![The console's Overview](docs/images/console-overview.jpg)
+
+For running the service there are two Grafana dashboards:
+
 
 ```bash
 make monitor      # Prometheus at http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3000
@@ -185,6 +202,7 @@ The ground-truth labels of the brief (`gt_fraud`, `gt_ring_id`) are never ingest
 | `uv run python -m training.retrieval_comparison` | Compares four keyword rankings (PostgreSQL's own, with inverse document frequency, BM25 with and without titles), three ways of merging and a diversity step on 41 development questions and 40 held-out ones, and writes [docs/evidence/retrieval-comparison.json](docs/evidence/retrieval-comparison.json). The rule for choosing and what was decided are at the top of the script |
 | `uv run python scripts/check_search_index_leaks.py` | Reads back every chunk, every text given to the embedding model and every point in Qdrant, and searches them for the planted sensitive values and card numbers. Writes [docs/evidence/search-index-leak-check.json](docs/evidence/search-index-leak-check.json) |
 | `make correlate` | Detects the fraud rings in the stored data (the worker also does this after new alerts) |
+| `make demo-up`, `make demo-check`, `make demo-down` | Start, check and stop what a demonstration on one machine needs: the five containers, the API with the console and a worker that keeps running ([scripts/demo.py](scripts/demo.py)). `demo-check` asks every part whether it is ready and whether the data a demonstration shows is there |
 | `make monitor` | Starts Prometheus at http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3000 with the Risk and Operations dashboards and three alert rules. Prometheus collects the numbers the API (port 9101, started by `make console`), the worker (9102, `make worker`) and the broker give out about themselves. `make migrate` keeps the database role Grafana reads with up to date (`riskcopilot_metrics`: the views of the schema `metrics` and nothing else) |
 | `make dashboards` | Writes the two dashboard files from [scripts/build_dashboards.py](scripts/build_dashboards.py); a test fails when the files and the script differ |
 | `make simulate-outcomes [TARGET=1500]` | Closes the oldest open cases as simulated analysts (`u-sim-analyst-N`), each as fraud or as a false alarm according to the labels of the synthetic data, so that the false positive rate has something to count. A simulation, marked as one; a person closes a case from the console |

@@ -1,4 +1,4 @@
-.PHONY: setup lint test simulate-outcomes monitor dashboards prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test simulate-outcomes monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -115,6 +115,15 @@ drill-release: migrate ## The bad-release drill with two releases the pipeline b
 
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait
+
+demo-up: ## Start everything a demonstration needs (five containers, the API with the console, a worker), check it and print the addresses to open / デモに要るものを全部起動する（コンテナ5つ、コンソールつきの API、worker）。確認して、開くアドレスを表示する
+	uv run python -m scripts.demo up
+
+demo-check: ## Ask every part whether it is ready for a demonstration; changes nothing / デモの準備ができているかを、すべての部品に尋ねる。何も変えない
+	uv run python -m scripts.demo check
+
+demo-down: ## Stop the API and the worker that demo-up started (the containers keep running; `make down` stops them) / demo-up が起動した API と worker を止める（コンテナは動いたまま。止めるのは `make down`）
+	uv run python -m scripts.demo down
 
 monitor: migrate stream ## Start Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3000, user admin, password GRAFANA_ADMIN_PASSWORD in .env) with the Risk and Operations dashboards / Prometheus（http://127.0.0.1:9090）と Grafana（http://127.0.0.1:3000。ユーザーは admin、パスワードは .env の GRAFANA_ADMIN_PASSWORD）を起動する。Risk と Operations のダッシュボードが入っている
 	docker compose --profile monitoring up -d prometheus grafana --wait

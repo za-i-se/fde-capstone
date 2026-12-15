@@ -38,6 +38,7 @@ from riskcopilot.api.schemas import (
 from riskcopilot.api.services import Services
 from riskcopilot.copilot import memory
 from riskcopilot.copilot.chat import PROMPT_VERSION
+from riskcopilot.monitoring import overview as risk_numbers
 from riskcopilot.scoring.scorer import REASONS
 
 COOKIE = "rc_session"
@@ -174,6 +175,17 @@ def overview(user_id: User, connection: Db, services: Shared) -> dict:
     コンソールのメニューの横に出す数字。その人に見える範囲で。
     """
     return views.overview(connection, services.access, user_id, services.now())
+
+
+@router.get("/risk-overview")
+def risk_overview(user_id: User, connection: Db, services: Shared, days: int = 30) -> dict:
+    """The risk numbers of the last 7, 30 or 90 days: alerts, false positives, cases, disputes, the release.
+
+    直近 7・30・90 日のリスクの数字: alert、false positive、ケース、dispute、リリース。
+    """
+    if days not in risk_numbers.PERIODS:
+        raise HTTPException(status_code=422, detail=f"days must be one of {list(risk_numbers.PERIODS)}")
+    return risk_numbers.risk_overview(connection, services.access, user_id, services.now(), days)
 
 
 @router.get("/reference")

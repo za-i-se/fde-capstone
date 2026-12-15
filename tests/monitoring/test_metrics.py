@@ -17,8 +17,10 @@ from prometheus_client import generate_latest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
+from riskcopilot.access.control import Access
 from riskcopilot.disputes.deadlines import work_queue
 from riskcopilot.monitoring import metrics, releases
+from riskcopilot.monitoring.overview import PERIODS, risk_overview
 from riskcopilot.monitoring.reader import CONNECTION_LIMIT, ensure_reader
 from riskcopilot.protection.text import remaining_shapes
 from riskcopilot.protection.tokens import Kind
@@ -447,3 +449,94 @@ def test_alert_rules_ask_the_metrics_views_and_known_series_for_one_number_each(
             asked.append("prometheus")
 
     assert sorted(asked) == ["prometheus", "sql", "sql"] and len({rule["uid"] for rule in rules}) == 3
+
+
+# --- the console's Overview / コンソールの Overview ---
+
+
+def analyst(loaded) -> str:
+    """An analyst for the length of a test (the caller rolls back). / テストのあいだだけのアナリスト。"""
+    loaded.execute(
+        "INSERT INTO users (user_id, display_name) VALUES ('u-analyst-1', 'A') ON CONFLICT DO NOTHING"
+    )
+    loaded.execute(
+        "INSERT INTO user_roles (user_id, role, granted_by) VALUES ('u-analyst-1', 'analyst', 'test') "
+        "ON CONFLICT DO NOTHING"
+    )
+    return "u-analyst-1"
+
+
+def test_overview_counts_the_period_from_the_views_and_open_work_as_it_stands(loaded, database):
+    """Alerts, closed cases and decided disputes are those of the period; open cases and deadlines are as now.
+
+    Each number is compared with a count made directly on the tables.
+
+    alert、閉じたケース、決着した dispute は、その期間のもの。開いているケースと期限は、いまの時点のもの。
+
+    どの数字も、表を直接数えた結果と比べる。
+    """
+    try:
+        user = analyst(loaded)
+        newest = loaded.execute("SELECT max(raised_at) FROM alerts").fetchone()[0]
+        now = newest + timedelta(hours=1)
+        closing = loaded.execute(
+            "SELECT case_id, alerts FROM cases ORDER BY alerts DESC, case_id LIMIT 2"
+        ).fetchall()
+        for (case_id, _), outcome in zip(closing, ("fraud", "false_alarm"), strict=True):
+            loaded.execute("UPDATE cases SET assigned_to = %s WHERE case_id = %s", (user, case_id))
+            loaded.execute("SELECT closed FROM close_case(%s, %s, %s, %s)", (user, case_id, outcome, now))
+        found = risk_overview(loaded, Access(database["app"]), user, now, 7)
+        week = (now - timedelta(days=7), now)
+        raised = loaded.execute(
+            "SELECT count(*), count(*) FILTER (WHERE band = 'high') FROM alerts "
+            "WHERE raised_at BETWEEN %s AND %s",
+            week,
+        ).fetchone()
+        still_open = loaded.execute("SELECT count(*) FROM cases WHERE status = 'open'").fetchone()[0]
+        decided = loaded.execute(
+            "SELECT count(*) FILTER (WHERE status = 'won'), count(*) FILTER (WHERE status = 'lost') "
+            "FROM disputes WHERE received_at BETWEEN %s AND %s",
+            week,
+        ).fetchone()
+        queue = work_queue(loaded, now)
+        with pytest.raises(ValueError, match="period"):
+            risk_overview(loaded, Access(database["app"]), user, now, 45)
+    finally:
+        loaded.rollback()
+
+    alerts, cases, disputes = found["alerts"], found["cases"], found["disputes"]
+    assert (alerts["total"], alerts["high"]) == raised and alerts["total"] > 50
+    assert sum(day["high"] + day["review"] for day in alerts["by_day"]) == alerts["total"]
+    assert alerts["by_reason"] and all(row["code"] != "M_TRANSACTION_TYPE" for row in alerts["by_reason"])
+    assert found["false_positives"] == {
+        "closed_alerts": closing[0][1] + closing[1][1],
+        "false_alarms": closing[1][1],
+        "rate": round(closing[1][1] / (closing[0][1] + closing[1][1]), 4),
+    }
+    assert cases["open"] == still_open == sum(row["cases"] for row in cases["by_age"])
+    assert cases["closed"] == {"fraud": 1, "false_alarm": 1} and cases["median_hours_to_close"] is not None
+    assert (disputes["won"], disputes["lost"]) == decided
+    assert disputes["overdue"] + disputes["due_soon"] + disputes["later"] == len(queue) > 0
+    assert found["release"]["healthy"] is True and found["days"] == 7 and PERIODS == (7, 30, 90)
+
+
+def test_overview_and_the_grafana_panels_give_the_same_numbers_for_the_same_days(loaded, database):
+    """One definition: the console's alerts and win rate equal what the dashboard's own queries return.
+
+    定義は1つ: コンソールの alert の件数と勝率は、ダッシュボードのクエリが返す値と同じ。
+    """
+    try:
+        user = analyst(loaded)
+        now = loaded.execute("SELECT max(raised_at) FROM alerts").fetchone()[0] + timedelta(hours=1)
+        found = risk_overview(loaded, Access(database["app"]), user, now, 30)
+        window = f"BETWEEN '{(now - timedelta(days=30)).isoformat()}' AND '{now.isoformat()}'"
+        panels = {}
+        for board, title, query in build_dashboards.queries():
+            if board == "risk.json" and title in ("Alerts", "Win rate"):
+                query = re.sub(r"\$__timeFilter\(([a-z_.]+)\)", rf"\1 {window}", query)
+                panels[title] = loaded.execute(query.replace("%", "%%")).fetchone()[0]
+    finally:
+        loaded.rollback()
+
+    assert panels["Alerts"] == found["alerts"]["total"]
+    assert float(panels["Win rate"]) == round(found["disputes"]["win_rate"] * 100, 1)

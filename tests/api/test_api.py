@@ -689,3 +689,21 @@ def test_api_counts_requests_by_the_route_as_written_and_leaks_no_id_into_a_labe
     assert (after[0] - before[0], after[1] - before[1]) == (1, 1)
     assert f"/api/cases/{case_id}" not in exposed and "T-0000001" not in exposed and "CUST-" not in exposed
     assert "u-analyst-1" not in exposed
+
+
+def test_risk_overview_is_served_to_an_analyst_and_not_to_a_support_agent(site):
+    """The numbers for 30 days by default; another period only from the list; none without the permission.
+
+    既定は 30 日の数字。ほかの期間は、一覧にあるものだけ。権限がなければ、数字は返らない。
+    """
+    analyst = site.login(ANALYST_1)
+    found = analyst.get("/api/risk-overview")
+    week = analyst.get("/api/risk-overview?days=7").json()
+    odd = analyst.get("/api/risk-overview?days=45")
+    refused = site.login(SUPPORT).get("/api/risk-overview")
+
+    assert found.status_code == 200 and found.json()["days"] == 30 and week["days"] == 7
+    assert set(found.json()) == {"as_of", "days", "alerts", "false_positives", "cases", "disputes", "release"}
+    assert week["alerts"]["total"] <= found.json()["alerts"]["total"]
+    assert "read_risk_overview" in analyst.get("/api/me").json()["permissions"]
+    assert (odd.status_code, refused.status_code) == (422, 403)

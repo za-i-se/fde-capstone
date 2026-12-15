@@ -120,7 +120,9 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Metrics and dashboards
 
-**State: built.** Two Grafana dashboards and three alert rules, on numbers from two places ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md), [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)).
+**State: built.** The console's Overview for the people who do the work ([ADR 0034](adr/0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.md)), and for running the service two Grafana dashboards and three alert rules, on numbers from two places ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md), [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)).
+
+![The console's Overview](images/console-overview.jpg)
 
 ![The Risk dashboard](images/dashboard-risk.jpg)
 

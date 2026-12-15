@@ -157,6 +157,7 @@ export async function busy(button, status, work) {
 // The drawings of the icons: [element, attributes] for a 24 by 24 picture, drawn as lines.
 // アイコンの絵: 24×24 の絵のための [要素, 属性]。線で描く。
 const ICONS = {
+  overview: [["path", { d: "M4 20V10M10 20V4M16 20v-7M21 20H3" }]],
   cases: [["path", { d: "M4 6h16M4 12h16M4 18h10" }]],
   rings: [
     ["circle", { cx: 6, cy: 12, r: 2.5 }],

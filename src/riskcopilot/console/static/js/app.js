@@ -21,6 +21,7 @@ import * as disputes from "./disputes.js";
 import { busy, fill, h, icon, message } from "./dom.js";
 import { count, words } from "./format.js";
 import { parseAddress } from "./listing.js";
+import * as overview from "./overview.js";
 import * as reference from "./reference.js";
 import * as rings from "./rings.js";
 import { hideAll } from "./unmask.js";
@@ -30,6 +31,7 @@ import { hideAll } from "./unmask.js";
 // 画面は、本人が `needs` の権限のどれかを持っているときに出す。`badge` は、横に出す数字を概要から選ぶ
 // （注意が要る数字には、色を付ける）。
 const SCREENS = [
+  { id: "overview", title: "Overview", needs: ["read_risk_overview"], render: overview.render },
   { id: "cases", title: "Cases", needs: ["read_cases"], render: cases.render, badge: (o) => (o.cases ? [o.cases.open, ""] : null) },
   { id: "rings", title: "Fraud rings", needs: ["read_cases"], render: rings.render },
   {
