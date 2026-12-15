@@ -1,0 +1,188 @@
+# Production design: what was designed and not built
+
+The brief asks for some things as designs only, and some parts of the production target do not exist in the prototype. This document designs each of them, starting from what the prototype has and what was measured. For each: what exists, what production adds, what to measure first, and what is still open.
+
+None of this was tested. Where a number appears, it is either measured on the prototype (with its evidence) or an estimate that says so. The picture these designs belong to is in [architecture.md](architecture.md#5-the-production-target).
+
+Two items are not designs but the next steps of this project, and they will move out of this document when they are done: [metrics and dashboards](#metrics-and-dashboards) and [a deployment for other people to use](#a-deployment-for-other-people-to-use).
+
+## Reaching 10,000 transactions a second
+
+The seven steps are in [load-test.md](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99), because they start from what the load test measured: one worker stores and scores about 1,000 a second, limited by round trips to the database (81% of its time), with scoring itself at 2%. In short: send a batch's statements together; one worker for each of 16 or more partitions keyed by customer; move the history the score needs into a shared store; publish the score before it is stored; partition the tables by day; add workers by the number of events waiting; three brokers.
+
+**The hard part** is the shared history. Per customer it stays correct when the topic is partitioned by customer. Per device, per merchant and per receiving account it does not, because two workers see the same device. Those counters need a store every worker reads and updates in under a millisecond. That store is the first thing to prototype and measure.
+
+## Two regions, and where the data lives
+
+**What exists.** One machine.
+
+**The constraint.** The Reserve Bank of India's 2018 direction on the storage of payment system data requires payment data to be stored only in India. So "multi-region" here means two regions inside India, not a copy abroad.
+
+**Design.**
+- **Two regions in India, both serving.** Each has the full stack of [architecture.md](architecture.md#5-the-production-target), in three zones.
+- **A customer has a home region.** Per-customer order and "one open case per customer" are the two things the design rests on, and both break if two regions score the same customer at once. The gateway routes a customer's events to the customer's home region (a stable hash of the customer token). The other region holds a copy.
+- **Copies between regions.** The event stream is mirrored to the other region; the database streams its changes to a standby there. When a region is lost, the other takes over its customers and continues from the mirrored stream. Workers already skip what is stored, so events delivered twice across a failover do no harm (measured within one region: [failure-drills.json](evidence/failure-drills.json)).
+- **What can be lost.** With copies made after the fact, the last moments before a region dies may not have reached the other. For transaction events the gateway can send again; for analysts' work (a note, an approval) the choice is between waiting for the second region on every write, which costs latency, and accepting seconds of loss. The proposal: wait for both regions on approvals and executions of privileged actions, not on notes.
+- **The model endpoint and the embedding model are in the region too.** Prompts hold tokens and masks, not clear payment data; whether tokenised data counts as payment data under the direction is a question for the client's compliance team, and the design does not depend on the answer if the endpoint is in India.
+
+**Measure first.** The delay a write pays when it waits for the second region; the time from the loss of a region until its customers are scored again.
+
+**Open.** Which data may be processed abroad at all (the foreign leg of a cross-border payment has its own rule).
+
+## Availability
+
+**The targets.** 99.99% for scoring is 53 minutes a year; 99.9% for the copilot is under nine hours.
+
+**Design.**
+- **Nothing on the scoring path exists once.** Three brokers, a worker per partition with spares, a database with a standby in another zone, two regions.
+- **Scoring does not depend on anything it does not need.** Not on the model, not on the vector store, not on the API: built, and measured with each of them cut off ([failure-drills.json](evidence/failure-drills.json)).
+- **The database is the part whose failover takes longest** (tens of seconds for a managed standby). Publishing the score before it is stored (step 4 of the scaling strategy) keeps scores flowing during a failover; storing catches up from the stream afterwards.
+- **A worker that stops hands its partition over at once** (built after the bad-release drill showed 45 seconds of waiting: [ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)).
+- **A release is the most likely cause of an outage.** The three gates, the manifest check at start, the health check of a release against the one before, and a rollback measured in seconds are the answer to that ([bad-release-drill.json](evidence/bad-release-drill.json)). Production adds a small share of traffic first.
+- **The copilot degrades in the open.** When the model is slow or gone, a person gets a plain sentence in 0.02 seconds instead of a timeout, and everything that does not need a model keeps working.
+
+**Not designed here.** Maintenance windows, capacity for the loss of a whole region at the peak, and the client's own targets for recovery time and data loss.
+
+## Key management and the scope of card-data rules
+
+**What exists.** Two keys, generated by `make setup` into a local file: one for tokens (HMAC-SHA256), one for the vault (AES-256-GCM). Card numbers are tokenised at ingestion and never stored; only the BIN and last four digits are kept beside the token ([ADR 0007](adr/0007-keyed-hash-tokens-and-vault.md)).
+
+**The risk to design for.** A card's token is a keyed hash of the number, kept next to the number's first six and last four digits. Whoever has the token key can try the remaining digits and recover the number. The token key is therefore as sensitive as the card numbers themselves, and card-data rules ask for additional controls exactly where a hash and a truncated form of the same number sit together.
+
+**Design.**
+- **Tokenisation leaves this system.** The gateway already holds card numbers in its own card vault. Its tokenisation service produces the token, with the key in a hardware security module that never releases it. This platform receives tokens, BIN and last four, and holds no key that leads back to a card number. That takes this platform out of most of the card-data scope: it stores, processes and transmits no card number.
+- **The vault key in a key management service.** The API asks the service to unwrap a data key; the vault key itself never leaves it. One key per kind of value, so that a leaked key opens one kind.
+- **Rotation.** The vault: new values under the new key at once, old ones re-encrypted in the background; each row names its key version. Tokens are harder, because a new key changes every token and breaks every link. The design: a token carries its key version; during a rotation the tokenisation service issues both, the platform re-keys its rows in the background from a mapping table that the service keeps, and the old key is destroyed afterwards.
+- **Split duties.** Nobody who can deploy code can read a key; using a key outside the service takes two people; every use is logged in a place this system cannot change.
+- **Erasure.** Deleting a person's vault rows leaves tokens that lead nowhere. That is how a request for erasure is met without rewriting transaction history.
+
+**Measure first.** The latency the key service adds to an unmask (rare) and to tokenisation at the edge (every transaction, on the gateway's side of the 100 ms).
+
+**Open.** Whether the BIN should be six or eight digits. Eight leaves fewer unknown digits, which makes the point above sharper.
+
+## Encryption in transit and at rest
+
+**What exists.** The vault's values are encrypted (AES-256-GCM, the token bound to its ciphertext). Nothing else: connections on the one machine are plain, and the disk is the laptop's.
+
+**Design.** TLS on every connection, with certificates checked on both sides between our own services. Managed disks, database storage, backups, object storage and the event stream encrypted with keys from the key management service. The session cookie is already marked secure outside local use.
+
+**Open.** Whether the event stream needs encryption of the message body as well, given that it carries tokens and masks only.
+
+## Rules for payment and personal data
+
+This is a mapping of principles to what the design does. It is not a legal or compliance assessment; that needs the client's compliance team and, for card data, a qualified assessor.
+
+### Card data (PCI DSS principles)
+
+| Principle | What the design does | State |
+|---|---|---|
+| Do not keep what is not needed | No card number, no CVV, no expiry, anywhere; BIN and last four only | Built, tested at every exit |
+| Never store the verification value | Dropped at ingestion; dropping one raises a security event | Built |
+| Show at most the first six and last four digits | The console and the copilot show the last four; the full number cannot be shown because it is not held | Built |
+| Protect stored data with strong cryptography and managed keys | Vault values encrypted; keys in a hardware security module in production | Encryption built; key management designed |
+| Encrypt in transit | TLS everywhere | Designed |
+| Restrict access to those who need it; identify every user | Seven roles, one check, roles read at every call; single sign-on in production | Roles and check built; single sign-on designed |
+| Log and monitor all access | Append-only audit log with a hash chain; refusals and unmasks recorded | Built |
+| Develop securely and test regularly | Static analysis, dependency and secret scans and the leak tests in the pipeline's security gate | Built |
+| Keep the scope small | Tokenisation at the gateway's edge, so this platform holds no card number and no key to one | Designed |
+
+### Storage of payment data in India (RBI)
+
+| Requirement | What the design does | State |
+|---|---|---|
+| Payment data stored only in India | Both regions, all copies, backups and the model endpoint inside India | Designed |
+| A complete record of each transaction | Transactions, scores and every action on them are kept, with an audit trail | Built |
+
+### Personal data (DPDP Act 2023)
+
+| Principle | What the design does | State |
+|---|---|---|
+| Use data for the stated purpose only | Roles limit who sees what; a merchant user sees only their own merchant | Built |
+| Keep as little as possible | Each field has a declared rule; a field without one stops the record; most values are tokens that say nothing by themselves | Built |
+| Reasonable safeguards | Protection at ingestion, the vault, the gated and recorded unmask, the leak tests | Built |
+| A person can have their data erased | Delete the vault rows: the tokens that remain lead nowhere | Designed |
+| A person can see and correct their data | A report by customer token from the vault and the records | Not designed in detail |
+| Tell the Board and the people affected about a breach | The audit log and security events give the facts; the process is the client's | The events are built; the process is not |
+| Keep data no longer than needed | Tables partitioned by day make removal by age a matter of dropping partitions | Designed |
+
+## The copilot and the API at 300 analysts
+
+**What was measured.** With 50 people at once and 40 database connections, no request failed, an answer took 6.3 seconds at the median, and opening a list took 21 ms at the median but 730 ms at P95: a request holds a connection and a thread while the model thinks ([load-test.md](load-test.md)). With the real model, P95 was 9.6 and 11.5 seconds against a target of 8.
+
+**Design.**
+- **Give the connection back while the model is asked**, and take one again for each tool. A connection is then held for milliseconds.
+- **A limit of its own for copilot answers**, so that lists and case pages never wait behind them.
+- **Show the answer as it is written.** What a person feels is the wait for the first words.
+- **Fewer calls for simple questions.** The common queue questions ("which disputes are due in 48 hours") can be answered by code from the same tool, without a model; the card-number question already is.
+- **Several API instances** behind a load balancer. Sessions are in the database, so any instance serves any request.
+
+**Measure first.** The time to the first words; the share of questions that need no model.
+
+## Metrics and dashboards
+
+**State: not built yet. The next step of this project.**
+
+**What exists.** Every number the brief asks for can be counted from tables that exist: alerts, cases, disputes with status and deadline, approvals and rejections, refused attempts, model calls with tokens and seconds, the scores with the release that made them. The health check of a release ([releases.py](../src/riskcopilot/monitoring/releases.py)) and the refund analysis of a merchant are two such numbers, computed on request.
+
+**Plan.** Grafana reading the database through a role that can read counts and nothing else: no vault, no clear zone, no free text.
+
+| Board | Numbers |
+|---|---|
+| Risk | Alerts by day and by rule; share of alerts by release; open cases by age; disputes won and lost; disputes due within 48 hours and overdue |
+| Operations | Transactions stored a minute; events waiting; seconds from event to score; dead letters; refusals and security events; model calls, tokens, seconds and cost by purpose |
+
+**Open.** Delays and error rates over time are better taken from metrics the processes emit than counted from tables; whether to add that is decided when the boards exist.
+
+## A deployment for other people to use
+
+**State: not done yet. The step after the dashboards.**
+
+**What exists.** A release is an image with its manifest inside, built by the pipeline behind three gates, and a process that will not start as anything else. The Compose file describes the services.
+
+**Plan.** One environment that people can reach with a browser. Synthetic and public data only, as the brief requires. Every secret in the platform's secret store, none in code or images. The database and the two stores as managed services or containers with volumes. The choice of platform, what it creates and what it costs are put to the owner of the account before anything is created.
+
+## Several agents working together
+
+**What exists.** One copilot with read-only tools. It triages, investigates and drafts in one conversation.
+
+**Why one, so far.** Every extra model call adds seconds (an answer already takes six), and each agent is one more thing whose statements have to be checked. One model with tools answers the brief's sample questions ([copilot-sample-questions.json](evidence/copilot-sample-questions.json)).
+
+**When several would pay.** Work that is long, runs without a person waiting, and splits cleanly: looking into a ring of 300 customers overnight; preparing every dispute due this week.
+
+**Design.**
+- **Three workers with narrow tool sets**: fraud triage (cases, alerts, scores), ring investigation (links, members, timelines), dispute response (evidence, policies, drafting).
+- **They talk through records, not through chat.** One agent hands another a task as a row: what is asked, about which case or dispute, on whose behalf. The answer is a row too, with its sources. Both are kept and can be read by a person.
+- **A case contract between the fraud and the dispute side.** When a dispute's transaction belongs to a confirmed ring, the fraud side states that as a fact with its source, and the dispute side may cite it. That is the one piece of agent-to-agent communication the brief names.
+- **The same rules as today.** Every agent acts as the person who started the work and sees what that person may see; tools are read-only; a statement without a source is dropped; the outcome is a draft for a person.
+
+## Watching the model for drift
+
+**What exists.** The health check compares the share of alerts of a release with the release before it. That catches a sudden change caused by a release.
+
+**What it does not catch.** Slow change in the traffic while the model stays the same.
+
+**Design.**
+- **Inputs.** Each week, compare the distribution of every feature and of the score with the weeks the model was trained on (population stability index); raise an event above a threshold.
+- **Outcomes.** Precision from analysts' decisions on cases (confirmed fraud or false alarm), available within days. Recall from chargebacks, which arrive weeks later. Both by week, against the quality gate's limits.
+- **Alerts.** Precision below the gate's floor for two weeks, or recall below 0.80 on a month of chargebacks, opens a task to retrain.
+- **The gate applies to a retrained model as to any release.** A new model file is a new manifest.
+
+## Analysts' decisions back into training
+
+**What exists.** Decisions are recorded: a ring confirmed or dismissed, a dispute won or lost, the notes and actions on a case. A case's own outcome (fraud or false alarm) is not recorded yet and is the first thing this needs.
+
+**Design.**
+- **Labels.** A confirmed case labels its alerted transactions as fraud; a dismissed one as not fraud; a chargeback for fraud labels its transaction whether or not it was alerted.
+- **The trap.** Only alerted transactions are ever looked at, so the model would learn only from what it already flags. Hence a small random sample of unalerted transactions is reviewed too, and chargebacks supply the missed fraud.
+- **A new rule from a ring.** A confirmed ring's link (a shared device, a shared receiving account) becomes a candidate rule, tested on history before it is proposed.
+- **Nothing updates by itself.** A retrained model or a new rule goes through the pipeline, and the sale-day check that the drill added shows why.
+
+## A model as a judge of dispute letters
+
+**What exists.** Every claim in a letter is checked by code against the source it cites; all of 325 claims passed ([draft-evaluation.json](evidence/draft-evaluation.json)).
+
+**What code cannot judge.** Whether the letter is persuasive, complete for the reason code, and written in the right tone.
+
+**Design.** A second model scores each letter on a short fixed list (answers the reason code; uses the strongest evidence first; no claim beyond the evidence; tone) and gives its reason. The judge is itself checked against letters that people scored. Its score is a quality measure for the gate; it never changes a letter.
+
+**Why not built.** The property that matters most, that every fact is in its source, is checked exactly. A judge adds a softer measure at the cost of a second model whose own errors need watching.

@@ -97,27 +97,27 @@
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| AGT-01 | マルチエージェントのオーケストレーション: 不正のトリアージ、不正グループの調査、異議、加盟店リスクのエージェントが、ケースの文脈を共有する。 | マルチエージェント（4つのエージェントとケースの共有文脈） | P3 | Designed only | Not started | — |
-| AGT-02 | 不正エージェントと異議エージェントの間のエージェント間通信（不正と確定したケースが、関連する異議を自動で更新する） | 不正と異議のエージェント間の連絡（不正が確定したら関連する異議を自動で更新） | P3 | Designed only | Not started | — |
+| AGT-01 | マルチエージェントのオーケストレーション: 不正のトリアージ、不正グループの調査、異議、加盟店リスクのエージェントが、ケースの文脈を共有する。 | マルチエージェント（4つのエージェントとケースの共有文脈） | P3 | Designed only | Done | Designed, with the reason one copilot with tools was built instead: [production-design.md](production-design.md#several-agents-working-together) |
+| AGT-02 | 不正エージェントと異議エージェントの間のエージェント間通信（不正と確定したケースが、関連する異議を自動で更新する） | 不正と異議のエージェント間の連絡（不正が確定したら関連する異議を自動で更新） | P3 | Designed only | Done | A case contract between the fraud and the dispute side, passed as records with sources: [production-design.md](production-design.md#several-agents-working-together) |
 | MRM-01 | 加盟店リスクの監視: 返金、拒否、チャージバックの比率に対する異常検知 | 加盟店リスクの監視（返金・拒否・チャージバックの比率の異常検知）。SQ-03 に答える分だけ作る | P3 | Partial | Partial | Refund rate against the earlier rate with the cause told apart (fraud, refund abuse, operational issue); decline and chargeback ratios are not analysed: [merchants.py](../src/riskcopilot/monitoring/merchants.py), [merchant-monitoring.json](evidence/merchant-monitoring.json), [test_merchants.py](../tests/monitoring/test_merchants.py) |
-| DRF-01 | 不正モデルのドリフト監視。precision や recall が下がったらアラートを出す。 | 不正モデルのドリフト監視 | P3 | Designed only | Not started | — |
+| DRF-01 | 不正モデルのドリフト監視。precision や recall が下がったらアラートを出す。 | 不正モデルのドリフト監視 | P3 | Designed only | Done | Designed; the health check of a release against the one before is the part that is built: [production-design.md](production-design.md#watching-the-model-for-drift), [releases.py](../src/riskcopilot/monitoring/releases.py) |
 | EVAL-01 | 評価の枠組み（DeepEval か同等のもの）: | 評価の枠組み（CI の品質ゲートで使う） | P3 | Built | Built | No evaluation library was added, and DeepEval was not tried: the measures are functions of our own (training/) and the quality gate is pytest with thresholds in one file; a release is stopped below them: [test_quality_gate.py](../tests/quality/test_quality_gate.py), [gates.py](../src/riskcopilot/release/gates.py), [pipeline-runs.md](evidence/pipeline-runs.md) |
 | EVAL-02 | 決まったアラート件数（alert budget）での不正の precision と recall | 指標: 決まったアラート件数での precision と recall | P3 | Built | Built | Test part (last 20% by time): recall 0.916, precision 0.705 at the threshold for 400 alerts a day; [training/fraud_model.py](../training/fraud_model.py), [scoring-evaluation.json](evidence/scoring-evaluation.json), [ADR 0012](adr/0012-logistic-regression-with-rules-and-alert-threshold.md) |
 | EVAL-03 | 不正グループの検出精度 | 指標: 不正グループの検出精度 | P3 | Built | Built | 5 of 5 found, mean customer coverage 1.00, mean purity 1.00, 0 false rings: [training/ring_detection.py](../training/ring_detection.py), [ring-detection.json](evidence/ring-detection.json) |
 | EVAL-04 | 異議の証拠の完全性（そろっている割合） | 指標: 異議の証拠がそろっている割合 | P3 | Built | Built | Assembly agrees with the labels for 94 of 94 disputes with evidence and 3,000 of 3,000 overall: [training/evidence_completeness.py](../training/evidence_completeness.py), [evidence-completeness.json](evidence/evidence-completeness.json) |
 | EVAL-05 | 出典の忠実さと漏えい率 | 指標: 出典が本文を裏づけている割合 | P3 | Built | Built | 325 of 325 claims passed the check against their sources (target 0.90); the check covers values, not meaning: [training/draft_evaluation.py](../training/draft_evaluation.py), [draft-evaluation.json](evidence/draft-evaluation.json) |
 | EVAL-06 | 出典の忠実さと漏えい率 | 指標: 漏えい率 | P3 | Built | Built | Free text: [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json); search index and vector store: 0 of 410 ([search-index-leak-check.json](evidence/search-index-leak-check.json)); LLM prompts and answers: 0 of 410 ([draft-evaluation.json](evidence/draft-evaluation.json)) |
-| EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Partial | Not started | — |
+| EVAL-07 | 反論文の品質に対する LLM-as-judge | 反論文の品質を LLM が採点（10〜20 通、レポートだけでゲートには入れない） | P3 | Designed only | Done | Designed, not built: every claim is already checked exactly by code (325 of 325); a judge would add a softer measure: [production-design.md](production-design.md#a-model-as-a-judge-of-dispute-letters) |
 | TOK-01 | トークンの最適化: ケースはエンティティのグラフで要約し、生の取引データの一覧をモデルに送らない。 | トークンの節約: ケースはグラフの要約で渡し、生の取引一覧を送らない | P3 | Built | Built | The model gets summaries, never transaction lists: a ring as its summary ([summary.py](../src/riskcopilot/correlation/summary.py)), a dispute without the text of its documents, queues cut to the most urgent; ten questions cost 29,001 input tokens in 17 calls: [tools.py](../src/riskcopilot/copilot/tools.py), [copilot-sample-questions.json](evidence/copilot-sample-questions.json); a draft sends the pack of one dispute, about 1,900 input tokens: [drafting.py](../src/riskcopilot/disputes/drafting.py) |
-| FBK-01 | フィードバックループ: アナリストの判断（不正と確定、誤検知、異議の勝ち負け）で、しきい値を学習し直し、順位づけを改善する。 | アナリストの判断でしきい値と順位づけを改善 | P3 | Designed only | Not started | — |
+| FBK-01 | フィードバックループ: アナリストの判断（不正と確定、誤検知、異議の勝ち負け）で、しきい値を学習し直し、順位づけを改善する。 | アナリストの判断でしきい値と順位づけを改善 | P3 | Designed only | Done | [production-design.md](production-design.md#analysts-decisions-back-into-training) |
 | DASH-01 | 運用ダッシュボード: アラート件数、ケースの滞留、異議の勝率、期限が危ないもの、モデルの費用 | 運用ダッシュボード（OBS-03、OBS-04 と同じ画面で一部を出す） | P3 | Partial | Not started | — |
 
 ## 4. データ保護とアクセス制御（課題文 p.2）
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| SEC-01 | 決済データは規制の対象である。カードデータの扱いは PCI DSS の原則に従わなければならない。 | カードデータは PCI DSS の原則に従う | D | Designed only | Not started | — |
-| SEC-02 | 個人データはデータ保護法に従わなければならない。 | 個人データはデータ保護法に従う | D | Designed only | Not started | — |
+| SEC-01 | 決済データは規制の対象である。カードデータの扱いは PCI DSS の原則に従わなければならない。 | カードデータは PCI DSS の原則に従う | D | Designed only | Done | What is built (no card number, CVV or expiry stored; tokens; BIN and last four; the audit log) and what is designed (keys, scope, transport): [production-design.md](production-design.md#rules-for-payment-and-personal-data) |
+| SEC-02 | 個人データはデータ保護法に従わなければならない。 | 個人データはデータ保護法に従う | D | Designed only | Done | [production-design.md](production-design.md#rules-for-payment-and-personal-data) |
 | SEC-03 | マスキングとトークン化は、アーキテクチャの中心となる構成要素である。 | マスキングとトークン化は設計の中心 | P0 | Built | In progress | [ADR 0007](adr/0007-keyed-hash-tokens-and-vault.md), [protection design](plan/protection-design.ja.md) |
 | SEC-10 | カードデータ ‖ カード番号（PAN）、有効期限、CVV ‖ PAN は取り込み時にトークン化する（分析用に BIN と下4桁だけ残す）。 | PAN は取り込み時にトークン化（BIN と下4桁だけ残す） | P0 | Built | Built | [tokens.py](../src/riskcopilot/protection/tokens.py), [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
 | SEC-11 | CVV は保存も処理もしない。 | CVV は保存も処理もしない | P0 | Built | Built | [records.py](../src/riskcopilot/protection/records.py), [test_database.py](../tests/db/test_database.py), [test_transactions.py](../tests/ingestion/test_transactions.py) |
@@ -223,15 +223,15 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | NFR-03 | 最初のアラートから 30 秒以内にケースを作成 | 遅延: 最初のアラートから 30 秒以内にケース作成 | D | Partial | Built | A case is opened in the same database transaction as its first alert: [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py); under load its delay was the transaction's: at most 112 ms at 290 a second, at most 17 seconds in a burst above the worker's limit: [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
 | NFR-04 | コパイロットの回答は 8 秒以内（P95） | 遅延: コパイロットの回答は 8 秒以内（P95） | D | Partial | Partial | Not met with the real model: P95 9.6 s and 11.5 s in two runs of 20 answers (P50 5.7 s and 7.1 s); nearly all of it is the model's time. Our side under 50 people adds little (answer P50 6.3 s with a stand-in that waits like the model). What would shorten it is in the report: [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
 | NFR-05 | 規模 ‖ 加盟店 40,000、アラートの種類 120 以上、異議 週 6,000 件、同時に使うアナリスト 300 人 | 規模: 加盟店 4 万、アラート 120 種以上、異議 週 6,000 件、同時 300 人 | D | Designed only | Done | Designed, partly tested: 50 people at once were tested (LOAD-03). 300 people, 40,000 merchants and 6,000 disputes a week were not tested; what changes for 300 analysts is in the report: [load-test.md](load-test.md#the-copilot-at-300-analysts) |
-| NFR-06 | 可用性 ‖ 採点は 99.99%、コパイロットは 99.9% | 可用性: 採点 99.99%、コパイロット 99.9% | D | Designed only | Not started | — |
+| NFR-06 | 可用性 ‖ 採点は 99.99%、コパイロットは 99.9% | 可用性: 採点 99.99%、コパイロット 99.9% | D | Designed only | Done | Designed, untested over time: [production-design.md](production-design.md#availability); failures of the broker, the provider and the vector store were injected: [failure-drills.json](evidence/failure-drills.json) |
 | NFR-07 | 採点は決して LLM に依存しない。 | 採点は LLM に依存しない | P1 | Built | Built | The scoring path loads no LLM, language-model or ingestion code: [test_scoring.py](../tests/scoring/test_scoring.py); scoring speed unchanged with the provider cut off: [failure-drills.json](evidence/failure-drills.json) |
 | NFR-08 | セキュリティ ‖ プロンプト、embedding、ログに、平文のカードデータや口座データがない。 | プロンプト・embedding・ログに平文のカード・口座データなし | P0 | Built | Built | No card or account data in prompts, embedding inputs, the vector store or logs: [search-index-leak-check.json](evidence/search-index-leak-check.json), [draft-evaluation.json](evidence/draft-evaluation.json), [test_gateway.py](../tests/llm/test_gateway.py) |
 | NFR-09 | RBAC（役割ベースのアクセス制御） | 役割ベースのアクセス制御 | P1 | Built | Built | Seven roles, one table of permissions, one check that reads the roles from the database at every call: [control.py](../src/riskcopilot/access/control.py), [roles.py](../src/riskcopilot/access/roles.py), [test_access.py](../tests/access/test_access.py), [ADR 0016](adr/0016-access-checked-in-one-place-append-only-audit-log-gated-unmask.md), [ADR 0024](adr/0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md) |
 | NFR-10 | 特権操作は承認され、監査される。 | 特権操作は承認され、監査される | P0 | Built | Built | [ADR 0017](adr/0017-privileged-actions-as-state-transitions-enforced-in-the-database.md), [privileged-actions.json](evidence/privileged-actions.json) |
-| NFR-11 | 通信中と保存時の暗号化 | 通信と保存の暗号化 | D | Designed only | Not started | — |
-| NFR-12 | コンプライアンス ‖ カードデータには PCI DSS の原則 | 準拠: PCI DSS の原則 | D | Designed only | Not started | — |
-| NFR-13 | インドの決済データについての RBI のデータ保管ルール | 準拠: RBI のデータ保管ルール（インド国内） | D | Designed only | Not started | — |
-| NFR-14 | DPDP Act 2023 | 準拠: DPDP Act 2023 | D | Designed only | Not started | — |
+| NFR-11 | 通信中と保存時の暗号化 | 通信と保存の暗号化 | D | Designed only | Done | Designed; only the vault's encryption (AES-256-GCM) is built: [production-design.md](production-design.md#encryption-in-transit-and-at-rest) |
+| NFR-12 | コンプライアンス ‖ カードデータには PCI DSS の原則 | 準拠: PCI DSS の原則 | D | Designed only | Done | A mapping of principles to the design, not an assessment: [production-design.md](production-design.md#rules-for-payment-and-personal-data) |
+| NFR-13 | インドの決済データについての RBI のデータ保管ルール | 準拠: RBI のデータ保管ルール（インド国内） | D | Designed only | Done | Both regions, all copies and the model endpoint inside India: [production-design.md](production-design.md#two-regions-and-where-the-data-lives), [production-design.md](production-design.md#rules-for-payment-and-personal-data) |
+| NFR-14 | DPDP Act 2023 | 準拠: DPDP Act 2023 | D | Designed only | Done | A mapping of principles to the design, not an assessment; erasure by deleting vault rows: [production-design.md](production-design.md#rules-for-payment-and-personal-data) |
 | NFR-15 | 完全な監査証跡 | 完全な監査証跡 | P0 | Built | Built | Append-only audit log with a hash chain; refusals, role changes, unmasks, notes and every step of a privileged action are recorded: [audit.py](../src/riskcopilot/access/audit.py), [0010_access_control_and_audit.sql](../src/riskcopilot/db/migrations/0010_access_control_and_audit.sql), [0011_privileged_actions.sql](../src/riskcopilot/db/migrations/0011_privileged_actions.sql), [test_access.py](../tests/access/test_access.py), [test_actions.py](../tests/actions/test_actions.py) |
 | NFR-16 | 信頼性 ‖ イベントを失わない。 | イベントを失わない | P1 | Built | Built | [worker.py](../src/riskcopilot/worker.py), [runner.py](../src/riskcopilot/ingestion/runner.py), [test_transactions.py](../tests/ingestion/test_transactions.py); nothing lost when the broker's process was killed mid-run or stopped while ingestion published: [failure-drills.json](evidence/failure-drills.json). The loss of the broker's machine was not tried (one node, no replica) |
 | NFR-17 | ケースの重複も二重返金もない。 | ケースの重複も二重返金もない | P1 | Built | Built | One open case per customer by unique index; replay adds no case: [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py); idempotent ingestion and worker ([repository.py](../src/riskcopilot/db/repository.py), [worker.py](../src/riskcopilot/worker.py)); a refund run twice is issued once, and refunds cannot exceed the purchase: [test_actions.py](../tests/actions/test_actions.py), [privileged-actions.json](evidence/privileged-actions.json) |
@@ -249,7 +249,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | DATA-02 | PaySim の口座を、合成の顧客、加盟店、カード、端末、IP に対応づける。 | PaySim の口座を、合成の顧客・加盟店・カード・端末・IP に対応づける | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-03 | マスキングをテストできるように、既知の機密値を仕込む。 | 既知の機密値を仕込み、マスキングをテストできるようにする | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py), [test_complaints.py](../tests/datagen/test_complaints.py), [test_evidence_and_policies.py](../tests/datagen/test_evidence_and_policies.py) |
 | DATA-04 | 合計は約 100,000 件に保つ。 | 合計は約 10 万件 | P0 | Built | Built | 93,220 records (manifest.json written by [datagen/build.py](../datagen/build.py)) |
-| DATA-05 | テストの件数にかかわらず、NFR の規模の全体に対して設計する。 | テストの件数にかかわらず、設計は NFR の規模で考える | D | Designed only | Not started | — |
+| DATA-05 | テストの件数にかかわらず、NFR の規模の全体に対して設計する。 | テストの件数にかかわらず、設計は NFR の規模で考える | D | Designed only | Done | [architecture.md](architecture.md), section 4 (capacity at the brief's scale from measured unit values) and section 5 |
 | DATA-06 | CSV / JSON ‖ 約 60,000 件（抽出。不正のケースは残す）‖ 公開データセット 1 | 取引: 約 6 万件（PaySim から抽出、不正の行は残す） | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-07 | 不正グループのシナリオ ‖ 取引の中 ‖ ラベルつきの不正グループ 5 つ、それぞれ 100 件以上のアラート ‖ 端末、IP、カードの範囲を共有させて合成で仕込む | 不正グループ: ラベルつき 5 つ、各 100 アラート以上を仕込む | P0 | Built | Built | [test_build.py](../tests/datagen/test_build.py) |
 | DATA-08 | 顧客の苦情 ‖ テキスト / EML ‖ 約 10,000 件 ‖ 公開データセット 2（クレジットカードと送金の商品）をメールの形に書き直す | 苦情: 約 1 万件（CFPB をメールの形に書き直す） | P0 | Built | Built | [datagen/complaints.py](../datagen/complaints.py), [test_complaints.py](../tests/datagen/test_complaints.py) |
@@ -309,9 +309,9 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | STUB-00 | スタブ、モック、シミュレーションにしてよいもの（リリースノートで宣言する） | スタブ・モックにしたものはリリースノートで宣言する | DOC | Document | Not started | — |
 | STUB-01 | カードネットワーク、銀行、支払いシステム、通知（モックのサービスでよい） | カードネットワーク・銀行・支払いシステム・通知はモックでよい | S | Stubbed | Not started | — |
 | STUB-02 | 本物の決済処理（シミュレーターを想定。本物のお金は動かさない） | 本物の決済処理はしない（シミュレーター） | S | Stubbed | Not started | — |
-| DES-01 | 10,000 TPS へのスケール、マルチリージョンの active-active 構成、データの国内保管 | 設計のみ: 10,000 TPS、マルチリージョン、データの国内保管 | D | Designed only | Not started | — |
-| DES-02 | プロトタイプで作らなかった Requirement 2 の項目 | 設計のみ: 作らなかった Requirement 2 の項目 | D | Designed only | Not started | — |
-| DES-03 | トークン保管庫の鍵管理と、PCI DSS の対象範囲の縮小 | 設計のみ: トークン保管庫の鍵管理と PCI DSS の範囲の縮小 | D | Designed only | Not started | — |
+| DES-01 | 10,000 TPS へのスケール、マルチリージョンの active-active 構成、データの国内保管 | 設計のみ: 10,000 TPS、マルチリージョン、データの国内保管 | D | Designed only | Done | Scaling: [load-test.md](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99); two regions inside India with a home region for each customer, and where the data lives: [production-design.md](production-design.md#two-regions-and-where-the-data-lives) |
+| DES-02 | プロトタイプで作らなかった Requirement 2 の項目 | 設計のみ: 作らなかった Requirement 2 の項目 | D | Designed only | Done | Several agents, drift monitoring, feedback into training and a model as judge are each designed, with the reason they were not built: [production-design.md](production-design.md) |
+| DES-03 | トークン保管庫の鍵管理と、PCI DSS の対象範囲の縮小 | 設計のみ: トークン保管庫の鍵管理と PCI DSS の範囲の縮小 | D | Designed only | Done | Tokenisation at the gateway's edge with keys in a hardware security module, the vault key in a key management service, rotation of both keys, split duties, and what that takes out of the card-data scope: [production-design.md](production-design.md#key-management-and-the-scope-of-card-data-rules) |
 | SCOPE-01 | 評価の原則: 小さくても、設計が健全で、本物のテストの証拠と率直なリリースノートがあるシステムは、穴を隠したり、テストしていない結果を主張したりする大きなシステムより高く評価される。 | 評価の原則: 小さくても設計が健全で、本物の証拠と正直なリリースノートがあるほうが上 | RUB | Document | Not started | — |
 
 ## 11. 文書と証拠（課題文 p.6）
@@ -319,11 +319,11 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
 | DOC-00 | 顧客のエンジニアリング、セキュリティ、運用の各チームが、文書だけから本番への準備の度合いを判断できなければならない。次を用意する: | 文書だけで本番への準備を判断できるようにする | DOC | Document | Not started | — |
-| DOC-01 | アーキテクチャ: 本番の目標アーキテクチャ | アーキテクチャ: 本番の目標 | DOC | Document | Not started | — |
-| DOC-02 | プロトタイプのアーキテクチャ | アーキテクチャ: プロトタイプ | DOC | Document | Not started | — |
-| DOC-03 | 両者の違いをはっきり示す。 | アーキテクチャ: 2 つの違いをはっきり示す | DOC | Document | Not started | — |
-| DOC-04 | 信頼境界を含める。 | アーキテクチャ: 信頼境界 | DOC | Document | Not started | — |
-| DOC-05 | 機密データが平文で存在する場所を含める。 | アーキテクチャ: 機密データが平文で存在する場所 | DOC | Document | Not started | — |
+| DOC-01 | アーキテクチャ: 本番の目標アーキテクチャ | アーキテクチャ: 本番の目標 | DOC | Document | Done | [architecture.md](architecture.md), section 5, with a diagram: [architecture-production.svg](images/architecture-production.svg); the designs behind it: [production-design.md](production-design.md) |
+| DOC-02 | プロトタイプのアーキテクチャ | アーキテクチャ: プロトタイプ | DOC | Document | Done | [architecture.md](architecture.md), section 2, with a diagram and a table of every part, its code and its decision record: [architecture-prototype.svg](images/architecture-prototype.svg) |
+| DOC-03 | 両者の違いをはっきり示す。 | アーキテクチャ: 2 つの違いをはっきり示す | DOC | Document | Done | [architecture.md](architecture.md), section 6: 24 aspects side by side, each marked same, scaled out, replaced, stubbed, not built or designed only |
+| DOC-04 | 信頼境界を含める。 | アーキテクチャ: 信頼境界 | DOC | Document | Done | [architecture.md](architecture.md), section 3: three zones, and the four crossings with the check at each: [trust-boundaries.svg](images/trust-boundaries.svg) |
+| DOC-05 | 機密データが平文で存在する場所を含める。 | アーキテクチャ: 機密データが平文で存在する場所 | DOC | Document | Done | [architecture.md](architecture.md), section 3: the five places where a sensitive value exists in clear (what, for how long, who can reach it, what limits the harm), what is never stored, and what is never in clear |
 | DOC-06 | Architecture Decision Record（ADR）: 重要な決定を 5 つ以上（背景、検討した選択肢、決定、トレードオフ） | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | In progress | [docs/adr](adr/README.md) |
 | DOC-07 | プロトタイプと本番の範囲: 主な機能のすべてについて、作った・一部作った・スタブ・設計のみ を示した表 | 範囲の表: 主な機能ごとに 作った／一部／スタブ／設計のみ | DOC | Document | Not started | — |
 | DOC-08 | 本番で追加で必要になるものも書く。 | 範囲の表: 本番で追加で必要なもの | DOC | Document | Not started | — |
@@ -360,11 +360,11 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
 | RUB-00 | 各項目はパネルが 1〜5 で採点し、重みをかけて合計 100 点にする。説明文は、5 点、3 点、1 点がどういう状態かを示す。 | 各項目 1〜5 点、重みをかけて 100 点 | RUB | — | — | — |
-| RUB-10 | 1. アーキテクチャと設計 ‖ 20% ‖ 目標とプロトタイプのアーキテクチャが明確 | 項目1（20%）: 目標とプロトタイプのアーキテクチャが明確 | RUB | Document | Not started | — |
-| RUB-11 | 容量の見積もりがしっかりしている。 | 項目1: しっかりした容量の見積もり | RUB | Document | Not started | — |
-| RUB-12 | トレードオフが ADR で説明されている。 | 項目1: トレードオフを ADR で説明 | RUB | Document | Not started | — |
-| RUB-13 | 信頼境界とデータの流れが明示されている。 | 項目1: 信頼境界とデータの流れを明示 | RUB | Document | Not started | — |
-| RUB-14 | 設計が、紙の上で NFR を満たしている。 | 項目1: 設計が紙の上で NFR を満たす | RUB | Document | Not started | — |
+| RUB-10 | 1. アーキテクチャと設計 ‖ 20% ‖ 目標とプロトタイプのアーキテクチャが明確 | 項目1（20%）: 目標とプロトタイプのアーキテクチャが明確 | RUB | Document | Done | [architecture.md](architecture.md), sections 2 and 5, and the difference in section 6 |
+| RUB-11 | 容量の見積もりがしっかりしている。 | 項目1: しっかりした容量の見積もり | RUB | Document | Done | [architecture.md](architecture.md), section 4: the brief's numbers turned into rates, bytes, workers and cost, each from a unit value measured on the prototype |
+| RUB-12 | トレードオフが ADR で説明されている。 | 項目1: トレードオフを ADR で説明 | RUB | Document | Done | 29 decision records, each with the options considered, the measurement where there was one, and the trade-offs: [docs/adr](adr/README.md) |
+| RUB-13 | 信頼境界とデータの流れが明示されている。 | 項目1: 信頼境界とデータの流れを明示 | RUB | Document | Done | [architecture.md](architecture.md), section 3 (boundaries, crossings, clear data) and section 2 (how the parts are connected: a transaction, a dispute, a question, a privileged action) |
+| RUB-14 | 設計が、紙の上で NFR を満たしている。 | 項目1: 設計が紙の上で NFR を満たす | RUB | Document | Done | [architecture.md](architecture.md), section 7: each requirement, how the design meets it, and whether it was tested; the unmet and untested ones are marked |
 | RUB-15 | （3 点）構成要素は妥当だが、サイジング、障害への対処、トレードオフが薄いか一般的 ‖ （1 点）図だけで理由がない。設計が規模、障害、機密データを無視している。 | 項目1の 3 点・1 点の例（避ける状態） | RUB | — | — | — |
 | RUB-20 | 2. 動く実装 ‖ 20% ‖ 必ず作る部分が、データセットでエンドツーエンドに動く。 | 項目2（20%）: 必ず作る部分がデータセットでエンドツーエンドに動く | RUB | Built | Not started | — |
 | RUB-21 | サンプル質問に正しく答える。 | 項目2: サンプル質問に正しく答える | RUB | Built | Not started | — |

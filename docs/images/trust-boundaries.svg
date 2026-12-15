@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" role="img" aria-labelledby="t d">
+<title id="t">Trust boundaries and where sensitive data is in clear</title>
+<desc id="d">Clear sensitive values exist in five numbered places only: the source files, the ingestion clear zone, the upload inbox until a file is read, the vault as ciphertext with its key held by two processes, and an unmasked value on a screen. The event stream, the tables, the vectors, the prompts, the logs and the traces hold tokens and masks only.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#374151"/></marker>
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
+<rect width="1000" height="700" fill="#FFFFFF"/>
+<text x="24" y="30" class="head" text-anchor="start">Trust boundaries, and the five places where a sensitive value exists in clear</text>
+<rect x="20" y="50" width="960" height="130" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="34" y="72" class="zone" fill="#6B7280">Outside our control</text>
+<rect x="40" y="90" width="200" height="70" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
+<text x="140.0" y="107.0" class="name" text-anchor="middle" dominant-baseline="central">Sources</text>
+<text x="140.0" y="125.0" class="sub" text-anchor="middle" dominant-baseline="central">gateway, networks,</text>
+<text x="140.0" y="143.0" class="sub" text-anchor="middle" dominant-baseline="central">merchants, customers</text>
+<rect x="280" y="90" width="200" height="70" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
+<text x="380.0" y="116.0" class="name" text-anchor="middle" dominant-baseline="central">Model provider</text>
+<text x="380.0" y="134.0" class="sub" text-anchor="middle" dominant-baseline="central">sees tokens and masks only</text>
+<rect x="560" y="90" width="200" height="70" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
+<text x="660.0" y="116.0" class="name" text-anchor="middle" dominant-baseline="central">A person's browser</text>
+<text x="660.0" y="134.0" class="sub" text-anchor="middle" dominant-baseline="central">analyst, approver, merchant user</text>
+<rect x="20" y="200" width="960" height="140" rx="14" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="34" y="222" class="zone" fill="#EA580C">Edge: the only processes that handle clear values</text>
+<rect x="40" y="240" width="200" height="80" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>
+<text x="140.0" y="262.0" class="name" text-anchor="middle" dominant-baseline="central">Ingestion clear zone</text>
+<text x="140.0" y="280.0" class="sub" text-anchor="middle" dominant-baseline="central">in memory, one record at a time;</text>
+<text x="140.0" y="298.0" class="sub" text-anchor="middle" dominant-baseline="central">errors carry no values</text>
+<rect x="440" y="240" width="180" height="80" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>
+<text x="530.0" y="262.0" class="name" text-anchor="middle" dominant-baseline="central">Upload inbox</text>
+<text x="530.0" y="280.0" class="sub" text-anchor="middle" dominant-baseline="central">a file, unopened, until the</text>
+<text x="530.0" y="298.0" class="sub" text-anchor="middle" dominant-baseline="central">intake has read it</text>
+<rect x="760" y="240" width="200" height="80" rx="8" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>
+<text x="860.0" y="262.0" class="name" text-anchor="middle" dominant-baseline="central">Vault</text>
+<text x="860.0" y="280.0" class="sub" text-anchor="middle" dominant-baseline="central">AES-256-GCM ciphertext;</text>
+<text x="860.0" y="298.0" class="sub" text-anchor="middle" dominant-baseline="central">key held by API and ingestion</text>
+<rect x="20" y="360" width="960" height="230" rx="14" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="34" y="382" class="zone" fill="#4F46E5">Protected core: tokens, masks, BIN and last four digits only</text>
+<rect x="40" y="400" width="200" height="130" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
+<text x="140.0" y="438.0" class="name" text-anchor="middle" dominant-baseline="central">Stores</text>
+<text x="140.0" y="456.0" class="sub" text-anchor="middle" dominant-baseline="central">event stream, tables,</text>
+<text x="140.0" y="474.0" class="sub" text-anchor="middle" dominant-baseline="central">search index, vectors</text>
+<text x="140.0" y="492.0" class="sub" text-anchor="middle" dominant-baseline="central">(vectors hold no text)</text>
+<rect x="280" y="400" width="200" height="60" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
+<text x="380.0" y="421.0" class="name" text-anchor="middle" dominant-baseline="central">Prompts and answers</text>
+<text x="380.0" y="439.0" class="sub" text-anchor="middle" dominant-baseline="central">checked before they leave</text>
+<rect x="280" y="470" width="200" height="60" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
+<text x="380.0" y="491.0" class="name" text-anchor="middle" dominant-baseline="central">Logs and traces</text>
+<text x="380.0" y="509.0" class="sub" text-anchor="middle" dominant-baseline="central">redacted; listed fields only</text>
+<rect x="580" y="400" width="200" height="130" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+<text x="680.0" y="438.0" class="name" text-anchor="middle" dominant-baseline="central">API</text>
+<text x="680.0" y="456.0" class="sub" text-anchor="middle" dominant-baseline="central">one access check; roles read</text>
+<text x="680.0" y="474.0" class="sub" text-anchor="middle" dominant-baseline="central">at every call; unmask through</text>
+<text x="680.0" y="492.0" class="sub" text-anchor="middle" dominant-baseline="central">a database gate</text>
+<rect x="820" y="470" width="140" height="60" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
+<text x="890.0" y="482.0" class="name" text-anchor="middle" dominant-baseline="central">Audit log</text>
+<text x="890.0" y="500.0" class="sub" text-anchor="middle" dominant-baseline="central">append-only,</text>
+<text x="890.0" y="518.0" class="sub" text-anchor="middle" dominant-baseline="central">hash chain</text>
+<path d="M140 160 L140 240" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<path d="M140 320 L140 400" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<path d="M580 160 L580 240" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<text x="572" y="194" class="sub" text-anchor="end">upload</text>
+<path d="M530 320 L530 385 L200 385 L200 400" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path d="M680 160 L680 400" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)" marker-start="url(#head)"/>
+<text x="690" y="194" class="sub" text-anchor="start">masked by default</text>
+<path d="M580 430 L480 430" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<path d="M380 400 L380 160" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)" marker-start="url(#head)"/>
+<path d="M860 320 L860 420 L780 420" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path d="M780 500 L820 500" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<path d="M680 530 L680 560 L140 560 L140 530" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)" marker-start="url(#head)"/>
+<circle cx="52" cy="102" r="11" fill="#DC2626"/><text x="52" y="102" class="mark" text-anchor="middle" dominant-baseline="central">1</text>
+<circle cx="52" cy="252" r="11" fill="#DC2626"/><text x="52" y="252" class="mark" text-anchor="middle" dominant-baseline="central">2</text>
+<circle cx="452" cy="252" r="11" fill="#DC2626"/><text x="452" y="252" class="mark" text-anchor="middle" dominant-baseline="central">3</text>
+<circle cx="772" cy="252" r="11" fill="#DC2626"/><text x="772" y="252" class="mark" text-anchor="middle" dominant-baseline="central">4</text>
+<circle cx="572" cy="102" r="11" fill="#DC2626"/><text x="572" y="102" class="mark" text-anchor="middle" dominant-baseline="central">5</text>
+<text x="24" y="622" class="sub" text-anchor="start">1 source files as they arrive     2 a record while it is parsed and protected     3 an uploaded file until it is read, then deleted</text>
+<text x="24" y="642" class="sub" text-anchor="start">4 names, contacts and accounts as ciphertext, read one value at a time for an entitled person and recorded; card numbers, CVV and expiry are not stored at all</text>
+<text x="24" y="662" class="sub" text-anchor="start">5 one unmasked value on a screen, which clears itself</text>
+<text x="24" y="686" class="name" text-anchor="start">Never in clear: the event stream, the tables, the search index and vectors, prompts and answers, logs, traces, the chat.</text>
+</svg>
