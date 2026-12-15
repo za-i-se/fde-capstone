@@ -79,6 +79,22 @@ The charts are drawn from the file's numbers by `make charts`.
 | The recovery is complete | 8,000 scores, 1,380 alerts, 700 cases and 5 rings equal to a database in which the bad release never ran; 587 alerts on fraud before and after | the same | |
 | What it taught | Seven actions, two done | [postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md) | |
 
+## 7. Monitoring
+
+Decisions: [ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md) and [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md).
+
+| Claim | Number | File | Produced by |
+|---|---|---|---|
+| The false positive rate is counted from the outcome a case is closed with | 14.9%: 654 of the 4,381 alerts of 1,500 closed cases | [simulated-outcomes.json](evidence/simulated-outcomes.json) | `make simulate-outcomes` |
+| The role Grafana reads with sees the views and nothing else | 17 views; every table, the vault, the privileged functions and every write refused | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
+| No view and no label holds a token, an identifier or a personal value | Every row of every view read as that role; what Prometheus reads after requests that carried IDs | the same | |
+| Every panel and every alert rule asks for something that exists | 38 panels, 3 rules; each SQL query run as the role Grafana reads with | the same | |
+| Counting costs nothing measurable | 290 events a second with counting: P50 34, P95 44, P99 45 ms (without: 35, 45, 49) | [scoring-delay-with-metrics.json](evidence/scoring-delay-with-metrics.json) | `uv run python -m scripts.load_test --only steady --seconds 90` |
+
+![The Risk dashboard](images/dashboard-risk.jpg)
+
+![The Operations dashboard](images/dashboard-operations.jpg)
+
 ## What is not evidence
 
 - **The production design.** Nothing in [production-design.md](production-design.md) was measured.

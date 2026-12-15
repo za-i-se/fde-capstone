@@ -142,7 +142,7 @@
 | Pipeline | 3 つの gate、manifest、検査されるイメージ。何も配備しない | 同じ。そのあと staging、次に本番（最初は取引の一部だけ） | **広げる** |
 | Release の健康 | 尋ねられたときに動く検査（[ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)） | 同じ検査を定期的に動かし、人を呼び出す | **広げる** |
 | Trace | 作ってある。見る画面は 1 つ | 同じ span を observability の仕組みへ | 同じ |
-| Metrics と dashboard | まだ作っていない | リスクと運用の数字を Grafana で | **違う。この文書群の次の作業** |
+| Metrics と dashboard | アプリの横に Prometheus と Grafana: dashboard 2 枚と alert rule 3 つ（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | 同じ数字を observability の仕組みに入れ、人を呼び出す | **Extended** |
 | 複数の agent、drift の監視、学習への feedback | 設計のみ | [production-design.md](production-design.md) に設計 | **設計のみ** |
 
 ## 7. 非機能要件ごとに、設計がどう満たすか
@@ -166,4 +166,4 @@
 | イベントを失わない。case の重複も二重の返金もない。action は idempotent（何度実行しても結果が同じ） | 先にデータベース、次に stream。顧客ごとに開いている case は 1 つ（unique index）。action にはキーがある | 負荷の下の 163,100 件、ブローカーの kill、2 つの確定のあいだでの異常終了: 失ったものも、二重になったものもなかった |
 | 決めた alert の件数で recall 80%。evidence の完全性 90% | ルールと、件数から決めたしきい値つきのモデル。完全性はコードが判定 | 学習に使っていない取引で recall 0.916。ラベルつきのデータで完全性 1.00 |
 | 15 分以内に rollback し、確認する | 前の manifest で起動する。悪い release が scoring したものを計算し直す。対照と比べる | 8,000 件で 16.6 秒（[bad-release-drill.json](evidence/bad-release-drill.json)）。**本番の量では未検証** |
-| Trace、audit event、リスクの metrics、dashboard | tracing のモジュールは 1 つ。audit と security の event はデータベースにある | trace と audit event は作って検証してある。**metrics と dashboard は、まだ作っていない** |
+| Trace、audit event、リスクの metrics、dashboard | tracing のモジュールは 1 つ。audit と security の event はデータベースにある | trace、audit event、metrics、2 枚の dashboard は、作って検証してある |

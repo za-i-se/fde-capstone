@@ -67,6 +67,9 @@ select = ["E", "F", "I", "B", "UP", "S", "T20"]
 # Command-line tools outside the application print their results
 # アプリの外にあるコマンドラインの道具は、結果を print で表示する
 "scripts/**" = ["T20"]
+# The dashboard queries are fixed text put together from constants of that file; nothing a person typed
+# ダッシュボードのクエリは、そのファイルの定数から組み立てた固定の文。人が入力したものは入らない
+"scripts/build_dashboards.py" = ["T20", "S608"]
 "datagen/**" = ["T20"]
 "training/**" = ["T20"]
 

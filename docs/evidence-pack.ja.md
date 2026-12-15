@@ -79,6 +79,22 @@
 | 復旧は完全である | score 8,000、alert 1,380、case 700、fraud ring 5 が、悪い release が一度も動かなかったデータベースと等しい。fraud への alert 587 件は、前後で同じ | 同じ | |
 | 何を学んだか | 対策 7 つ。うち 2 つは済み | [postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md) | |
 
+## 7. 監視
+
+決定の記録: [ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md) と [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)。
+
+| 主張 | 数字 | ファイル | 作り方 |
+|---|---|---|---|
+| False positive rate は、case を閉じるときの outcome から数える | 14.9%: 閉じた case 1,500 件の alert 4,381 件のうち 654 件 | [simulated-outcomes.json](evidence/simulated-outcomes.json) | `make simulate-outcomes` |
+| Grafana が読むときの役割に見えるのは、view だけ | view は 17 個。表、vault、特権の関数、すべての書き込みは拒否される | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
+| どの view にも、どの label にも、トークン・ID・個人の値はない | すべての view の全行を、その役割で読む。ID を含むリクエストのあとで、Prometheus が読むものを調べる | 同上 | |
+| どの panel も、どの alert rule も、実在するものを求めている | panel 38 個、rule 3 つ。SQL のクエリはすべて、Grafana が読むときの役割で実行する | 同上 | |
+| 数えることの負荷は、測れないほど小さい | 数えながら 1 秒 290 件: P50 34、P95 44、P99 45 ms（数えないとき: 35、45、49） | [scoring-delay-with-metrics.json](evidence/scoring-delay-with-metrics.json) | `uv run python -m scripts.load_test --only steady --seconds 90` |
+
+![Risk の dashboard](images/dashboard-risk.jpg)
+
+![Operations の dashboard](images/dashboard-operations.jpg)
+
 ## 証拠ではないもの
 
 - **本番の設計。** [production-design.md](production-design.md) に書いたことは、どれも測っていません。

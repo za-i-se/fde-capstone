@@ -1,0 +1,16 @@
+# The dashboards are files in the repository (ops/grafana/dashboards), written by
+# scripts/build_dashboards.py. A change made in the browser is not kept: change the script.
+#
+# ダッシュボードは、リポジトリの中のファイル（ops/grafana/dashboards）。scripts/build_dashboards.py が書く。
+# ブラウザで変えたものは残らない: 変えるなら、スクリプトを変える。
+apiVersion: 1
+
+providers:
+  - name: riskcopilot
+    folder: Risk operations
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

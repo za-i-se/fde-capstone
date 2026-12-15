@@ -136,7 +136,7 @@ The production system is the same design with each part multiplied, made redunda
 | Pipeline | Three gates, a manifest, an image that is checked; nothing is deployed | The same, then staging, then production with a small share of traffic first | **Extended** |
 | Health of a release | A check that is asked ([ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)) | The same check on a schedule, with a page | **Extended** |
 | Traces | Built; one viewer | The same spans to the observability stack | Same |
-| Metrics and dashboards | Not built yet | Grafana on the risk and operations numbers | **Different; the next step after these documents** |
+| Metrics and dashboards | Prometheus and Grafana beside the application: two dashboards and three alert rules ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The same numbers in the observability stack, with a page to a person | **Extended** |
 | Multi-agent work, drift monitoring, feedback into training | Designed only | Designed in [production-design.md](production-design.md) | **Designed only** |
 
 ## 7. How the design meets each non-functional requirement
@@ -160,4 +160,4 @@ The production system is the same design with each part multiplied, made redunda
 | No lost events; no duplicate cases or double refunds; idempotent actions | Database first, stream second; one open case per customer by a unique index; actions keyed | 163,100 events under load, a killed broker, a crash between the two commits: none lost, none twice |
 | Recall of 80% at the agreed alert budget; evidence completeness 90% | Rules plus a model with a threshold set from the budget; completeness judged by code | Recall 0.916 on transactions never trained on; completeness 1.00 on the labelled set |
 | Rollback within 15 minutes, with verification | Start the previous manifest; compute again what the bad release scored; compare with a control | 16.6 seconds on 8,000 transactions ([bad-release-drill.json](evidence/bad-release-drill.json)). **Untested at production volume** |
-| Traces, audit events, risk metrics, dashboards | One tracing module; audit and security events in the database | Traces and audit events are built and tested. **Metrics and dashboards are not built yet** |
+| Traces, audit events, risk metrics, dashboards | One tracing module; audit and security events in the database | Traces, audit events, metrics and the two dashboards are built and tested |

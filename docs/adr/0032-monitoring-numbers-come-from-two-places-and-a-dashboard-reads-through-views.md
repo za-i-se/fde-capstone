@@ -1,7 +1,7 @@
 # ADR 0032: Monitoring numbers come from two places, and a dashboard reads the database only through views
 
 - Status: Accepted (2026-12-15)
-- Requirements: OBS-03, OBS-04, DASH-01 (the dashboards themselves are the next part; this decides where their numbers come from)
+- Requirements: OBS-03, OBS-04, DASH-01 (this decides where the numbers come from; the dashboards are [ADR 0033](0033-dashboards-and-alert-rules-are-files-made-by-a-script.md))
 
 ## Context
 
@@ -41,7 +41,7 @@ Two kinds of number are asked for.
 
 ## Checked (2026-12-15)
 
-- As the reader role: the only relations it has any right on are the 16 views; it can execute no privileged function; reading a table, the vault, the users or the audit log, calling `close_case`, and every write are refused.
+- As the reader role: the only relations it has any right on are the 17 views; it can execute no privileged function; reading a table, the vault, the users or the audit log, calling `close_case`, and every write are refused.
 - The views have exactly the listed columns; a new column fails the test until it is listed.
 - Every row of every view, read as the dashboard would: no token, no identifier, no value with the shape of personal or card data. The tables behind them do hold such values.
 - `metrics.deadlines` gives the same counts as the dispute work queue at the same "now"; alerts by outcome, closed cases and the cost of model calls equal what the tables say.

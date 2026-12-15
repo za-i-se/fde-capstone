@@ -13,7 +13,7 @@ Release は、commit だけでは決まりません。システムの振る舞�
 | アプリケーション | 0.1.0 |
 | Fraud のモデル | `lr-20261126-40f5eb37`。alert のしきい値は 0.15（review）と 0.90（high） |
 | ルール | `rules-064a0cdd`（4 つのルール） |
-| データベース | migration は `0019_metrics_views.sql` まで |
+| データベース | migration は `0020_release_health_view.sql` まで |
 | プロンプト | dispute の反論文 `representment-claims-1`、copilot `copilot-3` |
 | 承認の上限 | `approval-limits-1` |
 | 言語モデル | `gpt-6-luna`。gateway 経由 |
@@ -44,7 +44,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 
 | 機能 | 確かめ方 | 見えるはずのもの | 証拠 |
 |---|---|---|---|
-| 全部を手早く | `make test` | lint が通り、652 件のテストが通る（約 9 分） | 最新の pipeline の実行の 3 つの gate |
+| 全部を手早く | `make test` | lint が通り、656 件のテストが通る（約 9 分） | 最新の pipeline の実行の 3 つの gate |
 | テストを、gate ごとの報告として | `make test-report` | gate ごと・テストのファイルごとの件数。失敗なし、飛ばしたものなし | [test-report.md](evidence/test-report.md) |
 | 要件の対応表が、課題文と一致する | `make check-reqs` | `RESULT: PASS` | [requirements.md](requirements.ja.md) |
 | Ingestion。2 回めは何も増えない | `make data-small`、`make ingest` を 2 回 | manifest の件数。2 回めの実行では、何も増えない | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) |
@@ -84,8 +84,8 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 
 1. **Copilot の答えに、時間がかかりすぎる。** 本物のモデルで P95 が 9.6 秒と 11.5 秒。目標は 8 秒。
 2. **Scoring の worker 1 つが限界になる**: 1 秒 約 1,000 件。データベースの返事を 1 文ずつ待つため。
-3. **Metrics も dashboard も、まだない。** trace と audit event はある。dashboard は、次の作業。
-4. **何も配備していない。** システムは 1 台の機械で動く。ほかの人が使える形での配備は、dashboard の次の作業。
+3. **Alert rule は、メッセージを送らない。** 3 つの rule を 1 分ごとに評価し、Grafana に出す。通知先は設定していない。
+4. **何も配備していない。** システムは 1 台の機械で動く。ほかの人が使える形での配備は、次の作業。
 5. **鍵が手元のファイルにある。** トークンの鍵があれば、カードのトークンを開けられる。本番には、鍵のサービスが要る。
 6. **苦情は、日でしか絞り込めない。** 検索は、加盟店・reason code・支払い方法・日で絞り込めるが、4 つすべてを持つのは加盟店の evidence だけ。
 7. **加盟店の監視は、返金だけ。** 拒否とチャージバックは見ていない。
@@ -101,7 +101,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 
 | 種類 | 実行したもの | 結果 | 場所 |
 |---|---|---|---|
-| Functional（機能） | ingestion、scoring、correlation、期限、承認、API、copilot のテスト 395 件。要件の対応表と課題文の突き合わせ | functional gate ですべて通る | [ci.yml](../.github/workflows/ci.yml)、[pipeline-runs.md](evidence/pipeline-runs.md) |
+| Functional（機能） | ingestion、scoring、correlation、期限、承認、API、copilot のテスト 399 件。要件の対応表と課題文の突き合わせ | functional gate ですべて通る | [ci.yml](../.github/workflows/ci.yml)、[pipeline-runs.md](evidence/pipeline-runs.md) |
 | Security | テスト 243 件: 保護、権限の制御、すべての出口の leak test、prompt injection。静的解析、依存の scan、履歴全体の secret scan。すべての役割の negative test | security gate ですべて通る。仕込んだ 410 の値は、どの出口でも 0。禁じられた試みは、すべて拒否され、記録された | [access-control-negative-tests.json](evidence/access-control-negative-tests.json)、[search-index-leak-check.json](evidence/search-index-leak-check.json)、[scanner-comparison.json](evidence/scanner-comparison.json) |
 | AI の品質 | しきい値つきのテスト 14 件: recall と precision、fraud ring、evidence の完全性、出典に支えられた主張、正常な購入だけのセール日。copilot の質問例を、本物のモデルで 3 回 | gate のデータセットで recall 0.82、precision 0.45（全量のデータの、学習に使っていない部分で 0.916）。fraud ring 5 つのうち 5 つ。完全性 1.00。主張 325 のうち 325。セールの購入 800 件で alert は 0。どの回も、検査 12 のうち 12 | [scoring-evaluation.json](evidence/scoring-evaluation.json)、[ring-detection.json](evidence/ring-detection.json)、[evidence-completeness.json](evidence/evidence-completeness.json)、[draft-evaluation.json](evidence/draft-evaluation.json)、[copilot-sample-questions.json](evidence/copilot-sample-questions.json) |
 | 負荷 | 1 秒 289 件を 3 分間。worker 1 つの限界を超える急増。copilot に 50 人。本物のモデルの答え 20 回 | P99 49 ms。163,100 件で、失ったものも二重になったものもなし。2,204 リクエストで失敗なし。モデルの P95 は 9.6 秒（目標に届かず）。詰まりを 2 つ直し、1 つを名指しした | [load-test.md](load-test.md)、[load-test.json](evidence/load-test.json) |

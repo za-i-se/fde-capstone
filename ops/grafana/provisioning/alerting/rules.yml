@@ -1,0 +1,113 @@
+# Three things somebody should be told about without looking at a dashboard. Each is a query that
+# returns one number and a limit for it. Grafana evaluates them every minute and shows their state
+# under Alerting; no message is sent anywhere, because no contact point is set.
+#
+# 1. A dispute is past its response deadline with no response sent (money is lost by default).
+# 2. A transaction waits more than two seconds for its score (the target is under 100 ms).
+# 3. The release that scores now raises alerts twice as often as the one before it (a bad release,
+#    ADR 0029).
+#
+# ダッシュボードを見ていなくても、誰かに知らせるべきこと3つ。どれも、数字を1つ返すクエリと、その上限。
+# Grafana が1分ごとに評価し、状態を Alerting の画面に出す。通知先を設定していないので、メッセージは
+# どこにも送らない。
+#
+# 1. 返答を送らないまま、返答の期限を過ぎた dispute がある（そのままでは、お金を失う）。
+# 2. 取引が、スコアを 2 秒より長く待っている（目標は 100 ms 未満）。
+# 3. いま採点しているリリースが、前のリリースの 2 倍の頻度で alert を出している（悪いリリース。ADR 0029）。
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: riskcopilot
+    folder: Risk operations
+    interval: 1m
+    rules:
+      - uid: rc-disputes-overdue
+        title: Disputes are past their response deadline
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: riskcopilot-postgres
+            model:
+              refId: A
+              rawSql: SELECT coalesce(sum(disputes), 0)::float AS overdue FROM metrics.deadlines WHERE bucket = 'overdue'
+              format: table
+              rawQuery: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: act-today }
+        annotations:
+          summary: Open disputes are past their response deadline and no response was sent.
+          description: See the Risk dashboard, "Deadlines of open disputes", and the dispute queue of the console.
+
+      - uid: rc-score-wait
+        title: Transactions wait more than two seconds for their score
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: riskcopilot-prometheus
+            model:
+              refId: A
+              expr: histogram_quantile(0.95, sum by (le) (rate(riskcopilot_worker_event_to_commit_seconds_bucket[2m])))
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        labels: { severity: look-now }
+        annotations:
+          summary: The P95 of the wait from an event to its stored score is above two seconds.
+          description: See the Operations dashboard, "Events waiting" and "Event to stored score". The worker may be down or behind.
+
+      - uid: rc-release-health
+        title: The newest release raises alerts twice as often as the one before
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: riskcopilot-postgres
+            model:
+              refId: A
+              rawSql: SELECT count(*)::float AS unhealthy FROM metrics.release_health WHERE unhealthy
+              format: table
+              rawQuery: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: look-now }
+        annotations:
+          summary: The release that scores now raises alerts at twice the share of the release before it, or more.
+          description: Roll the release back, then compute again what it scored (docs/postmortems, ADR 0029).

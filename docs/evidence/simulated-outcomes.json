@@ -6,7 +6,7 @@
   "fraud": 994,
   "false_alarm": 506,
   "skipped_without_label": 0,
-  "alerts_closed": 4374,
+  "alerts_closed": 4381,
   "alerts_in_false_alarms": 654,
-  "false_positive_rate": 0.1495
+  "false_positive_rate": 0.1493
 }

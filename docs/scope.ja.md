@@ -79,7 +79,7 @@
 | 悪い release を見つけ、戻し、直す | **Built** | 8,000 件で、検知から確認まで 16.6 秒（[bad-release-drill.json](evidence/bad-release-drill.json)、[postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md)） | 健康の検査を定期的に動かし、人を呼び出す。最初は取引の一部だけ。保存した状態からの修復 |
 | 詰まる場所を見つけた load test | **Built** | 見つけて直した詰まりが 2 つ、見つけて直していないものが 1 つ（[load-test.md](load-test.md)） | 課題文のピークでの同じ試験を、複数の機械で |
 | ingestion から copilot までの trace。security の audit event | **Built** | span は、一覧にある属性だけを持つ。4,307 個の span のどれにも、仕込んだ値はなかった（[tracing.json](evidence/tracing.json)） | span を observability の仕組みへ送る |
-| リスクの metrics と dashboard | **Designed only。このプロジェクトの次の作業** | 数字は、いまある表から数えられる。release の健康の検査は、その 1 つ | [production-design.md](production-design.md#metrics-and-dashboards) |
+| リスクの metrics と dashboard | **Built** | Grafana の dashboard 2 枚（Risk と Operations）と alert rule 3 つ。設定はすべてファイルから入れる。業務の数字は、読み取り専用の役割に見える view を通してデータベースから、いま動いている数字は Prometheus から取る（[ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md)、[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)）。閉じた case 1,500 件で、false positive は 15% | alert rule の通知先。アナリストが付けた outcome |
 | fraud のモデル、fraud ring、evidence、出典、漏えいのための評価の枠組み | **Built** | 自前の指標。しきい値を下回ると、quality gate が release を止める | 顧客のラベルつきのデータ |
 | モデルの drift の監視。アナリストの判断を学習へ戻す。モデルに反論文を採点させる | **Designed only** | [production-design.md](production-design.md#watching-the-model-for-drift) | 設計のとおり |
 

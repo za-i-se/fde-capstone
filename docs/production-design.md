@@ -120,18 +120,24 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Metrics and dashboards
 
-**State: the numbers are collected; the dashboards are the next part.** A case is closed with an outcome ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)); the database is read through a schema of views by a role that reads nothing else, and each process serves its own numbers for Prometheus ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md)).
+**State: built.** Two Grafana dashboards and three alert rules, on numbers from two places ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md), [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)).
 
-**What exists.** Every business number the brief asks for can be counted from tables that exist: alerts, cases, disputes with status and deadline, approvals and rejections, refused attempts, model calls with tokens and seconds, the scores with the release that made them. The health check of a release ([releases.py](../src/riskcopilot/monitoring/releases.py)) and the refund analysis of a merchant are two such numbers, computed on request.
+![The Risk dashboard](images/dashboard-risk.jpg)
 
-**Plan.** Grafana reading the database through a role that can read counts and nothing else: no vault, no clear zone, no free text.
+| Board | What it answers | Numbers | From |
+|---|---|---|---|
+| Risk | Are the alerts right, is the work keeping up, are deadlines at risk? | Alerts by day, band and reason; false positive rate; share alerted and false positives by release; open cases by age; cases closed by outcome; dispute win rate; deadlines of open disputes; fraud rings | The database, through the views of the schema `metrics` |
+| Operations | Is the pipeline healthy, how fast, how many errors, what does the model cost? | API and worker up; events waiting; events a second by outcome; the wait from event to stored score (P50, P95, P99); API requests, seconds and statuses by route; model calls, seconds, tokens and cost by purpose; refusals; security events; ingestion runs; the release each process runs | Prometheus for what happens now; the same views for what is stored |
 
-| Board | Numbers |
-|---|---|
-| Risk | Alerts by day and by rule; share of alerts by release; open cases by age; disputes won and lost; disputes due within 48 hours and overdue |
-| Operations | Transactions stored a minute; events waiting; seconds from event to score; dead letters; refusals and security events; model calls, tokens, seconds and cost by purpose |
+![The Operations dashboard](images/dashboard-operations.jpg)
 
-**Decided.** Delays and error rates over time are taken from what the processes emit, collected by Prometheus, and not counted from tables (ADR 0032).
+**Alert rules**, evaluated every minute: a dispute past its response deadline with no response sent; the P95 wait for a score above two seconds for two minutes; the newest release raising alerts at twice the share of the release before.
+
+**How the numbers stay safe.** Grafana reads the database as a role that can read 17 views and nothing else; no view holds a token, an identifier, a person or free text. No value of a record is a label in Prometheus. Both are tested ([test_metrics.py](../tests/monitoring/test_metrics.py)).
+
+**The false positive rate** is counted from the outcome a case is closed with ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)): 14.9% over the alerts of 1,500 closed cases in the demo data.
+
+**In production.** The same views and the same series go to the organisation's observability stack; the three rules page a person; the outcomes come from analysts.
 
 ## A deployment for other people to use
 

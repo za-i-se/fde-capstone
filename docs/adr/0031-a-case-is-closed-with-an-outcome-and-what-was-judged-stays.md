@@ -41,7 +41,7 @@ No analyst works the synthetic cases, so a script closes the oldest open ones ([
 - After a rescore of one release and of everything: the closed case's alerts, their scores and its numbers are as before; everything else is computed anew; the customer has one case.
 - Through the API: 403 before taking the case and when closing twice, 422 for another outcome, 200 for the assignee; the case leaves the open list and is in the closed one.
 - In the browser, as the demo analyst: the buttons appear only after taking the case, the first press asks, the second closes, and the case shows its outcome.
-- On the development data the simulation closed 1,500 cases in under two minutes: 994 as fraud, 506 as a false alarm; 654 of their 4,374 alerts were in false alarms (15.0%).
+- On the development data the simulation closed 1,500 cases in under two minutes: 994 as fraud, 506 as a false alarm; 654 of their 4,381 alerts were in false alarms (14.9%).
 
 ## Trade-offs
 

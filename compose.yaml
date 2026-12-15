@@ -138,6 +138,50 @@ services:
       timeout: 3s
       retries: 12
 
+  # Grafana shows the two dashboards. Everything it has is set from files in ops/grafana. It reads
+  # the database as the role that sees the metrics views only, calls nothing outside this machine
+  # (no usage statistics, no update checks, no plugin downloads), and nobody gets in without logging in.
+  # Grafana が、2つのダッシュボードを見せる。設定は、すべて ops/grafana のファイルから入れる。データベースは、
+  # metrics の view だけが見える役割で読む。この機械の外には、何も呼ばない（利用統計、更新の確認、
+  # プラグインのダウンロードをしない）。ログインしないと、誰も入れない。
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Run 'make setup' first to create .env}
+      METRICS_DB_PASSWORD: ${METRICS_DB_PASSWORD:?Run 'make setup' first to create .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/risk.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    depends_on:
+      postgres:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
   api:
     build: .
     environment:
@@ -181,3 +225,4 @@ volumes:
   qdrant:
   phoenix:
   prometheus:
+  grafana:

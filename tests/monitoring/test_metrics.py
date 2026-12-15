@@ -3,22 +3,27 @@
 監視: ダッシュボードが読むときの役割、読む view、そしてプロセスが自分について出す数字。
 """
 
+import json
 import re
 import secrets
 import socket
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import psycopg
 import pytest
+import yaml
 from prometheus_client import generate_latest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from riskcopilot.disputes.deadlines import work_queue
-from riskcopilot.monitoring import metrics
+from riskcopilot.monitoring import metrics, releases
 from riskcopilot.monitoring.reader import CONNECTION_LIMIT, ensure_reader
 from riskcopilot.protection.text import remaining_shapes
 from riskcopilot.protection.tokens import Kind
+from scripts import build_dashboards
+from tests.monitoring.test_releases import newer_release
 from training import copilot_evaluation, draft_evaluation
 
 NOW = datetime(2026, 12, 2, tzinfo=UTC)
@@ -61,6 +66,9 @@ COLUMNS = {
     "security_events": {"occurred_at", "kind", "source"},
     "audit_outcomes": {"occurred_at", "action", "outcome"},
     "pipeline": {"newest_stored", "newest_scored", "transactions", "unscored", "failed_runs", "stuck_runs"},
+    "release_health": {
+        "model_version", "rules_version", "scored", "share", "last_at", "share_before", "unhealthy",
+    },
 }  # fmt: skip
 
 # What names a record or a person in this system: tokens, and the IDs of customers, transactions,
@@ -328,3 +336,114 @@ def test_worker_counts_every_event_by_what_became_of_it_and_how_long_it_waited()
     exposed = generate_latest(metrics.REGISTRY).decode()
     assert "CUST-" not in exposed and "T-0000001" not in exposed
     assert value("riskcopilot_worker_last_commit_timestamp_seconds") > published / 1000
+
+
+def test_release_health_view_gives_the_verdict_of_the_check_it_copies(loaded):
+    """One release, a later one that alerts as often, and one that alerts on every second transaction.
+
+    The view and the Python check agree each time, on the verdict and on the shares.
+
+    リリースが1つのとき、同じ頻度で alert を出す次のリリース、2件に1件で alert を出すリリース。
+
+    view と Python の検査は、毎回、判定も割合も一致する。
+    """
+    seen = []
+    for later in (None, (600, 5), (600, 2), (100, 2)):
+        if later:
+            newer_release(loaded, *later)
+        checked = releases.health(loaded)
+        viewed = loaded.execute(
+            "SELECT rules_version, scored, share, share_before, unhealthy FROM metrics.release_health"
+        ).fetchall()
+        loaded.rollback()
+        before = checked["before"]["share"] if checked["before"] else None
+        expected = (
+            checked["now"]["rules_version"],
+            checked["now"]["scored"],
+            checked["now"]["share"],
+            before,
+        )
+        assert [(row[0], row[1], float(row[2]), row[3] and float(row[3])) for row in viewed] == [expected]
+        assert viewed[0][4] is not checked["healthy"]
+        seen.append(viewed[0][4])
+
+    assert seen == [False, False, True, False]
+
+
+def test_dashboard_files_are_what_the_script_writes_and_read_only_the_two_sources():
+    """The JSON files in the repository are the output of the script, and no panel reads anywhere else.
+
+    リポジトリの JSON のファイルは、スクリプトの出力そのもの。どの panel も、2つの読み先のほかは読まない。
+    """
+    assert build_dashboards.stale() == []
+    sources, panels = set(), 0
+    for name in build_dashboards.BOARDS:
+        board = json.loads((build_dashboards.OUT / name).read_text(encoding="utf-8"))
+        assert board["editable"] is False and board["uid"].startswith("riskcopilot-")
+        places = [(item["gridPos"]["x"], item["gridPos"]["y"]) for item in board["panels"]]
+        assert len(set(places)) == len(places) and all(
+            x + item["gridPos"]["w"] <= 24 for (x, _), item in zip(places, board["panels"], strict=True)
+        )
+        for item in board["panels"]:
+            panels += 1
+            sources |= {target["datasource"]["uid"] for target in item["targets"]}
+    assert sources == {"riskcopilot-postgres", "riskcopilot-prometheus"} and panels >= 30
+
+
+def run_as_dashboard(reader, query: str) -> list:
+    """Run a panel's or a rule's SQL as Grafana would, with its macros filled in for the demo data's months.
+
+    panel や rule の SQL を、Grafana と同じように実行する。マクロは、デモ用のデータの月で埋める。
+    """
+    query = re.sub(r"\$__timeFilter\(([a-z_.]+)\)", r"\1 BETWEEN '2026-10-01' AND '2027-01-31'", query)
+    query = re.sub(r"\$__timeGroup\(([a-z_.]+), '[0-9a-z]+'\)", r"date_trunc('hour', \1)", query)
+    assert "$__" not in query, query
+    try:
+        return reader.execute(query.replace("%", "%%")).fetchall()
+    finally:
+        reader.rollback()
+
+
+def test_every_dashboard_query_runs_as_the_reader_role_and_reads_only_the_metrics_views(reader):
+    """Each SQL panel of both dashboards answers for the role Grafana logs in with; the risk panels have rows.
+
+    2つのダッシュボードの SQL の panel はどれも、Grafana がログインする役割で答えが返る。
+    リスクの panel には行がある。
+    """
+    queries = build_dashboards.queries()
+    empty = []
+    for board, title, query in queries:
+        assert "metrics." in query and not re.search(r"\b(public|vault|simulator)\.", query), title
+        if not run_as_dashboard(reader, query) and board == "risk.json":
+            empty.append(title)
+
+    assert len(queries) >= 20
+    # Nothing was closed in this data, so the panels about closed cases have nothing to show.
+    # このデータでは何も閉じていないので、閉じたケースの panel には、見せるものがない。
+    assert empty == ["Cases closed a day, by outcome"]
+
+
+def test_alert_rules_ask_the_metrics_views_and_known_series_for_one_number_each(reader):
+    """Three rules. Each SQL rule returns one number for the reader role; the other names series that exist.
+
+    rule は3つ。SQL の rule は、読む役割に対して数字を1つ返す。もう1つは、実在する系列の名前を使う。
+    """
+    path = Path(__file__).parents[2] / "ops" / "grafana" / "provisioning" / "alerting" / "rules.yml"
+    rules = yaml.safe_load(path.read_text(encoding="utf-8"))["groups"][0]["rules"]
+    exposed = {family.name for family in metrics.REGISTRY.collect()}
+    asked = []
+    for rule in rules:
+        query = rule["data"][0]
+        assert rule["condition"] == "C" and rule["data"][1]["model"]["type"] == "threshold"
+        assert rule["noDataState"] == "OK" and rule["annotations"]["summary"]
+        if query["datasourceUid"] == "riskcopilot-postgres":
+            rows = run_as_dashboard(reader, query["model"]["rawSql"])
+            assert len(rows) == 1 and isinstance(rows[0][0], float)
+            asked.append("sql")
+        else:
+            assert query["datasourceUid"] == "riskcopilot-prometheus"
+            named = set(re.findall(r"riskcopilot_[a-z_]+", query["model"]["expr"]))
+            assert named and all(name.removesuffix("_bucket") in exposed for name in named)
+            asked.append("prometheus")
+
+    assert sorted(asked) == ["prometheus", "sql", "sql"] and len({rule["uid"] for rule in rules}) == 3

@@ -55,6 +55,17 @@ uv run pytest -m "not security and not quality" # the functional gate
 
 The pipeline ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same three gates side by side on every push and builds a release only behind all three. A push that changes nothing but listed documents gets the secret scan and the requirements check only ([ADR 0027](docs/adr/0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md)).
 
+### See the dashboards
+
+```bash
+make monitor      # Prometheus at http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3000
+make simulate-outcomes   # close 1,500 cases as simulated analysts, so that outcomes can be counted
+```
+
+Log in to Grafana as `admin` with the value of `GRAFANA_ADMIN_PASSWORD` in `.env`. The folder *Risk operations* holds two dashboards. **Risk** shows alert volume, the false positive rate, case age, the dispute win rate and deadlines at risk. **Operations** shows pipeline health, latency, error rates, tokens and cost; its live panels move while `make console` and `make worker` run. Three alert rules are under *Alerting*. Everything Grafana has comes from files in [ops/grafana](ops/grafana); decisions: [ADR 0032](docs/adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md), [ADR 0033](docs/adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md).
+
+![The Risk dashboard](docs/images/dashboard-risk.jpg)
+
 ### Run the drills and the load test again
 
 ```bash
@@ -174,7 +185,8 @@ The ground-truth labels of the brief (`gt_fraud`, `gt_ring_id`) are never ingest
 | `uv run python -m training.retrieval_comparison` | Compares four keyword rankings (PostgreSQL's own, with inverse document frequency, BM25 with and without titles), three ways of merging and a diversity step on 41 development questions and 40 held-out ones, and writes [docs/evidence/retrieval-comparison.json](docs/evidence/retrieval-comparison.json). The rule for choosing and what was decided are at the top of the script |
 | `uv run python scripts/check_search_index_leaks.py` | Reads back every chunk, every text given to the embedding model and every point in Qdrant, and searches them for the planted sensitive values and card numbers. Writes [docs/evidence/search-index-leak-check.json](docs/evidence/search-index-leak-check.json) |
 | `make correlate` | Detects the fraud rings in the stored data (the worker also does this after new alerts) |
-| `make monitor` | Starts Prometheus at http://127.0.0.1:9090. It collects the numbers the API (port 9101, started by `make console`), the worker (9102, `make worker`) and the broker give out about themselves. `make migrate` also keeps the database role for dashboards up to date (`riskcopilot_metrics`: the views of the schema `metrics` and nothing else) |
+| `make monitor` | Starts Prometheus at http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3000 with the Risk and Operations dashboards and three alert rules. Prometheus collects the numbers the API (port 9101, started by `make console`), the worker (9102, `make worker`) and the broker give out about themselves. `make migrate` keeps the database role Grafana reads with up to date (`riskcopilot_metrics`: the views of the schema `metrics` and nothing else) |
+| `make dashboards` | Writes the two dashboard files from [scripts/build_dashboards.py](scripts/build_dashboards.py); a test fails when the files and the script differ |
 | `make simulate-outcomes [TARGET=1500]` | Closes the oldest open cases as simulated analysts (`u-sim-analyst-N`), each as fraud or as a false alarm according to the labels of the synthetic data, so that the false positive rate has something to count. A simulation, marked as one; a person closes a case from the console |
 | `make evaluate-rings` | Compares the detected rings with the planted ones and writes [docs/evidence/ring-detection.json](docs/evidence/ring-detection.json). Fails if fewer than three are found |
 | `uv run python scripts/check_evidence_ingestion.py` | After `make ingest`: compares the stored evidence documents with what is printed in each file and counts sensitive values still readable, exactly or nearly; writes [docs/evidence/evidence-ingestion-check.json](docs/evidence/evidence-ingestion-check.json) |

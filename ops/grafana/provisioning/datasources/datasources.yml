@@ -1,0 +1,44 @@
+# Where Grafana reads from. Both are set here, from files, so that nobody clicks them together.
+#
+# - The database, as the role that can read the views of the schema `metrics` and nothing else
+#   (src/riskcopilot/monitoring/reader.py). Grafana does not check what a query does; the role does.
+# - Prometheus, for what the processes and the broker say about themselves.
+#
+# The password comes from the environment of the container (.env), never from this file.
+#
+# Grafana が読みに行く先。どちらも、このファイルで設定する。画面で手で組み立てない。
+#
+# - データベース。schema `metrics` の view だけを読める役割で読む（src/riskcopilot/monitoring/reader.py）。
+#   Grafana は、クエリが何をするかを確かめない。確かめるのは、役割のほう。
+# - Prometheus。プロセスとブローカーが、自分について出す数字。
+#
+# パスワードは、コンテナの環境変数（.env）から来る。このファイルには書かない。
+apiVersion: 1
+
+datasources:
+  - name: Risk database (metrics views)
+    uid: riskcopilot-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: riskcopilot_metrics
+    editable: false
+    jsonData:
+      database: riskcopilot
+      sslmode: disable
+      postgresVersion: 1700
+      maxOpenConns: 3
+      maxIdleConns: 1
+      connMaxLifetime: 600
+    secureJsonData:
+      password: $METRICS_DB_PASSWORD
+
+  - name: Prometheus
+    uid: riskcopilot-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 5s

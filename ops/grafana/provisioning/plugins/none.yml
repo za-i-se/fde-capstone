@@ -1,0 +1,3 @@
+# Nothing: plugins are not installed. The folder exists so that Grafana does not report it missing.
+# 何もない: プラグインは入れない。フォルダーは、Grafana が「ない」と報告しないために置いてある。
+apiVersion: 1

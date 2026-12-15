@@ -1,4 +1,4 @@
-.PHONY: setup lint test simulate-outcomes monitor prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test simulate-outcomes monitor dashboards prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -116,8 +116,11 @@ drill-release: migrate ## The bad-release drill with two releases the pipeline b
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait
 
-monitor: migrate stream ## Start Prometheus at http://127.0.0.1:9090; it collects the numbers the API (port 9101), the worker (9102) and the broker give out about themselves / Prometheus を http://127.0.0.1:9090 で起動する。API（ポート 9101）、worker（9102）、ブローカーが自分について出す数字を集める
-	docker compose --profile monitoring up -d prometheus --wait
+monitor: migrate stream ## Start Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3000, user admin, password GRAFANA_ADMIN_PASSWORD in .env) with the Risk and Operations dashboards / Prometheus（http://127.0.0.1:9090）と Grafana（http://127.0.0.1:3000。ユーザーは admin、パスワードは .env の GRAFANA_ADMIN_PASSWORD）を起動する。Risk と Operations のダッシュボードが入っている
+	docker compose --profile monitoring up -d prometheus grafana --wait
+
+dashboards: ## Write the Grafana dashboards (ops/grafana/dashboards) from scripts/build_dashboards.py; Grafana picks them up within 30 seconds / Grafana のダッシュボード（ops/grafana/dashboards）を scripts/build_dashboards.py から書き出す。Grafana は 30 秒以内に読み直す
+	uv run python scripts/build_dashboards.py
 
 up: ## Build and start the local stack, and wait until every service is healthy / ローカルの環境をビルドして起動し、全サービスが正常になるまで待つ
 	docker compose up -d --build --wait
