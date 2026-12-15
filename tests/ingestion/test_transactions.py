@@ -485,3 +485,63 @@ def test_whole_path_on_the_real_broker_stores_and_scores_once(connection, databa
     assert rows == (total, total, total)
     assert len(on_stream) == total
     assert [value for value in canaries if value in text] == []
+
+
+def test_terminated_worker_leaves_its_group_so_that_the_next_one_reads_at_once(
+    connection, database, bootstrap
+):
+    """The real worker, started as in production and ended with SIGTERM, hands its partition over at once.
+
+    Found in the bad-release drill: a worker that died without leaving its group kept the
+    partition for 45 seconds, and the worker of the release rolled back to scored nothing until then.
+
+    本番と同じように起動した本物のワーカーを SIGTERM で終わらせると、partition はすぐに次へ渡る。
+
+    悪いリリースの訓練で見つけた: グループを抜けずに死んだワーカーは、partition を 45 秒握り続け、
+    戻した先のリリースのワーカーは、そのあいだ何も採点できなかった。
+    """
+    import os
+    import signal
+    import uuid
+
+    from psycopg.conninfo import conninfo_to_dict
+
+    from riskcopilot.stream.kafka import KafkaConsumer, KafkaProducer
+
+    app = conninfo_to_dict(database["app"])
+    topic = f"test-{uuid.uuid4().hex[:8]}.transactions"
+    environment = os.environ | {
+        "POSTGRES_DB": app["dbname"],
+        "APP_DB_USER": app["user"],
+        "APP_DB_PASSWORD": app["password"],
+        "TRANSACTIONS_TOPIC": topic,
+        "RELEASE_MANIFEST": "",
+    }
+    worker = subprocess.Popen(  # noqa: S603 - this interpreter, this project's worker
+        [sys.executable, "-m", "riskcopilot.worker"], env=environment, stderr=subprocess.PIPE, text=True
+    )
+    try:
+        producer = KafkaProducer(bootstrap)
+        producer.publish(topic, "k", b"not an event")
+        producer.flush()
+        deadline = time.monotonic() + 60
+        set_aside = KafkaConsumer(bootstrap, f"{topic}.dead-letters", f"reader-{uuid.uuid4().hex[:6]}")
+        while set_aside.poll(1) is None:
+            assert worker.poll() is None and time.monotonic() < deadline, "the worker did not read in time"
+        set_aside.close()
+
+        worker.send_signal(signal.SIGTERM)
+        assert worker.wait(20) == 0
+        producer.publish(topic, "k", b"for the next worker")
+        producer.flush()
+        following = KafkaConsumer(bootstrap, topic, GROUP)
+        began = time.monotonic()
+        handed_over = following.poll(20)
+        waited = time.monotonic() - began
+        following.close()
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+
+    assert handed_over is not None and handed_over.value == b"for the next worker"
+    assert waited < 20

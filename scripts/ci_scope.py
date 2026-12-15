@@ -49,7 +49,7 @@ DOCUMENTS = "documents"
 # then a change in it runs everything, which is the safe side.
 # ゲートを動かさずに変えてよいもの。文書の新しいフォルダは、ここに手で足す。足すまでは、その中の変更は
 # すべてを動かす（安全な側）。
-DOCUMENT_FOLDERS = ("docs/adr/", "docs/plan/", "docs/vuln/")
+DOCUMENT_FOLDERS = ("docs/adr/", "docs/plan/", "docs/postmortems/", "docs/vuln/")
 DOCUMENT_FILES = frozenset({"README.md", "docs/requirements.md", "docs/requirements.ja.md"})
 
 # How far back the last release is looked for, and how long a command may take.

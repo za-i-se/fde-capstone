@@ -8,8 +8,9 @@ names each of these parts, so that three questions have an answer:
     is it what was tested?  CI builds the manifest of a commit after every gate has passed;
                             a process started with RELEASE_MANIFEST compares itself with it and
                             does not start when they differ
-    what do we go back to?  rolling back is starting the previous manifest's image; the scores
-                            already carry the model version, so what a bad release scored is found
+    what do we go back to?  rolling back is starting the previous manifest's image; every score
+                            names the model and the rules that made it, so what a bad release
+                            scored is found and computed again (ADR 0029)
 
 リリースの一覧（manifest）: システムの振る舞いを決めるものすべてを、版とハッシュで表す。
 
@@ -21,8 +22,9 @@ names each of these parts, so that three questions have an answer:
     テストしたものと同じか    CI は、すべてのゲートを通った commit について一覧を作る。
                               RELEASE_MANIFEST を付けて起動したプロセスは、自分を一覧と比べ、
                               違っていれば起動しない
-    どこへ戻すか              戻すとは、前の一覧のイメージで起動し直すこと。スコアにはモデルの版が
-                              入っているので、悪いリリースが採点したものを特定できる
+    どこへ戻すか              戻すとは、前の一覧のイメージで起動し直すこと。スコアには、採点した
+                              モデルとルールの名前が入っているので、悪いリリースが採点したものを
+                              特定し、計算し直せる（ADR 0029）
 """
 
 import hashlib

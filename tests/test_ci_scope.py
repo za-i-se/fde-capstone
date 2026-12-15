@@ -30,6 +30,7 @@ def test_change_of_listed_documents_only_needs_the_document_checks():
         "docs/adr/0027-what-the-pipeline-runs.md",
         "docs/plan/p1-design.ja.md",
         "docs/vuln/playbook.ja.md",
+        "docs/postmortems/2026-12-15-a-drill.md",
         "README.md",
         "docs/requirements.md",
         "docs/requirements.ja.md",

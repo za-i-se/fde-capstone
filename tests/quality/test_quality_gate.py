@@ -27,19 +27,25 @@ The thresholds are in `riskcopilot.release.gates`.
 
 import csv
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from datagen.sale_day import sale_day
 from riskcopilot.config import Settings
 from riskcopilot.copilot import chat
 from riskcopilot.disputes.drafting import DRAFTED, INSUFFICIENT, draft_representment
 from riskcopilot.llm.fake import FakeLlm
 from riskcopilot.llm.gateway import LlmGateway
+from riskcopilot.models import TransactionEvent
 from riskcopilot.release import gates
 from riskcopilot.release.manifest import components
 from riskcopilot.retrieval.indexer import sync_chunks
 from riskcopilot.retrieval.search import Retriever
+from riskcopilot.scoring.history import rebuild_state, stored_transactions
+from riskcopilot.scoring.model import LinearModel
+from riskcopilot.scoring.scorer import Scorer
 from training.evidence_completeness import evaluate as evidence_report
 from training.fraud_model import read_labels
 from training.ring_detection import evaluate as ring_report
@@ -89,6 +95,36 @@ def test_alerts_catch_enough_of_the_fraud_and_are_not_mostly_noise(measured):
     assert measured["fraud"] > 100 and measured["transactions"] > 1000
     assert measured["recall"] >= gates.RECALL_MIN, measured
     assert measured["precision"] >= gates.PRECISION_MIN, measured
+
+
+def test_good_customers_buying_twice_on_a_sale_day_are_not_alerted(loaded, out):
+    """The shipped model and rules, with the dataset as history, on a sale day made of good purchases only.
+
+    400 good customers buy the same-priced item twice within the hour. None of it is fraud, so
+    every alert here is a false one. Found in the bad-release drill (docs/postmortems): a rule
+    widened to an hour kept recall and precision above their limits and alerted on half of these.
+
+    出荷するモデルとルールを、データセットを履歴として、正常な購入だけでできたセール日に当てる。
+
+    正常な顧客 400 人が、同じ値段の商品を1時間のうちに2回買う。どれも不正ではないので、ここで出るアラートは
+    すべて誤検知である。悪いリリースの訓練で見つけた（docs/postmortems）: 1時間に広げたルールは、recall と
+    precision を下限より上に保ったまま、この購入の半分をアラートにした。
+    """
+    labels = read_labels(out / "labels" / "transactions_labels.csv")
+    fraud = {txn_id for txn_id, label in labels.items() if label["gt_fraud"] == "1"}
+    history = [event.model_dump(mode="json") for event in stored_transactions(loaded)]
+    start = datetime.fromisoformat(max(event["occurred_at"] for event in history)) + timedelta(hours=6)
+    state, _ = rebuild_state(loaded)
+    loaded.rollback()
+    scorer = Scorer(LinearModel.load(), state)
+    purchases = [TransactionEvent.model_validate(event) for event in sale_day(history, fraud, start)]
+    alerted = 0
+    for purchase in purchases:
+        alerted += scorer.score(purchase).band != "none"
+        scorer.observe(purchase)
+
+    assert len(purchases) == 800
+    assert alerted / len(purchases) <= gates.SALE_DAY_ALERTS_MAX, f"{alerted} of {len(purchases)} alerted"
 
 
 def test_planted_rings_are_found_and_none_is_invented(measured):

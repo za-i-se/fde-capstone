@@ -42,6 +42,7 @@ dead-letter のトピックに出して、数える。
 
 import argparse
 import logging
+import signal
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -285,6 +286,23 @@ def _commit(
         consumer.commit(last)
 
 
+def stop_cleanly(signal_number: int, frame: object) -> None:
+    """Turn a request to terminate into an ordinary exit, so that the worker's clean-up runs.
+
+    A worker that is terminated without this dies with its consumer still a member of the group.
+    The broker then waits for it (45 seconds, measured in the bad-release drill) before it hands
+    the partition to the next worker, and nothing is scored in that time. With an ordinary exit
+    the consumer is closed, leaves the group, and the next worker reads at once.
+
+    終了の要求を、ふつうの終了に変える。ワーカーの後片づけが動くようにするため。
+
+    これなしで終了させられたワーカーは、consumer がグループの一員のまま死ぬ。ブローカーは、それを待ってから
+    （45 秒。悪いリリースの訓練で測った）次のワーカーに partition を渡すので、そのあいだは何も採点されない。
+    ふつうに終了すれば、consumer は閉じられてグループを抜け、次のワーカーがすぐに読める。
+    """
+    raise SystemExit(0)
+
+
 def main() -> None:
     """Command-line entry point: connect as the application role and run the worker on the broker.
 
@@ -297,6 +315,7 @@ def main() -> None:
     args = parser.parse_args()
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    signal.signal(signal.SIGTERM, stop_cleanly)
     settings = get_settings()
     # A worker that is not the release it was deployed as does not score anything.
     # 配布されたリリースと違うワーカーは、何も採点しない。

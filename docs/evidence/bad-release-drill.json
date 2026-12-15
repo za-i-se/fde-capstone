@@ -1,0 +1,185 @@
+{
+  "drilled_at": "2026-12-15T02:33:13+00:00",
+  "good_release": {
+    "commit": "a8fc0b05e2ada88aab4c590161f57b85b40f4d46",
+    "rules": "rules-064a0cdd",
+    "gates": {
+      "functional": "https://github.com/za-i-se/fde-capstone/actions/runs/49445042817",
+      "security": "https://github.com/za-i-se/fde-capstone/actions/runs/49445042817",
+      "quality": "https://github.com/za-i-se/fde-capstone/actions/runs/49445042817"
+    },
+    "said_at_start": [
+      "release a8fc0b05e2ada88aab4c590161f57b85b40f4d46",
+      "model lr-20261126-40f5eb37; history rebuilt from 0 stored transactions"
+    ]
+  },
+  "bad_release": {
+    "commit": "786dc6fdc527eafad327652a697765367660de1f",
+    "rules": "rules-ce406e65",
+    "gates": {
+      "functional": "https://github.com/za-i-se/fde-capstone/actions/runs/49445496469",
+      "security": "https://github.com/za-i-se/fde-capstone/actions/runs/49445496469",
+      "quality": "https://github.com/za-i-se/fde-capstone/actions/runs/49445496469"
+    },
+    "said_at_start": [
+      "release 786dc6fdc527eafad327652a697765367660de1f",
+      "model lr-20261126-40f5eb37; history rebuilt from 6800 stored transactions"
+    ]
+  },
+  "manifests_from": "the pipeline's release artifacts",
+  "traffic": {
+    "ordinary_days": 6000,
+    "sale_day": 2000,
+    "of_them_sale_purchases_by_good_customers": 800,
+    "fraud_in_all": 716
+  },
+  "health_before": {
+    "healthy": true,
+    "reason": "only one release has scored",
+    "now": {
+      "model_version": "lr-20261126-40f5eb37",
+      "rules_version": "rules-064a0cdd",
+      "scored": 2000,
+      "alerts": 352,
+      "high": 136,
+      "share": 0.176,
+      "first_at": "2026-12-15T02:33:46.326495+00:00",
+      "last_at": "2026-12-15T02:33:48.821004+00:00"
+    },
+    "before": null
+  },
+  "bad_code_with_the_good_manifest": "refused to start: riskcopilot.release.manifest.ReleaseMismatch: This process does not match its release manifest: rules: the manifest says 'rules-064a0cdd', this code has 'rules-ce406e65'.",
+  "detection": {
+    "seconds_after_the_deployment": 6.2,
+    "health": {
+      "healthy": false,
+      "reason": "the newest release raises alerts on 35.8% of its transactions, the release before on 17.6%: 2 times or more",
+      "now": {
+        "model_version": "lr-20261126-40f5eb37",
+        "rules_version": "rules-ce406e65",
+        "scored": 310,
+        "alerts": 111,
+        "high": 81,
+        "share": 0.3581,
+        "first_at": "2026-12-15T02:33:50.360756+00:00",
+        "last_at": "2026-12-15T02:33:56.038897+00:00"
+      },
+      "before": {
+        "model_version": "lr-20261126-40f5eb37",
+        "rules_version": "rules-064a0cdd",
+        "scored": 2000,
+        "alerts": 352,
+        "high": 136,
+        "share": 0.176,
+        "first_at": "2026-12-15T02:33:46.326495+00:00",
+        "last_at": "2026-12-15T02:33:48.821004+00:00"
+      }
+    }
+  },
+  "rollback": {
+    "seconds_until_the_good_release_had_started": 0.3,
+    "said_at_start": [
+      "release a8fc0b05e2ada88aab4c590161f57b85b40f4d46",
+      "model lr-20261126-40f5eb37; history rebuilt from 7112 stored transactions"
+    ],
+    "seconds_until_the_good_release_scored_again": 0.4
+  },
+  "affected": {
+    "by_release": [
+      {
+        "model_version": "lr-20261126-40f5eb37",
+        "rules_version": "rules-064a0cdd",
+        "transactions": 7688,
+        "alerts": 1346,
+        "high": 368
+      },
+      {
+        "model_version": "lr-20261126-40f5eb37",
+        "rules_version": "rules-ce406e65",
+        "transactions": 312,
+        "alerts": 112,
+        "high": 81
+      }
+    ],
+    "cases_with_an_alert_of_the_bad_release": 110,
+    "of_them_opened_by_it_alone": 46
+  },
+  "before_the_repair": {
+    "scores": {
+      "rows": 8000,
+      "equal": false
+    },
+    "alerts": {
+      "rows": 1458,
+      "equal": false
+    },
+    "cases": {
+      "rows": 739,
+      "equal": false
+    },
+    "rings": {
+      "rows": 5,
+      "equal": true
+    },
+    "alerts_on_sale_purchases": 78,
+    "alerts_on_fraud": 587,
+    "everything_equal": false
+  },
+  "repair": {
+    "transactions": 312,
+    "alerts_removed": 112,
+    "alerts_now": 34,
+    "cases_touched": 110,
+    "cases_removed": 39,
+    "model_version": "lr-20261126-40f5eb37",
+    "rules_version": "rules-064a0cdd",
+    "seconds": 0.5
+  },
+  "after_the_repair": {
+    "scores": {
+      "rows": 8000,
+      "equal": true
+    },
+    "alerts": {
+      "rows": 1380,
+      "equal": true
+    },
+    "cases": {
+      "rows": 700,
+      "equal": true
+    },
+    "rings": {
+      "rows": 5,
+      "equal": true
+    },
+    "alerts_on_sale_purchases": 0,
+    "alerts_on_fraud": 587,
+    "everything_equal": true,
+    "seconds": 0.1
+  },
+  "health_after": {
+    "healthy": true,
+    "reason": "only one release has scored",
+    "now": {
+      "model_version": "lr-20261126-40f5eb37",
+      "rules_version": "rules-064a0cdd",
+      "scored": 2000,
+      "alerts": 294,
+      "high": 28,
+      "share": 0.147,
+      "first_at": "2026-12-15T02:33:47.835858+00:00",
+      "last_at": "2026-12-15T02:34:12.345365+00:00"
+    },
+    "before": null
+  },
+  "times": {
+    "detection_seconds": 6.2,
+    "rollback_seconds": 0.4,
+    "repair_seconds": 0.5,
+    "verification_seconds": 0.1,
+    "from_detection_to_verified_seconds": 16.6,
+    "of_which_waiting_for_the_rest_of_the_sale_traffic": 15.4,
+    "limit_seconds": 900,
+    "within_the_limit": true
+  }
+}
