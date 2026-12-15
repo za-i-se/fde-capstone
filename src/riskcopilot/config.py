@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     # イベントストリーム（手元では Redpanda）: Kafka のプロトコルを話すブローカーの "ホスト:ポート"。
     # わざと数字のアドレスにしてある。"localhost" だと、何も待ち受けていない IPv6 が先に試される。
     kafka_bootstrap: str = "127.0.0.1:19092"
+    # The topic the scoring worker reads; its dead letters go to the same name with ".dead-letters".
+    # A drill gives the worker a topic of its own this way, through the worker's real entry point.
+    # 採点ワーカーが読むトピック。dead-letter は、同じ名前に ".dead-letters" を付けたトピックへ送る。
+    # 訓練では、これでワーカーに専用のトピックを与える。ワーカーの本物の入口をそのまま使える。
+    transactions_topic: str = "transactions.v1"
 
     # Search. The vector database (Qdrant) holds vectors and IDs; the embedding model runs on this
     # machine and its file is kept in `embedding_cache_dir` (downloaded once, 66 MB).

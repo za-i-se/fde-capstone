@@ -2,6 +2,7 @@
 
     uv run python -m riskcopilot.scoring.rescore
     uv run python -m riskcopilot.scoring.rescore --report docs/evidence/scoring-latency.json
+    uv run python -m riskcopilot.scoring.rescore --scored-by lr-20261126-40f5eb37 rules-3f9a1c2b
 
 Scores depend on the model file and on the rules. After either changes, this command deletes all
 scores and alerts and computes them anew, passing the stored transactions through the scorer in
@@ -29,7 +30,7 @@ from riskcopilot.correlation.store import correlate
 from riskcopilot.db.connection import owner_conninfo
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.scoring.features import FeatureState
-from riskcopilot.scoring.history import load_declines, save_score, stored_transactions
+from riskcopilot.scoring.history import load_declines, running_rules, save_score, stored_transactions
 from riskcopilot.scoring.model import LinearModel
 from riskcopilot.scoring.scorer import Scorer
 
@@ -93,6 +94,93 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
     }
 
 
+def rescore_release(
+    connection: psycopg.Connection, model: LinearModel, model_version: str, rules: str
+) -> dict:
+    """Compute again only what one release scored, with `model` and the rules of this process.
+
+    For after a bad release was rolled back. The scores of that release are found by the model
+    and rules they name. Their alerts go with them. Then every stored transaction passes the
+    scorer in time order, as in `rescore`, but only the ones that lost their score get a new one:
+    the others only add to the history, which they did before as well, so their scores stand.
+
+    Cases follow their alerts. A case that got or lost an alert has its count, highest score and
+    times worked out again from the alerts it holds now. A case left without any alert is
+    removed unless a person has worked on it, the same rule as in `rescore`.
+
+    Out: {"transactions", "alerts_removed", "alerts_now", "cases_touched", "cases_removed",
+    "model_version", "rules_version"}; the last two are those of the new scores.
+
+    あるリリースが採点したものだけを、`model` と、このプロセスのルールで計算し直す。
+
+    悪いリリースを戻したあとに使う。そのリリースのスコアは、スコアに入っているモデルとルールの名前で探す。
+    そのアラートも一緒に消す。そのあと、保存されているすべての取引を、`rescore` と同じく時刻の順に採点の部品に
+    通す。ただし、新しいスコアを付けるのは、スコアを失った取引だけ: ほかの取引は履歴に加わるだけで、
+    これは前と同じ。だから、ほかの取引のスコアは変わらない。
+
+    ケースは、アラートに従う。アラートが増えたか減ったケースは、件数・最高スコア・時刻を、いま持っている
+    アラートから求め直す。アラートが1件もなくなったケースは消す。ただし、人が作業したケースは残す
+    （`rescore` と同じ決まり）。
+
+    出力: 上の辞書。最後の2つは、新しいスコアのもの。
+    """
+    affected = {
+        row[0]
+        for row in connection.execute(
+            "SELECT txn_id FROM scores WHERE model_version = %s AND rules_version IS NOT DISTINCT FROM %s",
+            (model_version, rules),
+        )
+    }
+    ids = list(affected)
+    touched = {
+        row[0]
+        for row in connection.execute("SELECT DISTINCT case_id FROM alerts WHERE txn_id = ANY(%s)", (ids,))
+    }
+    removed = connection.execute("DELETE FROM alerts WHERE txn_id = ANY(%s)", (ids,)).rowcount
+    connection.execute("DELETE FROM scores WHERE txn_id = ANY(%s)", (ids,))
+    scorer = Scorer(model, FeatureState(load_declines(connection)))
+    alerts_now = 0
+    for event in stored_transactions(connection):
+        if event.txn_id in affected:
+            case_id = save_score(connection, event, scorer.score(event))
+            if case_id is not None:
+                touched.add(case_id)
+                alerts_now += 1
+        scorer.observe(event)
+    cases = list(touched)
+    connection.execute(
+        "UPDATE cases c SET alerts = coalesce(held.alerts, 0), max_score = coalesce(held.max_score, 0), "
+        "opened_at = coalesce(held.first_at, c.opened_at), "
+        "last_alert_at = coalesce(held.last_at, c.last_alert_at) "
+        "FROM (SELECT wanted.case_id, a.alerts, a.max_score, a.first_at, a.last_at "
+        "      FROM unnest(%s::bigint[]) AS wanted(case_id) "
+        "      LEFT JOIN (SELECT case_id, count(*) AS alerts, max(score) AS max_score, "
+        "                        min(raised_at) AS first_at, max(raised_at) AS last_at "
+        "                 FROM alerts GROUP BY case_id) a USING (case_id)) held "
+        "WHERE c.case_id = held.case_id AND c.status = 'open'",
+        (cases,),
+    )
+    cases_removed = connection.execute(
+        "DELETE FROM cases c WHERE c.case_id = ANY(%s) AND c.status = 'open' AND c.alerts = 0 "
+        "AND c.assigned_to IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM case_notes n WHERE n.case_id = c.case_id) "
+        "AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.case_id = c.case_id) "
+        "AND NOT EXISTS (SELECT 1 FROM case_events e WHERE e.case_id = c.case_id)",
+        (cases,),
+    ).rowcount
+    correlate(connection)
+    connection.commit()
+    return {
+        "transactions": len(affected),
+        "alerts_removed": removed,
+        "alerts_now": alerts_now,
+        "cases_touched": len(cases),
+        "cases_removed": cases_removed,
+        "model_version": model.version,
+        "rules_version": running_rules(),
+    }
+
+
 def main() -> None:
     """Command-line entry point: rescore with the packaged model file and report.
 
@@ -100,11 +188,20 @@ def main() -> None:
     """
     parser = argparse.ArgumentParser(description="Score every stored transaction again.")
     parser.add_argument("--report", type=Path, help="write the counts and latency to this JSON file")
+    parser.add_argument(
+        "--scored-by",
+        nargs=2,
+        metavar=("MODEL_VERSION", "RULES_VERSION"),
+        help="compute again only what the release with this model and these rules scored",
+    )
     args = parser.parse_args()
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     with psycopg.connect(owner_conninfo(get_settings())) as connection:
-        result = rescore(connection, LinearModel.load())
+        if args.scored_by:
+            result = rescore_release(connection, LinearModel.load(), *args.scored_by)
+        else:
+            result = rescore(connection, LinearModel.load())
     logger.info("%s", json.dumps(result))
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

@@ -13,7 +13,7 @@ from riskcopilot.ingestion.runner import SOURCES, ingest_source
 from riskcopilot.protection import Tokenizer
 from riskcopilot.scoring.history import rebuild_state
 from riskcopilot.scoring.model import LinearModel
-from riskcopilot.scoring.rescore import rescore
+from riskcopilot.scoring.rescore import rescore, rescore_release
 from riskcopilot.scoring.scorer import Scorer
 from riskcopilot.stream import TRANSACTIONS_TOPIC
 from riskcopilot.stream.memory import InMemoryBroker
@@ -250,3 +250,115 @@ def test_family_tokens_reach_the_stored_transactions(connection, database, broke
     assert row[3] > 0.9 * row[0]
     assert prefixes == [("DVF_", "EMS_", "PHB_")]
     assert [value for value in canaries if value in stored] == []
+
+
+def everything_scored(connection) -> dict:
+    """The scores, the alerts and the cases, each in a fixed order, without the IDs the database gives.
+
+    スコア、アラート、ケースを、それぞれ決まった順番で返す。データベースが振る ID は含めない。
+    """
+    return {
+        "scores": connection.execute(
+            "SELECT txn_id, band, round(score::numeric, 6), reason_codes, model_version, rules_version "
+            "FROM scores ORDER BY txn_id"
+        ).fetchall(),
+        "alerts": connection.execute(
+            "SELECT a.txn_id, a.band, c.customer_ref FROM alerts a JOIN cases c USING (case_id) "
+            "ORDER BY a.txn_id"
+        ).fetchall(),
+        "cases": connection.execute(
+            "SELECT customer_ref, status, alerts, round(max_score::numeric, 6), opened_at, last_alert_at "
+            "FROM cases ORDER BY customer_ref"
+        ).fetchall(),
+    }
+
+
+def a_bad_release_scores(connection) -> tuple[int, int]:
+    """Make the newest 1,500 scores those of another rules version that raised an alert on every third.
+
+    Out: how many false alerts it raised and how many of them opened a case of their own.
+
+    新しいほうから 1,500 件のスコアを、別のルールの版が採点したものに変える。その版は、3件に1件を
+    アラートにした。
+
+    出力: 出した誤ったアラートの数と、そのうち新しくケースを開いた数。
+    """
+    newest = connection.execute(
+        "SELECT s.txn_id, s.band, t.customer_ref, t.occurred_at "
+        "FROM scores s JOIN transactions t USING (txn_id) "
+        "ORDER BY t.occurred_at DESC, t.txn_id DESC LIMIT 1500"
+    ).fetchall()
+    connection.execute(
+        "UPDATE scores SET rules_version = 'rules-bad' WHERE txn_id = ANY(%s)", ([row[0] for row in newest],)
+    )
+    cases_before = connection.execute("SELECT count(*) FROM cases").fetchone()[0]
+    quiet = [row for row in newest if row[1] == "none"][::3]
+    for txn_id, _, customer_ref, occurred_at in quiet:
+        connection.execute(
+            "UPDATE scores SET band = 'high', score = 0.95, reason_codes = '{R_REPEAT_AMOUNT}' "
+            "WHERE txn_id = %s",
+            (txn_id,),
+        )
+        case_id = add_alert_to_case(connection, customer_ref, occurred_at, 0.95)
+        connection.execute(
+            "INSERT INTO alerts (txn_id, score, band, reason_codes, raised_at, case_id) "
+            "VALUES (%s, 0.95, 'high', '{R_REPEAT_AMOUNT}', %s, %s)",
+            (txn_id, occurred_at, case_id),
+        )
+    return len(quiet), connection.execute("SELECT count(*) FROM cases").fetchone()[0] - cases_before
+
+
+def test_what_one_release_scored_is_computed_again_and_everything_else_is_left_as_it_was(
+    connection, database, broker
+):
+    """After a bad release, the scores, alerts and cases are again those the good release gives.
+
+    The bad release's false alerts are gone, the cases they alone opened are gone, and the cases
+    that were there before have their old counts and times: the table equals the one from before.
+
+    悪いリリースのあと、スコア・アラート・ケースが、正常なリリースが出すものに戻る。
+
+    悪いリリースの誤ったアラートは消え、それだけで開いたケースも消え、前からあったケースは、件数も時刻も元に戻る:
+    表は、悪いリリースの前と同じになる。
+    """
+    work(database, broker)
+    good = everything_scored(connection)
+    model = LinearModel.load()
+    false_alerts, new_cases = a_bad_release_scores(connection)
+    assert false_alerts > 300 and new_cases > 100 and everything_scored(connection) != good
+
+    report = rescore_release(connection, model, model.version, "rules-bad")
+
+    assert everything_scored(connection) == good
+    assert report["transactions"] == 1500 and report["alerts_removed"] >= false_alerts
+    assert report["cases_removed"] == new_cases
+    assert connection.execute("SELECT count(*) FROM scores WHERE rules_version = 'rules-bad'").fetchone() == (
+        0,
+    )
+
+
+def test_case_of_a_false_alert_stays_when_a_person_has_worked_on_it(connection, database, broker):
+    """A case that only the bad release's alert opened is kept, without alerts, once it has an assignee.
+
+    悪いリリースのアラートだけで開いたケースでも、担当者が付いていれば、アラート 0 件のまま残す。
+    """
+    work(database, broker)
+    model = LinearModel.load()
+    customers_before = {row[0] for row in connection.execute("SELECT customer_ref FROM cases")}
+    a_bad_release_scores(connection)
+    worked_on = connection.execute(
+        "SELECT case_id FROM cases WHERE NOT customer_ref = ANY(%s) ORDER BY case_id LIMIT 1",
+        (list(customers_before),),
+    ).fetchone()[0]
+    connection.execute("INSERT INTO users (user_id, display_name) VALUES ('u-analyst-1', 'Analyst 1')")
+    connection.execute("UPDATE cases SET assigned_to = 'u-analyst-1' WHERE case_id = %s", (worked_on,))
+
+    rescore_release(connection, model, model.version, "rules-bad")
+
+    kept = connection.execute(
+        "SELECT alerts, assigned_to FROM cases WHERE case_id = %s", (worked_on,)
+    ).fetchone()
+    assert kept == (0, "u-analyst-1")
+    assert {row[0] for row in connection.execute("SELECT customer_ref FROM cases WHERE alerts > 0")} <= (
+        customers_before
+    )

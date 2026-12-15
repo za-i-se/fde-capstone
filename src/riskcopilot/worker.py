@@ -60,7 +60,7 @@ from riskcopilot.release.manifest import check_at_startup
 from riskcopilot.scoring.history import rebuild_state, save_score
 from riskcopilot.scoring.model import LinearModel
 from riskcopilot.scoring.scorer import Scorer
-from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, TRANSACTIONS_TOPIC, Consumer, Message, Producer
+from riskcopilot.stream import TRANSACTIONS_DEAD_LETTERS, Consumer, Message, Producer
 
 GROUP = "scoring-worker"
 # The longest a handled transaction waits for its commit while others keep arriving. Measured in
@@ -99,6 +99,7 @@ def run(
     correlate_every: float = 30.0,
     on_commit: Callable[[list[Message]], object] | None = None,
     max_wait: float | None = MAX_WAIT,
+    dead_letter_topic: str = TRANSACTIONS_DEAD_LETTERS,
 ) -> WorkerReport:
     """Consume transaction events, score them and store them until stopped or idle.
 
@@ -197,7 +198,7 @@ def run(
                 if score and outcome == "inserted":
                     case_id = save_score(connection, event, score)
         except (ValidationError, psycopg.DataError, psycopg.IntegrityError):
-            dead_letters.publish(TRANSACTIONS_DEAD_LETTERS, message.key, message.value)
+            dead_letters.publish(dead_letter_topic, message.key, message.value)
             report.dead_letters += 1
         else:
             if outcome == "inserted":
@@ -303,8 +304,9 @@ def main() -> None:
     if released:
         logger.info("release %s", released.get("commit", "unknown"))
     tracing.configure(settings, "worker")
-    ensure_topics(settings.kafka_bootstrap, [TRANSACTIONS_TOPIC, TRANSACTIONS_DEAD_LETTERS])
-    consumer = KafkaConsumer(settings.kafka_bootstrap, TRANSACTIONS_TOPIC, GROUP)
+    topic, set_aside = settings.transactions_topic, f"{settings.transactions_topic}.dead-letters"
+    ensure_topics(settings.kafka_bootstrap, [topic, set_aside])
+    consumer = KafkaConsumer(settings.kafka_bootstrap, topic, GROUP)
     try:
         with psycopg.connect(app_conninfo(settings)) as connection:
             # Rebuild the feature history from what is already stored, so that a restart does not
@@ -321,6 +323,7 @@ def main() -> None:
                 args.until_idle,
                 scorer=Scorer(model, state),
                 after_alerts=correlate,
+                dead_letter_topic=set_aside,
             )
     finally:
         consumer.close()

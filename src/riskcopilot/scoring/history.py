@@ -13,6 +13,7 @@ stopped, so a transaction gets the same score whether or not there was a restart
 なくても、同じスコアになる。
 """
 
+import functools
 from collections.abc import Iterator
 
 import psycopg
@@ -21,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 from riskcopilot.correlation.cases import add_alert_to_case
 from riskcopilot.models import TransactionEvent
+from riskcopilot.release.manifest import rules_version
 from riskcopilot.scoring.features import DeclineHistory, FeatureState
 from riskcopilot.scoring.scorer import Score
 
@@ -69,21 +71,39 @@ def rebuild_state(connection: psycopg.Connection) -> tuple[FeatureState, int]:
     return state, seen
 
 
-def save_score(connection: psycopg.Connection, event: TransactionEvent, score: Score) -> int | None:
+@functools.cache
+def running_rules() -> str:
+    """The name of the rules this process scores with (see `rules_version`), worked out once.
+
+    このプロセスが採点に使うルールの名前（`rules_version` を参照）。1回だけ求める。
+    """
+    return rules_version()
+
+
+def save_score(
+    connection: psycopg.Connection, event: TransactionEvent, score: Score, rules: str | None = None
+) -> int | None:
     """Store the score of a transaction and, if its band is not "none", an alert in the customer's case.
+
+    The row says which model and which rules made the score (`rules`: this process's own rules
+    unless given), so that what one release scored can be found later.
 
     The caller runs this in the same database transaction as the transaction row itself.
     Out: the ID of the case the alert went into, or None when there was no alert.
 
     取引のスコアを保存する。区分が "none" でなければ、アラートも保存し、その顧客のケースに入れる。
 
+    行には、どのモデルとどのルールで採点したかを入れる（`rules`: 渡さなければ、このプロセス自身のルール）。
+    あとで、あるリリースが採点したものを探せるようにするため。
+
     呼び出し側は、これを、取引の行そのものと同じデータベースのトランザクションの中で実行する。
     出力: アラートが入ったケースの ID。アラートがなければ None。
     """
     codes = list(score.reason_codes)
     connection.execute(
-        "INSERT INTO scores (txn_id, score, band, reason_codes, model_score, model_version, features) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        "INSERT INTO scores "
+        "(txn_id, score, band, reason_codes, model_score, model_version, rules_version, features) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
         (
             event.txn_id,
             score.score,
@@ -91,6 +111,7 @@ def save_score(connection: psycopg.Connection, event: TransactionEvent, score: S
             codes,
             score.model_score,
             score.model_version,
+            rules or running_rules(),
             Jsonb(score.features),
         ),
     )
