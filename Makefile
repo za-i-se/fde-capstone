@@ -1,4 +1,4 @@
-.PHONY: setup lint test prepush load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -17,6 +17,21 @@ lint: ## Static checks (style, likely bugs, security rules) / 静的検査（書
 
 test: lint ## Lint, then run the test suite / lint のあと、テストを実行する
 	uv run pytest
+
+test-report: ## Run the tests of each gate and write docs/evidence/test-report.md (about nine minutes) / ゲートごとにテストを実行し、docs/evidence/test-report.md を書く（約9分）
+	uv run python -m scripts.test_report
+
+charts: ## Draw the charts of the evidence pack from the measured results (docs/images/chart-*.svg) / 証拠一式のグラフを、測った結果から描く（docs/images/chart-*.svg）
+	uv run python -m scripts.evidence_charts
+
+# The submission: every file that git tracks at the checked-out commit, and nothing else. The
+# local .env, the downloaded and generated data and the uploads are not tracked, so they stay out.
+# 提出物: チェックアウトしている commit で git が追跡しているファイルだけ。手元の .env、ダウンロードした
+# データと生成したデータ、アップロードは追跡していないので、入らない。
+package: ## Write the submission archive dist/fde-capstone.zip from what is committed / コミット済みのものから、提出用の dist/fde-capstone.zip を作る
+	mkdir -p dist
+	git archive --format=zip --prefix=fde-capstone/ -o dist/fde-capstone.zip HEAD
+	ls -lh dist/fde-capstone.zip
 
 # One command that must pass before a push; the push is chained behind it: `make prepush && git push`.
 # It reads the committed history, so commit first. A hosted run costs about 26 minutes; this costs none.

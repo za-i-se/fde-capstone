@@ -1,27 +1,66 @@
 # Payment Fraud and Dispute Operations Copilot
 
-Capstone project for the Prodapt Forward Deployed Engineer (FDE) program.
-An AI copilot prototype for payment fraud detection and chargeback dispute operations.
-
-**Status:** the dataset generator (step 1) and the protection layer (step 2) and ingestion (step 3: all six sources, including evidence PDFs and scanned images; transactions go through Redpanda and a worker) are built. The worker scores every transaction with rules and a trained model and attaches reason codes (step 4): on the last 20% of the transactions, never trained on, recall is 0.92 and precision 0.71 at the agreed alert budget. Alerts are grouped into one case per customer, and customers joined by conspicuous links are reported as fraud rings (step 5): all five planted rings are found, with no false ring; see the [build order](docs/plan/slice-plan.ja.md). Open disputes are queued by deadline, their evidence is assembled and checked for completeness by code, and a representment is drafted by a language model whose every claim is checked against its sources (step 6). Access is checked by role in one place, everything is written to an append-only audit log, and holds, refunds, blocks and representment submissions run only through an approval workflow that the database enforces (step 7). An HTTP API with login and server-side sessions is in front of all of it (step 8a), and a copilot answers the six sample questions through read-only tools, with every statement checked against what the tools returned (step 8b). An analyst console (case queue, ring graph, dispute workbench, approval queue, copilot chat) is served by the same process as one static page without a build step (step 8c). A release is a manifest of its parts that every process checks at start, and three gates (functional, security, quality) must pass before one is built (step P1a). The current state of every requirement is in the [requirements matrix](docs/requirements.md).
+Capstone project for the Prodapt Forward Deployed Engineer (FDE) program: a prototype of a copilot for a payment gateway's risk operations team. It takes in six kinds of sources, protects every sensitive value at the door, scores transactions, gathers alerts into cases and fraud rings, tracks dispute deadlines and evidence, drafts dispute responses with citations, and answers analysts' questions from the records. People propose and approve privileged actions; the system never takes one by itself.
 
 - All data in this repository is synthetic or public. No real customer data.
 - Secrets are never committed. Configuration is read from environment variables; `make setup` creates a local, git-ignored `.env`.
+- It runs on one machine with Docker Compose. What that means for every requirement of the brief is said in [docs/exceptions.md](docs/exceptions.md).
 
-## Setup
+## Where to start reading
 
-Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`. Optional: [Tesseract](https://github.com/tesseract-ocr/tesseract) to read the scanned evidence images (without it they are registered as unreadable).
+| If you want to know | Read | 日本語 |
+|---|---|---|
+| What is built, how the parts are connected, where sensitive data is in clear, what production would look like | [docs/architecture.md](docs/architecture.md) | [日本語](docs/architecture.ja.md) |
+| What is built, partly built, stubbed or designed only | [docs/scope.md](docs/scope.md) | [日本語](docs/scope.ja.md) |
+| Where the prototype does not meet a requirement, and what was not tested | [docs/exceptions.md](docs/exceptions.md) | [日本語](docs/exceptions.ja.md) |
+| What could go wrong | [docs/risks.md](docs/risks.md) | [日本語](docs/risks.ja.md) |
+| What is in this release, how to check each feature, known issues | [docs/release-notes.md](docs/release-notes.md) | [日本語](docs/release-notes.ja.md) |
+| Which measurement backs which claim | [docs/evidence-pack.md](docs/evidence-pack.md) | [日本語](docs/evidence-pack.ja.md) |
+| What it is worth | [docs/business-case.md](docs/business-case.md) | [日本語](docs/business-case.ja.md) |
+| Why each choice was made | [docs/adr/](docs/adr/README.md): 29 decision records | |
+| The state of every requirement of the brief | [docs/requirements.md](docs/requirements.md) | [日本語](docs/requirements.ja.md) |
+
+Further: the designs that were not built ([docs/production-design.md](docs/production-design.md)), the load test ([docs/load-test.md](docs/load-test.md)), the postmortem of the bad-release drill ([docs/postmortems/](docs/postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md)), the playbook for the seeded vulnerability ([docs/vuln/](docs/vuln/playbook.ja.md), Japanese), the design notes written while building ([docs/plan/](docs/plan/), Japanese), and the brief itself ([docs/brief/](docs/brief/)).
+
+## Run it
+
+Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or later, Docker with Compose, `make`. Optional: [Tesseract](https://github.com/tesseract-ocr/tesseract) to read the scanned evidence images (without it they are registered as unreadable). An `OPENAI_API_KEY` in `.env` is needed only for the copilot and for dispute letters written by the real model; everything else, and every test, runs without one.
+
+With the small dataset, which needs no download, a running system takes about five minutes:
 
 ```bash
-make setup   # install dependencies, create .env with generated secrets (two database passwords, token key, vault key)
-make migrate # start PostgreSQL and create the tables, the vault schema and the application role
-make ingest  # after `make data`: protect everything; store disputes, logs and complaints; publish transactions to Redpanda (about four minutes)
-make worker  # score and store the transactions waiting on the stream; raise alerts
-make index   # cut the documents into chunks and build the search indexes (PostgreSQL full-text and Qdrant)
-make test    # lint, then run the test suite
-make up      # build the image and start the local stack (PostgreSQL, Redpanda, Qdrant, worker, API)
-curl http://127.0.0.1:8000/health
-make down    # stop the stack
+make setup        # install dependencies; create .env with generated secrets (database passwords, token key, vault key, demo password)
+make data-small   # generate the small dataset (6,000 transactions and everything that goes with them)
+make ingest       # start PostgreSQL and Redpanda, create the tables, protect and take in every source
+make worker       # store and score the transactions waiting on the stream; raise alerts, open cases, find rings
+make index        # start Qdrant; cut the documents into chunks and build the search indexes
+uv run python -m riskcopilot.access seed-demo-users      # eleven demo users with their roles
+uv run python -m riskcopilot.access set-demo-passwords   # let them log in with DEMO_USER_PASSWORD from .env
+make console      # the API and the analyst console at http://127.0.0.1:8000
+```
+
+Log in as `u-analyst-1` (or `u-approver1-1`, `u-approver2-1`, `u-support-1`, `u-merchant-20431`, `u-compliance-1`, `u-admin-1`) with the value of `DEMO_USER_PASSWORD` in `.env`. Keep `make intake` running in a second terminal when a merchant user uploads evidence. `make down` stops the containers; the data stays in their volumes.
+
+For the full dataset (about 93,000 records) follow the four steps under [Dataset](#dataset), then run `make data` in place of `make data-small`; ingestion then takes about four minutes and the first `make index` about sixteen.
+
+### Run the tests
+
+```bash
+make test       # lint, then all tests (about nine minutes; needs the three containers, which the targets above start)
+make prepush    # the same plus the secret scan; meant to be chained: make prepush && git push
+uv run pytest -m security                       # one gate of the pipeline on its own: security
+uv run pytest -m quality                        # the quality gate: measured thresholds
+uv run pytest -m "not security and not quality" # the functional gate
+```
+
+The pipeline ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same three gates side by side on every push and builds a release only behind all three. A push that changes nothing but listed documents gets the secret scan and the requirements check only ([ADR 0027](docs/adr/0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.md)).
+
+### Run the drills and the load test again
+
+```bash
+make drills                                   # three injected failures (about five minutes; three real model calls)
+make load                                     # the load test (about 17 minutes; 20 real model calls)
+make drill-release GOOD=a8fc0b0 BAD=786dc6f   # the bad-release drill with two releases the pipeline built
 ```
 
 ## Dataset
@@ -65,11 +104,43 @@ The reason codes are a small invented set, not a real network's code table. The 
 
 Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics.* IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.
 
+## Schema: what was added to the brief's minimum
+
+The brief gives a minimum schema for transactions, disputes and privileged actions and asks that extensions be documented here. Every field of the minimum exists under the brief's name or the name shown. What was added, and why:
+
+| Record | Added | Why |
+|---|---|---|
+| Transaction | `txn_type`, `txn_kind`, `refund_of` | A refund is a transaction that points to the purchase it returns; the merchant refund analysis needs that |
+| | `upi_token`, `wallet_token`, `account_token`, `ifsc_token`, `bank_code` | One token for each kind of payment instrument, so that the same instrument is the same token in every source; the bank code stays readable for analysis |
+| | `name_token`, `email_token`, `phone_token` | The customer's details as tokens; their clear values are in the vault, encrypted |
+| | `subnet_token` beside `ip_token` | Two addresses of one network share it, which is how rings are linked without storing an address |
+| | `device_family_token`, `email_stem_token`, `phone_block_token` | Look-alike devices, e-mail addresses and phone numbers share a token ([ADR 0013](docs/adr/0013-cases-and-rings-through-conspicuous-links.md)) |
+| | `beneficiary_token`, `beneficiary_ifsc_token`, `beneficiary_bank_code` | The receiving account of a transfer: the link behind mule rings |
+| | `channel`, `ingested_at` | Whether it came by file or by stream, and when |
+| | `customer_ref` for the brief's `customer_id`; `occurred_at` for `timestamp`; `device_token`, `ip_token` for `device_id`, `ip` | The names say what the column holds: a pseudonym, a time, a token |
+| Score | A table of its own: `score`, `band`, `reason_codes`, `model_score`, `model_version`, `rules_version`, `features`, `scored_at` | The brief's `fraud_score` and `reason_codes`, plus which release made the score and from which feature values, so that a score can be explained and a bad release's scores can be found |
+| Dispute | `network`, `reason_text`, `amount`, `currency`, `payment_method`, `merchant_id` | What the network's file says about the dispute itself |
+| | `instrument_token`, `instrument_bin`, `instrument_last4`, `holder_name_token` | The card as the network names it, protected like any card |
+| | `due_at_as_received`, `responded_at`, `ingested_at` | The deadline exactly as the network wrote it (one network reports India time); when we answered |
+| | Evidence is linked from the documents (`documents.dispute_id`) in place of a list on the dispute (`evidence_refs`) | One place says which file belongs to which dispute |
+| Privileged action | `days`, `impact`, `rollback_plan` | What a proposal has to state before anyone approves it |
+| | `required_approvals`, `requires_level2`, `approval_basis`, `policy_version` | How many approvals this action needs and why, decided by the database from the policy's limits |
+| | `idempotency_key`, `execution_ref`, `acted_by`, `reverses`, `case_id` | So that a repeated request does nothing, the execution can be found, and a reversal points to what it undoes |
+| | `proposed_at`, `decided_at`, `executed_at`, `verified_at`, `reversed_at` | When each step happened |
+| New records | Alerts, cases, rings and their members and links; documents and chunks; users, roles and sessions; the audit log and security events; the vault; drafts and model calls; conversations; evidence uploads; ingestion runs and rejected records | [docs/architecture.md](docs/architecture.md), [src/riskcopilot/db/migrations/](src/riskcopilot/db/migrations/) |
+
+The ground-truth labels of the brief (`gt_fraud`, `gt_ring_id`) are never ingested: they stay in the generator's `labels/` folder and are read only by the evaluations.
+
 ## Tests and checks
 
 | Command | What it does |
 |---|---|
 | `make test` | ruff (style, likely bugs, security rules) and pytest |
+| `make prepush` | Lint, the secret scan and every test, in that order; stops at the first failure. Chained in front of a push (`make prepush && git push`) so that a push that would fail is not sent |
+| `make load` | The load test on this machine: the scoring path at 289 transactions a second for three minutes, the most one worker can do, a burst above it, the copilot with 50 people (a stand-in model that waits like the real one) and 20 answers from the real model. Writes [docs/evidence/load-test.json](docs/evidence/load-test.json); read in [docs/load-test.md](docs/load-test.md). About 17 minutes ([ADR 0028](docs/adr/0028-load-tests-on-one-machine-find-bottlenecks-not-capacity.md)) |
+| `make drill-release GOOD=<commit> BAD=<commit>` | The bad-release drill: runs the worker of each commit from that commit's own code with the manifest the pipeline built for it, detects the bad one by its share of alerts, rolls back, computes again what it scored and compares with a control. Writes [docs/evidence/bad-release-drill.json](docs/evidence/bad-release-drill.json) ([ADR 0029](docs/adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)) |
+| `uv run python -m riskcopilot.monitoring.releases` | The health of the release that scores now: its share of alerts against the release before it. Ends with status 1 when it is twice as high or more |
+| `uv run python -m riskcopilot.scoring.rescore --scored-by <model version> <rules version>` | After a rollback: computes again only what one release scored and brings its cases back in step. Without the option it scores everything again (`make rescore`) |
 | `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
 | `uv run pytest -m security` | One gate of the release pipeline on its own: `security` (data protection, access control, the leak tests of every exit, prompt injection), `quality` (the measured thresholds) or `"not security and not quality"` (functional). Which test belongs to which gate is decided in [tests/conftest.py](tests/conftest.py) |
 | `make scan-dependencies` | Looks up every locked dependency in the vulnerability databases (pip-audit); fails on a known vulnerability |
@@ -108,17 +179,3 @@ Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. *Loghub: A Large
 | `uv run python scripts/measure_text_protection.py --models en_core_web_sm` | Measures, on the generated dataset, how many sensitive values free-text protection leaves readable (about four minutes); writes [docs/evidence/text-protection-leak-rate.json](docs/evidence/text-protection-leak-rate.json) |
 
 GitHub Actions runs the release pipeline on every push ([ci.yml](.github/workflows/ci.yml)): a functional, a security and a quality gate side by side, and a release (the image with its manifest inside) only when all three pass. Runs that were stopped on purpose, one per kind of gate, and the runs after the fix are listed in [docs/evidence/pipeline-runs.md](docs/evidence/pipeline-runs.md).
-
-## Documentation
-
-| Document | Content |
-|---|---|
-| [docs/requirements.md](docs/requirements.md) | Requirements traceability matrix: every requirement, its target, status and evidence ([Japanese](docs/requirements.ja.md)) |
-| [docs/adr/](docs/adr/README.md) | Architecture Decision Records |
-| [docs/plan/slice-plan.ja.md](docs/plan/slice-plan.ja.md) | Design of the thin end-to-end slice and the build order (Japanese) |
-| [docs/plan/dataset-design.ja.md](docs/plan/dataset-design.ja.md) | Design of the dataset and what was decided while building it (Japanese) |
-| [docs/plan/protection-design.ja.md](docs/plan/protection-design.ja.md) | Design of tokenisation, the vault and free-text protection (Japanese) |
-| [docs/plan/ingestion-design.ja.md](docs/plan/ingestion-design.ja.md) | Design of ingestion, the database tables and roles, and the leak-prevention measures (Japanese) |
-| [docs/brief/](docs/brief/) | The assignment brief |
-
-Architecture, release notes, the risk register, the evidence pack and dataset regeneration steps are added as the work proceeds.
