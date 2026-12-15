@@ -85,7 +85,7 @@ In the order in which a client would feel them. The full list with reasons and p
 1. **A copilot answer takes too long.** P95 was 9.6 and 11.5 seconds with the real model, against a target of 8.
 2. **One scoring worker is the limit**: about 1,000 transactions a second, because it waits for the database one statement at a time.
 3. **The alert rules send no message.** Four rules are evaluated every minute and shown in Grafana; no contact point is set.
-4. **Staging holds the console, not the whole pipeline.** The API with the console, the database and the search store are deployed; the scoring worker with the event stream and the dashboards run on one machine. Staging's database is a container, so a restart empties it and the seed job fills it again.
+4. **Staging holds the console, not the whole pipeline.** The API with the console, the database and the search store are deployed; the scoring worker with the event stream and the dashboards run on one machine. Staging's database is a container; after a restart it loads its last backup by itself (about ten seconds, measured), so what was written after that backup is lost.
 5. **Keys are in a local file**, and the token key would open card tokens. Production needs a key service.
 6. **Complaints can be filtered by day only.** Search can be narrowed by merchant, reason code, payment method and days, but only merchant evidence carries all four.
 7. **Merchant monitoring covers refunds only**, not declines or chargebacks.

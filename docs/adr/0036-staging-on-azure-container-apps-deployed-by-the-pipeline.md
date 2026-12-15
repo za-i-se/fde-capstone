@@ -30,7 +30,8 @@ For how the release gets there:
 - **Secrets in Azure Key Vault**, created there by a script that prints none. Containers read them as a managed identity that may read secrets and pull images, and nothing else. Staging has keys and passwords of its own; none is shared with a laptop except the model provider's key.
 - **Synthetic data only, processed where it is used.** The full synthetic dataset (60,000 transactions, the one the model was trained for) lies in a private container; a seed job fetches it through a read-only link that expires in five days and is kept in the key vault. Protection, scoring, indexing and the simulated analysts run inside the environment, with the environment's own keys. Run again, the job repairs what is missing. Without a link it generates the small dataset (6,000) on the spot.
 - **The same data as on a laptop, so the same numbers.** The first deployment used the small dataset and showed weaker alerts (a false positive rate of 43% against 15%), because the model was trained for the full one. Staging must show what the system does, so the full dataset was put in.
-- **PostgreSQL as a container.** The managed service was refused for a free trial subscription in the regions tried ("SKU not supported in this region", "location is restricted"). The container's disk lives as long as the container; after a restart the seed job fills the database again in a few minutes.
+- **The stores restore themselves after a restart.** A container's disk is empty after every restart, and seeding takes an hour. A backup job writes a dump of the whole database (with its roles and their password hashes) and a snapshot of the vector index to a private file share. PostgreSQL, started with an empty disk, loads the dump before it accepts a connection (an init script on the share); Qdrant, started without its collection, recovers it from the newest snapshot. The database's own files stay on the container's disk: they do not belong on a network share (file locks and permissions are not what PostgreSQL expects), a dump does. Compared: the data directory on the share (risk of a damaged database), a managed database (refused to this subscription), a virtual machine with a disk (a second kind of thing to run and to secure).
+- **PostgreSQL as a container.** The managed service was refused for a free trial subscription in the regions tried ("SKU not supported in this region", "location is restricted"). The container's disk lives as long as the container, so the stores bring themselves back (next point).
 - **Guards on what is public.** Every route but the health check needs a login. The model answers at most 300 calls a day (a limit in the gateway, recorded like a failure). A budget alert at 30 dollars a month writes to the owner.
 - **The environment is made by a script** ([provision.sh](../../ops/azure/provision.sh)) that holds no secret, so it can be made again or removed with one command.
 
@@ -42,14 +43,17 @@ For how the release gets there:
 - PostgreSQL and Qdrant have no address that answers from outside.
 - The seed job on the full dataset finished: 60,000 transactions, 12,515 alerts, 4,300 open and 1,500 closed cases, 3,000 disputes, 28,534 chunks with the vector index in step, 14 users. Alerts, cases and the false positive rate (654 of 4,381 alerts, 14.9%) are the numbers of the laptop, to the single alert.
 - Run a second time, the seed job ingested nothing, wrote no vector and closed no case: everything was already there.
-- Three releases in a row (`393d983`, `97cfabf`, `60cb541`) were deployed by the pipeline, and the deployed `/health` named each.
+- Five releases in a row (`393d983`, `97cfabf`, `60cb541`, `37c2785`, `0c49e39`) were deployed by the pipeline, and the deployed `/health` named each.
+- Restart, measured: PostgreSQL was started again with an empty disk and had loaded the dump about ten seconds later; a check from inside the environment counted the same 60,000 transactions, 12,515 alerts, 1,500 closed cases, 14 users and 22 migrations, the application role could read, and the demo users' stored passwords still matched the key vault's. Qdrant was restarted and came back with all 28,534 points, status green.
+- Fetching the snapshot over the environment's internal HTTP route arrived cut short (111 of 128 MB, twice), so Qdrant writes its snapshots straight to the share.
 - The daily limit: with a limit of two, the third call is not sent to the model and is recorded as "daily limit reached".
 
 ## Trade-offs
 
 - **Staging holds the console and its stores, not the stream.** The scoring worker, the event stream and the dashboards run on one machine; the seed job scores the dataset in memory with the same worker code.
-- **A restart of the database container empties it.** The seed job is the repair. A managed database is the answer where the subscription allows one.
-- **Staging reads no scanned images.** The image has no text recognition, so the few scanned evidence files are registered as unreadable (20 chunks fewer than on the laptop).
+- **A restart brings the stores back to the last backup, not to the last second.** The backup is taken by hand (`ops/azure/backup.py <suffix> run`); what was written after it is lost with the container. A managed database is the answer where the subscription allows one.
+- **Evidence uploaded in staging is stored and not yet read.** The process that reads uploads (`make intake`) runs on a laptop only, like the scoring worker.
+- **The 20 scanned evidence files of the first seeding are registered as unreadable** (20 chunks fewer than on the laptop), because the images had no text recognition then. Both images carry Tesseract now; the next seeding reads them.
 - **The seed job takes about an hour on the full dataset**, most of it protecting free text and embedding 28,000 chunks on two processor cores.
 - **One demo password for all demo users**, handed out by the owner.
 - **The credit ends 30 days after the account was made**, and the environment with it.

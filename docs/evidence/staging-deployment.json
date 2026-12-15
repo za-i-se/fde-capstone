@@ -5,12 +5,14 @@
   "releases_deployed_by_the_pipeline": [
     "393d983c50ec769404cffe97aea9a4198645e9be",
     "97cfabf09a5513de774af224720cae4dacc9be72",
-    "60cb5410f9e68d83157856ac20129902414ccb96"
+    "60cb5410f9e68d83157856ac20129902414ccb96",
+    "37c27853ede3a9ceee287176e3e62d9acf1b16d5",
+    "0c49e397874e5a0117dca99a4feb57bccd1d682b"
   ],
   "health": {
     "status": "ok",
     "env": "staging",
-    "release_in_the_health_answer": "60cb5410f9e68d83157856ac20129902414ccb96"
+    "release_in_the_health_answer": "0c49e397874e5a0117dca99a4feb57bccd1d682b"
   },
   "without_a_login": {
     "/api/me": 401,
@@ -48,5 +50,31 @@
     "vectors_written": 0,
     "cases_closed": 0
   },
-  "how_to_read": "The address needs a login, so the counts come from the seed job's report and not from a call by an outsider. Chunks differ by 20 because the staging image reads no scanned images."
+  "how_to_read": "The address needs a login, so the counts come from the seed job's report and not from a call by an outsider. Chunks differ by 20 because the staging image reads no scanned images.",
+  "restart_of_the_stores": {
+    "how": "A backup job writes a database dump and a vector snapshot to a private file share; each store restores itself when it starts empty (ops/azure/backup.py, ops/azure/restore.sh).",
+    "postgres": {
+      "restarted_with_an_empty_disk": true,
+      "seconds_until_the_dump_was_loaded": 10,
+      "transactions": 60000,
+      "alerts": 12515,
+      "open_cases": 4300,
+      "closed_cases": 1500,
+      "disputes": 3000,
+      "chunks": 28534,
+      "users": 14,
+      "migrations": 22,
+      "application_role_can_read": true,
+      "demo_passwords_still_match_the_key_vault": true
+    },
+    "qdrant": {
+      "restarted": true,
+      "points_after_restart": 28534,
+      "status": "green"
+    },
+    "backup_sizes_bytes": {
+      "database_dump_gzip": 33276862,
+      "vector_snapshot": 126868992
+    }
+  }
 }
