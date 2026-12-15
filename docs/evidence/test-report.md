@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 17:04 UTC, on commit `49f67b0`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 17:43 UTC, on commit `3ce1b02`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 424 | 424 | 0 | 0 | 0 | 436 |
-| Security gate | 261 | 261 | 0 | 0 | 0 | 196 |
+| Functional gate | 424 | 424 | 0 | 0 | 0 | 440 |
+| Security gate | 261 | 261 | 0 | 0 | 0 | 186 |
 | Quality gate | 14 | 14 | 0 | 0 | 0 | 60 |
-| **All** | **699** | **699** | **0** | **0** | **0** | **692** |
+| **All** | **699** | **699** | **0** | **0** | **0** | **686** |
 
 ## Functional gate
 
