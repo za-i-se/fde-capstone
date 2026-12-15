@@ -74,7 +74,10 @@ logger = logging.getLogger("riskcopilot.seed")
 
 
 def needed(settings: Settings) -> list[str]:
-    """The settings this run cannot do without and that are missing. / この実行に欠かせないのに、欠けている設定。"""
+    """The settings this run cannot do without and that are missing.
+
+    この実行に欠かせないのに、欠けている設定。
+    """
     wanted = {
         "POSTGRES_PASSWORD": settings.postgres_password,
         "APP_DB_PASSWORD": settings.app_db_password,
@@ -169,7 +172,8 @@ def seed(settings: Settings, outcomes: int, folder: Path) -> dict:
         connection.commit()
         counts = connection.execute(
             "SELECT (SELECT count(*) FROM transactions), (SELECT count(*) FROM alerts), "
-            "(SELECT count(*) FROM cases WHERE status = 'open'), (SELECT count(*) FROM cases WHERE status = 'closed'), "
+            "(SELECT count(*) FROM cases WHERE status = 'open'), "
+            "(SELECT count(*) FROM cases WHERE status = 'closed'), "
             "(SELECT count(*) FROM disputes), (SELECT count(*) FROM chunks), (SELECT count(*) FROM users)"
         ).fetchone()
     names = ("transactions", "alerts", "open_cases", "closed_cases", "disputes", "chunks", "users")
