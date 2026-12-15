@@ -30,7 +30,9 @@ COPY --from=seed-build /app/.venv /app/.venv
 COPY datagen ./datagen
 COPY training ./training
 COPY scripts ./scripts
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONPATH=/app
+# The user has no home directory; libraries that keep a cache (the embedding model) get /tmp for it.
+# このユーザーにはホームディレクトリがない。キャッシュを持つライブラリ（embedding のモデル）には、/tmp を使わせる。
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONPATH=/app HOME=/tmp HF_HOME=/tmp/huggingface
 USER app
 CMD ["python", "-m", "scripts.seed_demo"]
 
@@ -47,7 +49,10 @@ COPY --from=build /app/.venv /app/.venv
 # プロセスは、自分を一覧と比べ、違っていれば起動しない。手でビルドしたイメージには一覧がなく、確認もしない。
 ARG RELEASE_MANIFEST=""
 COPY release-manifest.jso[n] /app/
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 RELEASE_MANIFEST=${RELEASE_MANIFEST}
+# The user has no home directory; libraries that keep a cache (the embedding model) get /tmp for it.
+# このユーザーにはホームディレクトリがない。キャッシュを持つライブラリ（embedding のモデル）には、/tmp を使わせる。
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 RELEASE_MANIFEST=${RELEASE_MANIFEST} \
+    HOME=/tmp HF_HOME=/tmp/huggingface
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "riskcopilot.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

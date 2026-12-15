@@ -121,7 +121,7 @@
 | 観点 | 試作 | 本番 | 印 |
 |---|---|---|---|
 | 動く場所 | ノート PC 1 台、Docker Compose | インドの 2 リージョン、それぞれ 3 つの zone | **違う** |
-| ほかの人が使えるか | 使えない。手元だけ | 使える | **違う。ほかの人が使える形での配備は、この文書群の次の作業** |
+| ほかの人が使えるか | 使える: Azure の staging 環境。ログインが必要（[ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)） | 使える | **広げる** |
 | 平文のカード番号 | ingestion が見て、そこで消える | このシステムには届かない。ゲートウェイがトークンにする | **違う** |
 | 値の保護 | 鍵つきハッシュのトークン、マスク、暗号化した vault、自由記述はルールと氏名の検出 | 同じ | 同じ |
 | 鍵 | 手元の `.env` に 2 つ。`make setup` が生成 | HSM を使う key management service、入れ替え、権限の分離 | **違う** |
@@ -139,7 +139,7 @@
 | カードネットワーク、銀行、通知 | フォルダからファイルを読む。どこにも送らない | ネットワークと銀行との接続 | **代役** |
 | 通信の暗号化 | 1 台の中の平文の接続 | すべて TLS。サービスどうしは相互に証明書を確かめる | **違う。作っていない** |
 | 保存の暗号化 | vault の値だけ | vault の値に加えて、すべてのディスクとバックアップ | **違う。作っていない** |
-| Pipeline | 3 つの gate、manifest、検査されるイメージ。何も配備しない | 同じ。そのあと staging、次に本番（最初は取引の一部だけ） | **広げる** |
+| Pipeline | 3 つの gate、manifest、検査されるイメージ、そのイメージの staging への配備 | 同じ。そのあと staging、次に本番（最初は取引の一部だけ） | **広げる** |
 | Release の健康 | 尋ねられたときに動く検査（[ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)） | 同じ検査を定期的に動かし、人を呼び出す | **広げる** |
 | Trace | 作ってある。見る画面は 1 つ | 同じ span を observability の仕組みへ | 同じ |
 | Metrics と dashboard | アプリの横に Prometheus と Grafana: dashboard 2 枚と alert rule 4 つ（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | 同じ数字を observability の仕組みに入れ、人を呼び出す | **Extended** |

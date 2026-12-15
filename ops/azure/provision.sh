@@ -107,7 +107,7 @@ stores() {
 # API、worker、seed のジョブに伝える、まわりの情報。ここに、シークレットの値はない。
 settings() {
   echo APP_ENV=staging "APP_NOW=${APP_NOW}" POSTGRES_HOST=postgres POSTGRES_DB=riskcopilot \
-    QDRANT_URL=http://qdrant:80 EMBEDDING_CACHE_DIR=/tmp/embedding-models \
+    QDRANT_URL=http://qdrant:80 EMBEDDING_CACHE_DIR=/tmp/embedding-models HOME=/tmp HF_HOME=/tmp/huggingface \
     "LLM_DAILY_CALL_LIMIT=${LLM_DAILY_CALL_LIMIT}" \
     APP_DB_PASSWORD=secretref:app-db-password TOKEN_HMAC_KEY=secretref:token-hmac-key \
     VAULT_ENC_KEY=secretref:vault-enc-key OPENAI_API_KEY=secretref:openai-api-key

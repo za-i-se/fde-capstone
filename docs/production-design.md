@@ -143,11 +143,21 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## A deployment for other people to use
 
-**State: not done yet. The step after the dashboards.**
+**State: built as a staging environment on Azure** ([ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)). Address: https://api.wonderfulbush-2099218f.centralindia.azurecontainerapps.io/ (a login is needed; the password is given by the owner).
 
-**What exists.** A release is an image with its manifest inside, built by the pipeline behind three gates, and a process that will not start as anything else. The Compose file describes the services.
+| Part | In staging | How |
+|---|---|---|
+| The API with the console | Yes, public over HTTPS | Azure Container Apps; the image is the release the pipeline built |
+| PostgreSQL, Qdrant | Yes, reachable from the other containers only | Containers in the same environment |
+| Secrets | In a key vault | The containers read them as a managed identity; nothing in code, images or settings files |
+| Data | Synthetic, 6,000 transactions | Made inside the environment by a seed job; nothing is carried in |
+| Scoring worker, event stream, dashboards | On one machine | The next part to deploy |
 
-**Plan.** One environment that people can reach with a browser. Synthetic and public data only, as the brief requires. Every secret in the platform's secret store, none in code or images. The database and the two stores as managed services or containers with volumes. The choice of platform, what it creates and what it costs are put to the owner of the account before anything is created.
+**Promotion.** A push to the branch runs the three gates; only when all pass is the release built and pushed to the staging registry; a deploy job then starts it and asks the deployed API which release it is. The pipeline logs in to Azure with a short-lived token that proves which repository and branch it is. No password for Azure is stored anywhere.
+
+**Cost and limits.** A budget alert at 30 US dollars a month tells the owner by email. The model answers at most 300 calls a day in staging. Everything is in one resource group, so deleting the group removes it all.
+
+**In production.** The same pipeline with a second environment behind an approval; a managed database with backups in two regions; the event stream and the worker deployed and scaled; private networking between every part.
 
 ## Several agents working together
 

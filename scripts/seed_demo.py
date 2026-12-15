@@ -16,7 +16,11 @@ is used. This runs the steps of the README in one process and in order:
 
 It needs the same settings as the application (database, keys, Qdrant) and reads them from the
 environment, which in a deployment comes from the platform's secret store. It prints counts,
-never a value. Running it again on a database that holds transactions changes nothing.
+never a value.
+
+Running it again repairs instead of repeating: a database that already holds transactions is not
+ingested into a second time, but the search indexes, the demo users and the outcomes are brought
+to where they should be. That is also what to run after the vector database lost its disk.
 
 空の配備先を、小さい合成データセットで満たす。何もない状態から、使えるコンソールまで。
 
@@ -32,7 +36,11 @@ never a value. Running it again on a database that holds transactions changes no
 6. 古いケースを、模擬のアナリストとして閉じる。outcome を数えられるようにするため。
 
 アプリと同じ設定（データベース、鍵、Qdrant）が要る。環境変数から読む。配備先では、platform の secret store
-から来る。表示するのは件数だけで、値は表示しない。取引がすでに入っているデータベースで動かしても、何も変えない。
+から来る。表示するのは件数だけで、値は表示しない。
+
+もう一度動かすと、繰り返すのではなく、直す: すでに取引が入っているデータベースには、2回目の取り込みをしない。
+検索の索引、見本の利用者、outcome は、あるべき状態にそろえる。ベクトル DB がディスクを失ったあとに
+動かすのも、これ。
 """
 
 import argparse
@@ -89,13 +97,15 @@ def needed(settings: Settings) -> list[str]:
 
 
 def seed(settings: Settings, outcomes: int, folder: Path) -> dict:
-    """Run the six steps on an empty database. Out: the counts of what is there afterwards.
+    """Run the six steps. Out: the counts of what is there afterwards.
 
-    A database that already holds transactions is left as it is ({"already_seeded": n}).
+    A database that already holds transactions is not ingested into again; the steps after
+    ingestion (indexes, users, outcomes) only add what is missing, so a second run repairs.
 
-    空のデータベースで、6つの手順を実行する。出力: 終わったあとに入っているものの件数。
+    6つの手順を実行する。出力: 終わったあとに入っているものの件数。
 
-    すでに取引が入っているデータベースには、手を付けない。
+    すでに取引が入っているデータベースには、もう一度取り込まない。取り込みのあとの手順（索引、利用者、
+    outcome）は、足りないものだけを足す。だから、2回目の実行は、修復になる。
     """
     owner, app = owner_conninfo(settings), app_conninfo(settings)
     applied = migrate(owner, settings.app_db_user, settings.app_db_password.get_secret_value())
@@ -106,10 +116,10 @@ def seed(settings: Settings, outcomes: int, folder: Path) -> dict:
         )
     with psycopg.connect(owner) as connection:
         stored = connection.execute("SELECT count(*) FROM transactions").fetchone()[0]
-    if stored:
-        logger.info("the database already holds %d transactions; nothing is changed", stored)
-        return {"already_seeded": stored}
 
+    # The dataset is generated either way: the same seed gives the same records, and the simulated
+    # analysts need its labels.
+    # データセットは、どちらの場合も作る: 同じ種からは同じ記録ができ、模擬のアナリストには、そのラベルが要る。
     config = GenConfig.small()
     write(
         generate(config, synthetic_base(config.n_transactions * 2, config.seed)),
@@ -119,41 +129,45 @@ def seed(settings: Settings, outcomes: int, folder: Path) -> dict:
     )
     logger.info("generated the small dataset (%d transactions)", config.n_transactions)
 
-    tokenizer = Tokenizer(settings.token_hmac_key.get_secret_value().encode())
-    vault_key = base64.urlsafe_b64decode(settings.vault_enc_key.get_secret_value())
-    broker = InMemoryBroker()
-    # Names in free text are found with the same model as in an ordinary ingestion.
-    # 自由な文章の中の氏名は、ふつうの取り込みと同じモデルで見つける。
-    detector = PresidioDetector(DEFAULT_MODEL)
-    with psycopg.connect(owner) as connection:
-        for source in SOURCES:
-            report = ingest_source(
-                connection, source, folder, tokenizer, vault_key, detector, broker.producer()
+    if stored:
+        logger.info("the database already holds %d transactions: not ingested again", stored)
+    else:
+        tokenizer = Tokenizer(settings.token_hmac_key.get_secret_value().encode())
+        vault_key = base64.urlsafe_b64decode(settings.vault_enc_key.get_secret_value())
+        broker = InMemoryBroker()
+        # Names in free text are found with the same model as in an ordinary ingestion.
+        # 自由な文章の中の氏名は、ふつうの取り込みと同じモデルで見つける。
+        detector = PresidioDetector(DEFAULT_MODEL)
+        with psycopg.connect(owner) as connection:
+            for source in SOURCES:
+                report = ingest_source(
+                    connection, source, folder, tokenizer, vault_key, detector, broker.producer()
+                )
+                logger.info(
+                    "ingested %-24s read %6d  inserted %6d  rejected %d",
+                    source.name, report.read, report.inserted, report.rejected,
+                )  # fmt: skip
+            connection.commit()
+        with psycopg.connect(app) as connection:
+            state, _ = rebuild_state(connection)
+            connection.rollback()
+            worked = run(
+                broker.consumer(TRANSACTIONS_TOPIC, GROUP),
+                broker.producer(),
+                connection,
+                until_idle=0,
+                poll_seconds=0,
+                scorer=Scorer(LinearModel.load(), state),
+                after_alerts=correlate,
             )
             logger.info(
-                "ingested %-24s read %6d  inserted %6d  rejected %d",
-                source.name,
-                report.read,
-                report.inserted,
-                report.rejected,
+                "scored: stored %d  alerts %d  dead letters %d",
+                worked.stored,
+                worked.alerts,
+                worked.dead_letters,
             )
-        connection.commit()
-    with psycopg.connect(app) as connection:
-        state, _ = rebuild_state(connection)
-        connection.rollback()
-        worked = run(
-            broker.consumer(TRANSACTIONS_TOPIC, GROUP),
-            broker.producer(),
-            connection,
-            until_idle=0,
-            poll_seconds=0,
-            scorer=Scorer(LinearModel.load(), state),
-            after_alerts=correlate,
-        )
-        logger.info(
-            "scored: stored %d  alerts %d  dead letters %d", worked.stored, worked.alerts, worked.dead_letters
-        )
 
+    with psycopg.connect(app) as connection:
         index, embedder = build(settings)
         logger.info("chunks: %s", sync_chunks(connection))
         connection.commit()
