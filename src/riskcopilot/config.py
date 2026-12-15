@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     # すぐに劣化モードで答える（`llm.gateway.Breaker` を参照）。
     llm_breaker_failures: int = 3
     llm_breaker_pause_seconds: float = 30.0
+    # How many calls a day the model may answer (None: no limit). Set where other people can reach the system.
+    # モデルが1日に答えてよい呼び出しの数（None: 上限なし）。ほかの人がシステムに届く環境で設定する。
+    llm_daily_call_limit: int | None = None
 
     # Evidence submitted from the console. The API puts each file, unopened, into this folder; the
     # intake reads it from there and deletes it (see `riskcopilot.ingestion.intake`). The folder

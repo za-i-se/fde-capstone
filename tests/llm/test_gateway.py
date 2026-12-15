@@ -196,6 +196,24 @@ def test_a_refusal_or_a_blocked_text_does_not_open_the_breaker(db):
     assert len(fake.asked) == 5
 
 
+def test_daily_limit_stops_further_calls_and_the_refusal_is_recorded(db):
+    """Two calls a day are allowed: the third is not sent to the model, says why, and leaves a row.
+
+    1日に 2 回まで: 3 回目はモデルに送られず、理由を言い、行を残す。
+    """
+    fake = FakeLlm(say("fine"))
+    gateway = LlmGateway(fake, "m", daily_limit=2)
+
+    for _ in range(2):
+        assert gateway.ask(db, "test", "CB-1", "Summarise.", "Order shipped.", Note).parsed.text == "fine"
+    with pytest.raises(LlmUnavailable, match="limit of calls for today"):
+        gateway.ask(db, "test", "CB-1", "Summarise.", "Order shipped.", Note)
+    last = db.execute("SELECT outcome, detail FROM llm_calls ORDER BY call_id DESC LIMIT 1").fetchone()
+
+    assert len(fake.asked) == 2 and last == ("failed", "daily limit reached")
+    assert LlmGateway(fake, "m").daily_limit is None
+
+
 def test_record_of_a_call_never_holds_the_text(db):
     """`llm_calls` has no column for a prompt or an answer, and the words of neither appear in a row.
 

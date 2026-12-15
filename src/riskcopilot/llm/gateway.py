@@ -164,14 +164,22 @@ class LlmGateway:
         model: str,
         keep_transcript: bool = False,
         breaker: Breaker | None = None,
+        daily_limit: int | None = None,
     ) -> None:
-        """Remember the client (None: no model is configured), the model name and the breaker.
+        """Remember the client (None: no model is configured), the model, the breaker and the daily limit.
 
-        クライアント（None なら、モデルの設定がない）、モデルの名前、ブレーカーを覚える。
+        `daily_limit` is how many calls a day may be answered by the model (None: no limit). An
+        environment that other people can reach sets it, so that a shared key cannot be spent without end.
+
+        クライアント（None なら、モデルの設定がない）、モデルの名前、ブレーカー、1日の上限を覚える。
+
+        `daily_limit` は、モデルが1日に答えてよい呼び出しの数（None なら、上限なし）。ほかの人が届く環境で
+        設定する。共有の鍵を、際限なく使われないようにするため。
         """
         self.client = client
         self.model = model
         self.breaker = breaker or Breaker()
+        self.daily_limit = daily_limit
         self.transcript: list[dict] | None = [] if keep_transcript else None
 
     def ask(
@@ -319,14 +327,31 @@ class LlmGateway:
         return turn
 
     def _check_breaker(self, connection: psycopg.Connection, purpose: str, subject_ref: str) -> None:
-        """Refuse the call at once while the breaker is open; the refusal is recorded like a failure.
+        """Refuse the call at once while the breaker is open or today's limit is used up.
 
-        ブレーカーが開いているあいだは、呼び出しをすぐに断る。断ったことは、失敗と同じように記録する。
+        The refusal is recorded like a failure, and the caller answers in degraded mode.
+
+        ブレーカーが開いているあいだ、または今日の上限を使い切ったあとは、呼び出しをすぐに断る。
+
+        断ったことは、失敗と同じように記録する。呼ぶ側は、劣化モードで答える。
         """
-        if self.breaker.allow():
+        if not self.breaker.allow():
+            self._record(connection, purpose, subject_ref, "failed", detail="paused after repeated failures")
+            raise LlmUnavailable(
+                "The language model is not answering at the moment. It is tried again shortly."
+            )
+        if self.daily_limit is None:
             return
-        self._record(connection, purpose, subject_ref, "failed", detail="paused after repeated failures")
-        raise LlmUnavailable("The language model is not answering at the moment. It is tried again shortly.")
+        # The limit counts the calls the model answered since midnight (UTC), whoever made them.
+        # 上限は、真夜中（UTC）からモデルが答えた呼び出しを数える。誰の呼び出しかは問わない。
+        answered = connection.execute(
+            "SELECT count(*) FROM llm_calls WHERE outcome = 'ok' AND called_at >= date_trunc('day', now())"
+        ).fetchone()[0]
+        if answered >= self.daily_limit:
+            self._record(connection, purpose, subject_ref, "failed", detail="daily limit reached")
+            raise LlmUnavailable(
+                "The language model has answered its limit of calls for today. Try again tomorrow."
+            )
 
     def _blocked(
         self,
@@ -416,4 +441,4 @@ def build_gateway(settings: Settings, fake: bool = False, keep_transcript: bool 
         return LlmGateway(None, settings.llm_model, keep_transcript)
     client = OpenAIClient(settings.openai_api_key.get_secret_value(), settings.llm_timeout_seconds)
     breaker = Breaker(settings.llm_breaker_failures, settings.llm_breaker_pause_seconds)
-    return LlmGateway(client, settings.llm_model, keep_transcript, breaker)
+    return LlmGateway(client, settings.llm_model, keep_transcript, breaker, settings.llm_daily_call_limit)
