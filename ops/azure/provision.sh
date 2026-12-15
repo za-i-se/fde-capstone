@@ -125,7 +125,9 @@ dataset() {
   az role assignment create --assignee-object-id "$me" --assignee-principal-type User \
     --role "Storage Blob Data Contributor" --scope "$scope" -o none
   az storage container create --account-name "$store" -n seed --auth-mode login -o none
-  tar -czf "$packed" -C data generated
+  # Without the extra files a Mac adds to an archive, which a reader of the folder would take for data.
+  # Mac がアーカイブに足す余分なファイルは入れない。フォルダーを読む側が、データと取り違えるため。
+  COPYFILE_DISABLE=1 tar --exclude=".DS_Store" --exclude="._*" -czf "$packed" -C data generated
   az storage blob upload --account-name "$store" -c seed -n dataset.tar.gz -f "$packed" --auth-mode login --overwrite -o none
   (umask 077 && az storage blob generate-sas --account-name "$store" -c seed -n dataset.tar.gz --permissions r \
     --expiry "$(date -u -v+5d +%Y-%m-%dT%H:%MZ 2>/dev/null || date -u -d '+5 days' +%Y-%m-%dT%H:%MZ)" \
