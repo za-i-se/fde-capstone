@@ -3,11 +3,13 @@
     python -m scripts.seed_demo                 # everything, once; does nothing if data is already there
     python -m scripts.seed_demo --outcomes 150  # how many cases the simulated analysts close
 
-A deployed environment starts empty, and no data is carried into it: the dataset is made where it
-is used. This runs the steps of the README in one process and in order:
+A deployed environment starts empty. Only synthetic data goes into it, and it is protected,
+scored and indexed there, with the environment's own keys. This runs the steps of the README in
+one process and in order:
 
 1. bring the database up to date (migrations, the application's role, the dashboards' role);
-2. generate the small dataset (6,000 transactions and everything that goes with them; synthetic);
+2. get the dataset: the full synthetic one (60,000 transactions) from a private address given in
+   the environment (SEED_DATA_URL), or else the small one (6,000), generated on the spot;
 3. protect and ingest every source; the transactions pass through a scoring worker exactly as in
    operation, over the event stream if a broker is configured for this run, otherwise in memory;
 4. build the search indexes (chunks in the database, vectors in Qdrant);
@@ -24,11 +26,12 @@ to where they should be. That is also what to run after the vector database lost
 
 空の配備先を、小さい合成データセットで満たす。何もない状態から、使えるコンソールまで。
 
-配備した環境は空で始まり、データは持ち込まない: データセットは、使う場所で作る。README の手順を、
-1つのプロセスで順番に実行する:
+配備した環境は、空で始まる。入れるのは合成データだけで、保護・採点・索引づくりは、その環境の中で、
+その環境の鍵で行う。README の手順を、1つのプロセスで順番に実行する:
 
 1. データベースを最新にする（migration、アプリ用の役割、ダッシュボード用の役割）。
-2. 小さいデータセットを作る（取引 6,000 件と、それに付随するものすべて。合成）。
+2. データセットを用意する: 環境変数（SEED_DATA_URL）で非公開のアドレスが渡されていれば、そこから全体の
+   合成データセット（取引 60,000 件）を取る。なければ、小さいもの（6,000 件）をその場で作る。
 3. すべてのソースを保護して取り込む。取引は、運用とまったく同じように、採点の worker を通る。この実行に
    ブローカーが設定されていればイベントストリームを通し、なければメモリの中で通す。
 4. 検索の索引を作る（チャンクはデータベース、ベクトルは Qdrant）。
@@ -46,8 +49,11 @@ to where they should be. That is also what to run after the vector database lost
 import argparse
 import base64
 import logging
+import os
 import sys
+import tarfile
 import tempfile
+import urllib.request
 from pathlib import Path
 
 import psycopg
@@ -79,6 +85,48 @@ from riskcopilot.worker import GROUP, run
 from training.simulated_outcomes import fraud_transactions, simulate
 
 logger = logging.getLogger("riskcopilot.seed")
+
+# Where the full synthetic dataset can be fetched from, as a packed folder `generated/` (a private,
+# time-limited address; it is a secret, because whoever has it can read the file). Unset: the small
+# dataset is generated instead.
+# 全体の合成データセットを取りに行く場所。フォルダー `generated/` をまとめたファイル（非公開で、期限つきの
+# アドレス。持っている人はファイルを読めるので、シークレットとして扱う）。
+# 未設定なら、小さいデータセットを作る。
+DATA_URL = "SEED_DATA_URL"
+
+
+def dataset(folder: Path) -> Path:
+    """Put the dataset to ingest under `folder` and return where it is.
+
+    With an address in the environment: download the packed dataset and unpack it (only plain
+    files and folders inside `folder` are taken from the archive). Without one: generate the small
+    dataset. The address is never logged.
+
+    取り込むデータセットを `folder` の下に置き、その場所を返す。
+
+    環境変数にアドレスがあれば: まとめたデータセットをダウンロードして展開する
+    （アーカイブからは、`folder` の中に収まる、ふつうのファイルとフォルダーだけを取り出す）。
+    なければ: 小さいデータセットを作る。
+    アドレスは、ログに書かない。
+    """
+    address = os.environ.get(DATA_URL, "")
+    if not address:
+        config = GenConfig.small()
+        generated = generate(config, synthetic_base(config.n_transactions * 2, config.seed))
+        write(generated, config, folder, "synthetic-base")
+        logger.info("generated the small dataset (%d transactions)", config.n_transactions)
+        return folder
+    if not address.startswith("https://"):
+        raise ValueError(f"{DATA_URL} must be an https address")
+    packed = folder / "dataset.tar.gz"
+    with urllib.request.urlopen(address, timeout=120) as answer, packed.open("wb") as out:  # noqa: S310
+        while block := answer.read(1 << 20):
+            out.write(block)
+    with tarfile.open(packed) as archive:
+        archive.extractall(folder, filter="data")
+    packed.unlink()
+    logger.info("fetched the full dataset (%d files)", sum(1 for path in folder.rglob("*") if path.is_file()))
+    return folder / "generated"
 
 
 def needed(settings: Settings) -> list[str]:
@@ -117,17 +165,9 @@ def seed(settings: Settings, outcomes: int, folder: Path) -> dict:
     with psycopg.connect(owner) as connection:
         stored = connection.execute("SELECT count(*) FROM transactions").fetchone()[0]
 
-    # The dataset is generated either way: the same seed gives the same records, and the simulated
-    # analysts need its labels.
-    # データセットは、どちらの場合も作る: 同じ種からは同じ記録ができ、模擬のアナリストには、そのラベルが要る。
-    config = GenConfig.small()
-    write(
-        generate(config, synthetic_base(config.n_transactions * 2, config.seed)),
-        config,
-        folder,
-        "synthetic-base",
-    )
-    logger.info("generated the small dataset (%d transactions)", config.n_transactions)
+    # The dataset is fetched or generated either way: the simulated analysts need its labels.
+    # データセットは、どちらの場合も用意する: 模擬のアナリストには、そのラベルが要る。
+    folder = dataset(folder)
 
     if stored:
         logger.info("the database already holds %d transactions: not ingested again", stored)
@@ -200,7 +240,12 @@ def main() -> int:
     コマンドラインの入口: データを入れ、件数を表示する。設定が欠けていれば 1。
     """
     parser = argparse.ArgumentParser(description="Fill an empty deployment with the small synthetic dataset.")
-    parser.add_argument("--outcomes", type=int, default=150, help="cases the simulated analysts close")
+    parser.add_argument(
+        "--outcomes",
+        type=int,
+        default=int(os.environ.get("SEED_OUTCOMES", "150")),
+        help="cases the simulated analysts close (default: SEED_OUTCOMES, or 150)",
+    )
     args = parser.parse_args()
     install_log_redaction()
     logging.basicConfig(level=logging.INFO, format="%(message)s")

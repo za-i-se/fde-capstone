@@ -3,6 +3,7 @@
 #
 #   ops/azure/provision.sh base                 # resource group, budget alert, registry, key vault, identity, environment
 #   ops/azure/provision.sh stores               # PostgreSQL and Qdrant as containers nobody outside can reach
+#   ops/azure/provision.sh dataset              # upload data/generated (synthetic) to a private store; a read-only link goes into the key vault
 #   ops/azure/provision.sh console <commit>     # the API with the console (public, HTTPS) and the seed job
 #   ops/azure/provision.sh seed                 # run the seed job once: fills the empty database with synthetic data
 #   ops/azure/provision.sh address              # the address to open
@@ -39,6 +40,9 @@ IDENTITY="id-riskcopilot-apps"
 BUDGET_USD="${AZURE_BUDGET_USD:-30}"
 APP_NOW="${APP_NOW:-2026-12-02T00:00:00Z}"
 LLM_DAILY_CALL_LIMIT="${LLM_DAILY_CALL_LIMIT:-300}"
+# How many cases the simulated analysts close in staging (the full dataset: 1,500, as on a laptop).
+# staging で、模擬のアナリストが閉じるケースの数（全体のデータセットでは 1,500。手元と同じ）。
+SEED_OUTCOMES="${SEED_OUTCOMES:-1500}"
 
 identity_id() { az identity show -g "$GROUP" -n "$IDENTITY" --query id -o tsv; }
 secret() { echo "$1=keyvaultref:https://${VAULT}.vault.azure.net/secrets/$1,identityref:$(identity_id)"; }
@@ -103,6 +107,34 @@ stores() {
     --env-vars QDRANT__TELEMETRY_DISABLED=true -o none
 }
 
+# The full synthetic dataset (data/generated, made by `make data`) goes to a private container. The
+# seed job reads it through a link that allows reading that one file for five days; the link is a
+# secret and is kept in the key vault. Nothing else is uploaded, and nothing in it is a real person's.
+# 全体の合成データセット（data/generated。`make data` が作る）を、非公開のコンテナに置く。seed のジョブは、
+# そのファイル1つを 5 日間だけ読めるリンクを通して読む。リンクはシークレットなので、Key Vault に置く。
+# ほかには何も上げない。中に、本物の人の情報はない。
+dataset() {
+  local store="striskcopilot${SUFFIX}" packed link me scope
+  packed=$(mktemp -d)/dataset.tar.gz
+  link=$(mktemp)
+  az provider register -n Microsoft.Storage --wait --only-show-errors
+  az storage account create -g "$GROUP" -n "$store" -l "$PLACE" --sku Standard_LRS --kind StorageV2 \
+    --min-tls-version TLS1_2 --allow-blob-public-access false --https-only true -o none
+  me=$(az ad signed-in-user show --query id -o tsv)
+  scope=$(az storage account show -g "$GROUP" -n "$store" --query id -o tsv)
+  az role assignment create --assignee-object-id "$me" --assignee-principal-type User \
+    --role "Storage Blob Data Contributor" --scope "$scope" -o none
+  az storage container create --account-name "$store" -n seed --auth-mode login -o none
+  tar -czf "$packed" -C data generated
+  az storage blob upload --account-name "$store" -c seed -n dataset.tar.gz -f "$packed" --auth-mode login --overwrite -o none
+  (umask 077 && az storage blob generate-sas --account-name "$store" -c seed -n dataset.tar.gz --permissions r \
+    --expiry "$(date -u -v+5d +%Y-%m-%dT%H:%MZ 2>/dev/null || date -u -d '+5 days' +%Y-%m-%dT%H:%MZ)" \
+    --https-only --as-user --auth-mode login --full-uri -o tsv > "$link")
+  az keyvault secret set --vault-name "$VAULT" --name seed-data-url --file "$link" --encoding utf-8 -o none
+  rm -f "$packed" "$link"
+  echo "The dataset is in ${store}/seed; the link to it is the secret seed-data-url."
+}
+
 # What the API, the worker and the seed job are told about their surroundings. No value here is a secret.
 # API、worker、seed のジョブに伝える、まわりの情報。ここに、シークレットの値はない。
 settings() {
@@ -130,8 +162,10 @@ console() {
     --registry-identity "$identity" --mi-user-assigned "$identity" --cpu 2.0 --memory 4.0Gi \
     --secrets "$(secret app-db-password)" "$(secret token-hmac-key)" "$(secret vault-enc-key)" "$(secret openai-api-key)" \
       "$(secret postgres-password)" "$(secret demo-user-password)" "$(secret metrics-db-password)" \
+      "$(secret seed-data-url)" \
     --env-vars $(settings) POSTGRES_PASSWORD=secretref:postgres-password \
-      DEMO_USER_PASSWORD=secretref:demo-user-password METRICS_DB_PASSWORD=secretref:metrics-db-password -o none
+      DEMO_USER_PASSWORD=secretref:demo-user-password METRICS_DB_PASSWORD=secretref:metrics-db-password \
+      SEED_DATA_URL=secretref:seed-data-url "SEED_OUTCOMES=${SEED_OUTCOMES}" -o none
   address
 }
 
@@ -150,7 +184,7 @@ remove() {
 }
 
 case "${1:-}" in
-  base | stores | seed | address | remove) "$1" ;;
+  base | stores | dataset | seed | address | remove) "$1" ;;
   console) console "${2:-}" ;;
   *) sed -n '2,10p' "$0" ;;
 esac
