@@ -21,8 +21,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 # The same customer sending the same amount again within this many minutes.
+# Widened from 10 to 60 after a customer was charged twice 40 minutes apart and nothing was raised.
 # 同じ顧客が、この分数のうちに、同じ金額をもう一度送る。
-REPEAT_AMOUNT_MINUTES = 10
+# 10 分から 60 分に広げた: ある顧客が 40 分おいて2回請求されたのに、何も検知されなかったため。
+REPEAT_AMOUNT_MINUTES = 60
 # Card testing (POL-014): this many declined payments from one device or subnet in the window.
 # カードテスト（POL-014）: この時間内に、1つの端末かサブネットから、この件数の拒否。
 CARD_TESTING_DECLINES = 20
