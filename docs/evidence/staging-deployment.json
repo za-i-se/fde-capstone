@@ -1,0 +1,52 @@
+{
+  "what": "The staging environment on Azure, as checked from outside and from the seed job's own report.",
+  "checked_on": "2026-12-15",
+  "address": "https://api.wonderfulbush-2099218f.centralindia.azurecontainerapps.io/",
+  "releases_deployed_by_the_pipeline": [
+    "393d983c50ec769404cffe97aea9a4198645e9be",
+    "97cfabf09a5513de774af224720cae4dacc9be72",
+    "60cb5410f9e68d83157856ac20129902414ccb96"
+  ],
+  "health": {
+    "status": "ok",
+    "env": "staging",
+    "release_in_the_health_answer": "60cb5410f9e68d83157856ac20129902414ccb96"
+  },
+  "without_a_login": {
+    "/api/me": 401,
+    "/api/cases": 401,
+    "/api/risk-overview": 401,
+    "http_is_redirected_to_https": true
+  },
+  "stores_reachable_from_outside": {
+    "postgres": false,
+    "qdrant": false
+  },
+  "seed_job_on_the_full_dataset": {
+    "transactions": 60000,
+    "alerts": 12515,
+    "open_cases": 4300,
+    "closed_cases": 1500,
+    "disputes": 3000,
+    "chunks": 28534,
+    "vector_index_in_step": true,
+    "users": 14,
+    "alerts_in_closed_cases": 4381,
+    "of_those_in_false_alarms": 654,
+    "false_positive_rate": 0.1493
+  },
+  "same_run_on_a_laptop": {
+    "transactions": 60000,
+    "alerts": 12515,
+    "open_cases": 4300,
+    "closed_cases": 1500,
+    "false_positive_rate": 0.1493,
+    "chunks": 28554
+  },
+  "second_run_of_the_seed_job": {
+    "ingested_again": false,
+    "vectors_written": 0,
+    "cases_closed": 0
+  },
+  "how_to_read": "The address needs a login, so the counts come from the seed job's report and not from a call by an outsider. Chunks differ by 20 because the staging image reads no scanned images."
+}

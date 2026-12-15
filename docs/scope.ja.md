@@ -73,7 +73,7 @@
 | 機能 | 状態 | いまあるもの | 本番で追加に必要なもの |
 |---|---|---|---|
 | functional・security・quality の gate を持つ pipeline。3 つとも通ったときだけ release を作る | **Built** | gate ごとに、止められた実行が 1 回、そのあと修正と、通った実行（[pipeline-runs.md](evidence/pipeline-runs.md)）。release は manifest で、どのプロセスも起動のときに照らし合わせる | gate の後ろに、staging と本番の段階 |
-| ほかの人が使える形での配備 | **Built** | Azure の staging 環境。デモ用のパスワードを知っている人なら、誰でも HTTPS で開ける。3 つの gate を通った release を、pipeline が registry に入れて起動する（保存したパスワードなしでログインする）。シークレットは Key Vault にある。データは合成で、環境の中で作る（[ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)） | 同じ環境に、scoring の worker とイベントストリーム、dashboard を置くこと。管理型のデータベース |
+| ほかの人が使える形での配備 | **Built** | Azure の staging 環境。デモ用のパスワードを知っている人なら、誰でも HTTPS で開ける。3 つの gate を通った release を、pipeline が registry に入れて起動する（保存したパスワードなしでログインする）。シークレットは Key Vault にある。データは全体の合成データセットで、環境の中で保護・scoring・索引づくりを行う。数字は、手元と同じ（[ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)） | 同じ環境に、scoring の worker とイベントストリーム、dashboard を置くこと。管理型のデータベース |
 | 仕込まれた脆弱性の修正 | **審査側の seed pack を待っている** | 他人のコードを読むだけの scan、当日の手順書、報告のひな形（[docs/vuln](vuln/playbook.ja.md)） | 該当なし |
 | 障害を起こす: event stream、モデルの provider、ベクトルの置き場所 | **Built** | それぞれの障害で何が起き、どう回復したか（[failure-drills.json](evidence/failure-drills.json)） | 同じ訓練を、本番に近い環境で、定期的に |
 | 悪い release を見つけ、戻し、直す | **Built** | 8,000 件で、検知から確認まで 16.6 秒（[bad-release-drill.json](evidence/bad-release-drill.json)、[postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md)） | 健康の検査を定期的に動かし、人を呼び出す。最初は取引の一部だけ。保存した状態からの修復 |

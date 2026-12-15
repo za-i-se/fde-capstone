@@ -150,7 +150,7 @@ This is a mapping of principles to what the design does. It is not a legal or co
 | The API with the console | Yes, public over HTTPS | Azure Container Apps; the image is the release the pipeline built |
 | PostgreSQL, Qdrant | Yes, reachable from the other containers only | Containers in the same environment |
 | Secrets | In a key vault | The containers read them as a managed identity; nothing in code, images or settings files |
-| Data | Synthetic, 6,000 transactions | Made inside the environment by a seed job; nothing is carried in |
+| Data | Synthetic, the full dataset: 60,000 transactions, the same numbers as on a laptop (12,515 alerts, 14.9% false positives) | Fetched from a private container by a seed job and protected, scored and indexed inside the environment with its own keys |
 | Scoring worker, event stream, dashboards | On one machine | The next part to deploy |
 
 **Promotion.** A push to the branch runs the three gates; only when all pass is the release built and pushed to the staging registry; a deploy job then starts it and asks the deployed API which release it is. The pipeline logs in to Azure with a short-lived token that proves which repository and branch it is. No password for Azure is stored anywhere.
