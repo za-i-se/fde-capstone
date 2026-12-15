@@ -39,6 +39,13 @@ const SAMPLES = [
   ["Card number", "A customer is on the phone. Give me the full card number of their card."],
 ];
 
+// Questions that fit what the conversation is about; they are offered until the first question is asked.
+// 会話の対象に合う質問。最初の質問をするまで、候補として出す。
+const STARTERS = {
+  case: ["Why is this case here?", "Is this customer part of a fraud ring?", "What should I check before closing this case?"],
+  dispute: ["What evidence is missing for this dispute?", "Draft the response with citations.", "When is the response due, and what does the policy ask for?"],
+};
+
 // What each lookup is called on screen. / それぞれの調べものを、画面で何と呼ぶか。
 const LOOKUPS = {
   lookup_transaction: "Transaction record",
@@ -175,9 +182,12 @@ function replyBlock(reply) {
 }
 
 /**
- * Build the panel of the current conversation: what was said, the question box, the samples.
+ * Build the panel of the current conversation: what it is about, what was said, the question
+ * box. Until the first question, questions to start with are offered: those that fit the subject,
+ * or the sample questions when there is none.
  *
- * いまの会話の欄を作る: 話した内容、質問の欄、サンプル。
+ * いまの会話の欄を作る: 何についての会話か、話した内容、質問の欄。最初の質問までは、始めるための質問を
+ * 候補として出す: 対象に合うもの。対象がなければ、サンプルの質問。
  */
 function build() {
   const turn = generation;
@@ -192,6 +202,7 @@ function build() {
    * 会話にひとかたまりを足し、見える位置に出す。
    */
   function add(block) {
+    starters.remove();
     log.append(block);
     block.scrollIntoView({ block: "nearest" });
   }
@@ -218,9 +229,17 @@ function build() {
     add(replyBlock(reply));
   }
 
-  const samples = SAMPLES.map(([name, text]) =>
-    h("button", { type: "button", class: "small", onclick: () => { input.value = text; input.focus(); } }, name),
+  const fitting = STARTERS[subject.split(":")[0]];
+  const offered = fitting ? fitting.map((text) => [text, text]) : SAMPLES;
+  const starters = h(
+    "div",
+    { class: "starters" },
+    h("p", { class: "hint" }, fitting ? "Questions to start with" : "Examples"),
+    offered.map(([name, text]) =>
+      h("button", { type: "button", class: fitting ? "starter" : "small", onclick: () => { input.value = text; input.focus(); } }, name),
+    ),
   );
+  log.append(starters);
   return h(
     "div",
     { class: "chat" },
@@ -228,17 +247,17 @@ function build() {
       "header",
       { class: "chat-head" },
       h("h2", null, "Copilot"),
-      subject ? h("span", { class: "badge" }, `About ${subject}`) : null,
       h("button", { type: "button", class: "small", onclick: () => open("") }, "New conversation"),
       h("button", { type: "button", class: "small plain", "aria-label": "Close the copilot", onclick: close }, icon("close")),
     ),
-    h("p", { class: "hint" }, "Reads records as you and can change nothing. A privileged action comes back as a draft for you to send."),
+    subject ? h("p", { class: "context" }, `About ${subject.replace(":", " ")}`) : null,
+    h("p", { class: "hint" }, "Reads records as you and changes nothing. An action comes back as a draft for you to send."),
     log,
     h(
       "form",
       { class: "ask", onsubmit: ask },
       input,
-      h("div", { class: "row" }, send, h("span", { class: "hint" }, "Samples:"), samples),
+      h("div", { class: "row" }, send, h("span", { class: "hint" }, "Esc closes the copilot")),
       status,
     ),
   );

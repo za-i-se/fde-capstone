@@ -59,6 +59,21 @@ function offered() {
 }
 
 /**
+ * The name of the product with its mark. In: the tag that carries it ("h1" on the login screen,
+ * "div" in the menu).
+ *
+ * 製品の名前と、そのマーク。入力: それを載せるタグ（ログイン画面では "h1"、メニューでは "div"）。
+ */
+function brand(tag) {
+  return h(
+    tag,
+    { class: "brand" },
+    h("span", { class: "brand-mark" }, icon("brand")),
+    h("span", { class: "brand-text" }, h("strong", null, "PaySentry"), h("span", null, "Copilot")),
+  );
+}
+
+/**
  * The login form. `note` is shown above it (for example after the session ended).
  *
  * ログインのフォーム。`note` は、その上に出す（たとえば、セッションが終わったあと）。
@@ -77,8 +92,9 @@ function showLogin(note = "") {
     h(
       "main",
       { class: "login" },
-      h("h1", null, "Risk operations"),
-      h("p", { class: "hint" }, "Payment fraud and disputes. Prototype with synthetic data."),
+      brand("h1"),
+      h("p", { class: "tagline" }, "Evidence-backed Fraud Detection & Dispute Resolution"),
+      h("p", { class: "hint" }, "Prototype with synthetic data."),
       note ? message("hint", note) : null,
       h(
         "form",
@@ -195,6 +211,7 @@ async function start() {
     return;
   }
   await reference.load();
+  const running = await get("/health").catch(() => null);
   const status = h("span", { class: "inline-status" });
   const leave = h("button", { type: "button", class: "nav-item plain", onclick: () => logout(leave, status) }, icon("logout"), "Log out");
   const drawer = h("aside", { id: "copilot", class: "drawer", hidden: true, "aria-label": "Copilot" });
@@ -210,7 +227,7 @@ async function start() {
       h(
         "aside",
         { class: "side" },
-        h("div", { class: "brand" }, "Risk operations"),
+        brand("div"),
         h(
           "nav",
           { class: "menu", "aria-label": "Screens" },
@@ -226,9 +243,13 @@ async function start() {
           h("span", { class: "hint" }, `${me.roles.map(words).join(", ")}${me.merchant_id ? ` · ${me.merchant_id}` : ""}`),
           leave,
           status,
+          running
+            ? h("span", { class: "env" }, h("span", { class: "dot" }), `${running.env}${/^[0-9a-f]{40}$/.test(running.release || "") ? ` · ${running.release.slice(0, 7)}` : ""}`)
+            : null,
         ),
       ),
       h("main", { id: "screen" }),
+      h("div", { class: "scrim", onclick: () => chat.close() }),
       drawer,
     ),
   );
@@ -240,4 +261,7 @@ onSignedOut(() => {
   else showLogin();
 });
 window.addEventListener("hashchange", route);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") chat.close();
+});
 start();

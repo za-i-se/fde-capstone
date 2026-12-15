@@ -92,7 +92,7 @@ def create_app(services: Services | None = None) -> FastAPI:
 
     install_log_redaction()
     app = FastAPI(
-        title="Payment Fraud and Dispute Operations Copilot",
+        title="PaySentry Copilot",
         version=__version__,
         lifespan=lifespan,
         docs_url=None,

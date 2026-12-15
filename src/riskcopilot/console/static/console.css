@@ -3,14 +3,15 @@
   would refuse it), so every look is a class here. Colours are set once as variables, for a
   light and a dark screen.
 
-  Layout: a menu at the side, the screen in the middle, the copilot panel at the other side
-  when it is open. Lists have their numbers on top, filters and sortable titles, and a short
+  Layout: a menu at the side, the screen beside it; the copilot panel lies over the screen's
+  right side when it is open, so that no list gets narrower. Lists have their numbers on top, filters and sortable titles, and a short
   view of the chosen row next to them.
 
   コンソールの見た目のすべて。ページにはインラインのスタイルがない（内容の取り扱いの方針が断る）ので、
   見た目はすべて、ここのクラスで決める。色は、変数として1回だけ決める（明るい画面用と、暗い画面用）。
 
-  配置: 横にメニュー、中央に画面、開いているときは反対側にコパイロットの欄。一覧には、上に数字、
+  配置: 横にメニュー、その隣に画面。コパイロットの欄は、開いているとき、画面の右側に重ねて出す
+  （一覧の幅が狭くならないように）。一覧には、上に数字、
   絞り込みと並べ替えのできる見出し、そして、選んだ行の要点を横に出す。
 */
 
@@ -18,18 +19,19 @@
   color-scheme: light dark;
   --bg: #f4f5f7;
   --panel: #ffffff;
-  --side: #111827;
+  --side: #0d1716;
   --side-text: #d5dae3;
   --side-muted: #8a94a6;
-  --side-on: #253047;
+  --side-on: #1b2c29;
   --text: #18202c;
   --muted: #5d6877;
   --line: #e1e5ea;
   --line-strong: #c7cdd6;
   --hover: #f0f3f7;
-  --selected: #e8f0fe;
-  --accent: #1d4ed8;
+  --selected: #e1f5ee;
+  --accent: #0f6e56;
   --accent-text: #ffffff;
+  --brand: #1d9e75;
   --ok: #14693a;
   --ok-bg: #e2f4e9;
   --warn: #8a5300;
@@ -51,18 +53,19 @@
   :root {
     --bg: #0f1319;
     --panel: #181d25;
-    --side: #0a0d12;
+    --side: #090f0e;
     --side-text: #c9d1dd;
     --side-muted: #7d8898;
-    --side-on: #1c2535;
+    --side-on: #16241f;
     --text: #e6e9ee;
     --muted: #98a3b3;
     --line: #2a323e;
     --line-strong: #3a4452;
     --hover: #1f2631;
-    --selected: #1b2a45;
-    --accent: #7aa8ff;
-    --accent-text: #0b1220;
+    --selected: #12362d;
+    --accent: #5dcaa5;
+    --accent-text: #04241c;
+    --brand: #1d9e75;
     --ok: #7bd39c;
     --ok-bg: #153021;
     --warn: #f0c36a;
@@ -103,7 +106,6 @@ h5 { font-size: 0.78rem; font-weight: 650; margin: 0.9rem 0 0.3rem; color: var(-
 /* --- frame / 枠 --- */
 
 .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
-body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr) minmax(340px, 420px); }
 
 .side {
   position: sticky;
@@ -116,7 +118,12 @@ body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr) minmax(34
   background: var(--side);
   color: var(--side-text);
 }
-.brand { font-weight: 700; font-size: 1.02rem; color: #ffffff; padding: 0.2rem 0.6rem 1rem; letter-spacing: -0.01em; }
+.brand { display: flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.2rem 0.5rem 1rem; font-size: 1rem; }
+.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; background: var(--brand); color: #ffffff; flex: none; }
+.brand-mark .icon { width: 20px; height: 20px; stroke-width: 1.8; }
+.brand-text { display: grid; line-height: 1.15; }
+.brand-text strong { color: #ffffff; font-weight: 700; letter-spacing: -0.01em; }
+.brand-text span { color: var(--side-muted); font-size: 0.8rem; font-weight: 500; }
 .menu { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.5rem; }
 .nav-item {
   display: flex;
@@ -130,7 +137,7 @@ body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr) minmax(34
   text-align: left;
 }
 .nav-item:hover { background: var(--side-on); text-decoration: none; }
-.nav-item[aria-current] { background: var(--side-on); color: #ffffff; font-weight: 600; }
+.nav-item[aria-current] { background: var(--side-on); color: #ffffff; font-weight: 600; box-shadow: inset 3px 0 0 var(--brand); }
 .nav-title { flex: 1; }
 .nav-count { font-size: 0.8rem; color: var(--side-muted); font-variant-numeric: tabular-nums; }
 .nav-count.bad { background: var(--bad-fill); color: #ffffff; padding: 0 0.45rem; border-radius: 999px; }
@@ -139,19 +146,25 @@ body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr) minmax(34
 .who strong { color: #ffffff; font-weight: 600; }
 .who .hint { color: var(--side-muted); margin: 0 0 0.4rem; }
 .who .nav-item { padding-left: 0; }
+.env { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; color: var(--side-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
 .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 #screen { min-width: 0; padding: 1.5rem 1.75rem 3rem; }
 .screen-body { max-width: 1280px; margin: 0 auto; }
 
 .drawer {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100vw);
+  z-index: 6;
   overflow: hidden;
   background: var(--panel);
   border-left: 1px solid var(--line);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 22%);
 }
+.scrim { display: none; position: fixed; inset: 0; z-index: 5; background: rgb(8 14 13 / 38%); }
+body.with-copilot .scrim { display: block; }
 
 .login {
   max-width: 22rem;
@@ -163,6 +176,10 @@ body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr) minmax(34
   box-shadow: var(--shadow);
 }
 .login form { display: grid; gap: 0.8rem; margin-top: 1rem; }
+.login .brand { padding: 0 0 0.6rem; font-size: 1.15rem; }
+.login .brand-text strong { color: var(--text); }
+.login .brand-text span { color: var(--muted); }
+.tagline { margin: 0 0 0.2rem; font-weight: 600; }
 
 /* --- numbers on top, filters, pages / 上の数字、絞り込み、ページ --- */
 
@@ -183,6 +200,16 @@ a.tile:hover { border-color: var(--accent); text-decoration: none; }
 .tile-value { font-size: 1.5rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tile.bad .tile-value { color: var(--bad); }
 .tile.warn .tile-value { color: var(--warn); }
+.tile.lead .tile-value { font-size: 1.9rem; }
+.tile-note { color: var(--muted); font-size: 0.78rem; }
+.tile-groups { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin: 0.5rem 0 1.25rem; }
+.tile-group { flex: 3 1 330px; min-width: 0; }
+.tile-group.n2 { flex: 2 1 220px; }
+.tile-group .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.35rem 0 0; }
+.tile-group.n2 .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile-group .tile { padding-inline: 0.8rem; }
+.group-title { color: var(--muted); font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
+.states { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin: 0.75rem 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -373,6 +400,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.4rem 0; padding:
 .statements li { margin: 0.45rem 0; }
 .ask { background: var(--panel); padding: 0.6rem 0 1rem; border-top: 1px solid var(--line); }
 .ask .row { gap: 0.35rem; }
+.context { margin: 0.5rem 0 0; padding: 0.4rem 0.7rem; border-radius: 8px; background: var(--selected); color: var(--accent); font-weight: 600; }
+.starters { display: flex; flex-wrap: wrap; gap: 0.4rem; align-content: start; }
+.starters .hint { flex-basis: 100%; margin: 0; }
+.starter { flex-basis: 100%; text-align: left; padding: 0.55rem 0.8rem; border-radius: 10px; }
+.starter:hover { border-color: var(--accent); }
 
 /* --- ring graph / 不正グループのグラフ --- */
 
@@ -396,8 +428,6 @@ figure { margin: 0; }
 @media (max-width: 1100px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .split-side { position: static; }
-  body.with-copilot .shell { grid-template-columns: 220px minmax(0, 1fr); }
-  .drawer { position: fixed; inset: 0 0 0 auto; width: min(420px, 100vw); z-index: 5; box-shadow: -8px 0 24px rgb(0 0 0 / 18%); }
 }
 
 /* Overview: horizontal bars and the alerts-a-day chart. Drawn as SVG; the sizes are set here. */
@@ -424,7 +454,7 @@ figure { margin: 0; }
 .legend .key.review::before { background: var(--warn-fill); }
 
 @media (max-width: 760px) {
-  .shell, body.with-copilot .shell { grid-template-columns: minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .brand { padding: 0 0.6rem; }
   .menu { flex-direction: row; flex-wrap: wrap; margin: 0; }

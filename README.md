@@ -1,4 +1,6 @@
-# Payment Fraud and Dispute Operations Copilot
+# PaySentry Copilot
+
+**Evidence-backed Fraud Detection & Dispute Resolution**
 
 Capstone project for the Prodapt Forward Deployed Engineer (FDE) program: a prototype of a copilot for a payment gateway's risk operations team. It takes in six kinds of sources, protects every sensitive value at the door, scores transactions, gathers alerts into cases and fraud rings, tracks dispute deadlines and evidence, drafts dispute responses with citations, and answers analysts' questions from the records. People propose and approve privileged actions; the system never takes one by itself.
 
@@ -71,9 +73,13 @@ make demo-down    # stop the API and the worker (the containers and their data s
 
 ### See the numbers
 
-The console's **Overview** (the first screen for everybody who reads cases) shows the risk numbers of the last 7, 30 or 90 days: alerts, the false positive rate, open cases by age, disputes won and lost, deadlines, the health of the release.
+The console's **Overview** (the first screen for everybody who reads cases) shows the risk numbers of the last 7, 30 or 90 days in three groups: detection (alert precision, alerts, the false positive rate), cases (open, median age) and disputes (win rate, overdue, due in 48 hours), with the state of the release and of the model beside the period.
 
 ![The console's Overview](docs/images/console-overview.jpg)
+
+The **copilot** lies over the right side of whatever screen is open, so no list gets narrower. Opened from a case or a dispute, it says what it is about and offers three questions that fit; Esc closes it.
+
+![The copilot opened about a case](docs/images/console-copilot.jpg)
 
 For running the service there are two Grafana dashboards:
 

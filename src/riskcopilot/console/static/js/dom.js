@@ -168,6 +168,7 @@ const ICONS = {
   disputes: [["path", { d: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" }]],
   actions: [["path", { d: "M4 4h16v16H4zM8 12l3 3 5-6" }]],
   copilot: [["path", { d: "M4 5h16v11H10l-5 4v-4H4z" }]],
+  brand: [["path", { d: "M12 3l7 3v6c0 4.4-3 7.5-7 9-4-1.5-7-4.6-7-9V6z" }], ["path", { d: "M9 12l2.2 2.2L15 10.4" }]],
   audit: [
     ["circle", { cx: 12, cy: 12, r: 9 }],
     ["path", { d: "M12 7v5l3 2" }],
@@ -188,12 +189,14 @@ export function icon(name) {
 }
 
 /**
- * A row of numbers at a glance. `items` is a list of {label, value, tone, href, on}; with
- * `href` a tile is a link (to the list filtered to that number), `on` marks the filter in use.
+ * A row of numbers at a glance. `items` is a list of {label, value, tone, href, on, note, lead};
+ * with `href` a tile is a link (to the list filtered to that number), `on` marks the filter in
+ * use, `note` is a short line under the number, and `lead` makes the number larger.
  * Example: tiles([{label: "Open cases", value: "5,800"}, {label: "Overdue", value: 40, tone: "bad"}]).
  *
- * ひと目で分かる数字の並び。`items` は {label, value, tone, href, on} の並び。
+ * ひと目で分かる数字の並び。`items` は {label, value, tone, href, on, note, lead} の並び。
  * `href` があるタイルはリンク（その数字で絞り込んだ一覧へ）。`on` は、いま使っている絞り込みを示す。
+ * `note` は数字の下の短い1行。`lead` は、数字を大きくする。
  */
 export function tiles(items) {
   return h(
@@ -202,9 +205,14 @@ export function tiles(items) {
     items.map((item) =>
       h(
         item.href ? "a" : "div",
-        { class: `tile${item.tone ? ` ${item.tone}` : ""}${item.on ? " on" : ""}`, href: item.href, "aria-current": item.on ? "true" : null },
+        {
+          class: `tile${item.tone ? ` ${item.tone}` : ""}${item.on ? " on" : ""}${item.lead ? " lead" : ""}`,
+          href: item.href,
+          "aria-current": item.on ? "true" : null,
+        },
         h("span", { class: "tile-label" }, item.label),
         h("strong", { class: "tile-value" }, item.value),
+        item.note ? h("span", { class: "tile-note" }, item.note) : null,
       ),
     ),
   );

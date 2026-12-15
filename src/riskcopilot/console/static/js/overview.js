@@ -86,6 +86,10 @@ function dayColumns(byDay, first, last) {
     const day = new Date(at).toISOString().slice(0, 10);
     days.push(found.get(day) || { day, high: 0, review: 0 });
   }
+  // Days before the first alert are left out: a period longer than the data would be mostly blank.
+  // 最初の alert より前の日は、出さない。データより長い期間を選ぶと、ほとんどが空白になるため。
+  const begun = days.findIndex((row) => row.high + row.review > 0);
+  days.splice(0, Math.max(0, begun));
   const most = Math.max(1, ...days.map((row) => row.high + row.review));
   const width = 100 / days.length;
   const columns = days.map((row, index) => {
@@ -116,6 +120,15 @@ function dayColumns(byDay, first, last) {
 }
 
 /**
+ * A named group of numbers. Example: group("Cases", [{label: "Open", value: "4,300"}]).
+ *
+ * 名前のついた、数字のまとまり。
+ */
+function group(title, items) {
+  return h("section", { class: `tile-group n${items.length}` }, h("div", { class: "group-title" }, title), tiles(items));
+}
+
+/**
  * The Overview screen. / Overview の画面。
  */
 export async function render(main, me, rest, params = new URLSearchParams()) {
@@ -133,24 +146,44 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       "div",
       { class: "toolbar" },
       chips(PERIODS.map((period) => ({ label: `${period} days`, href: `#overview?days=${period}`, on: period === days }))),
+      h(
+        "span",
+        { class: "states" },
+        h("span", { class: `badge ${release.healthy ? "ok" : "bad"}` }, release.healthy ? "Release healthy" : "Release alerting more"),
+        h("span", { class: `badge ${model.degraded ? "bad" : "ok"}` }, model.degraded ? "Model degrading" : "Model holding"),
+      ),
       h("span", { class: "hint" }, `${dayLabel(new Date(first).toISOString().slice(0, 10))} to ${dayLabel(found.as_of.slice(0, 10))} ${found.as_of.slice(0, 4)}. Open cases and deadlines are as they stand now.`),
     ),
-    tiles([
-      { label: "Alerts", value: count(alerts.total) },
-      { label: "Alert precision", value: positives.rate === null ? rate(null) : rate(1 - positives.rate) },
-      { label: "False positive rate", value: rate(positives.rate), tone: positives.rate !== null && positives.rate >= 0.35 ? "bad" : positives.rate >= 0.2 ? "warn" : "" },
-      { label: "Open cases", value: count(cases.open), href: "#cases" },
-      { label: "Median case age", value: cases.median_age_days === null ? "–" : `${cases.median_age_days} d` },
-      ...(disputes
-        ? [
-            { label: "Dispute win rate", value: rate(disputes.win_rate) },
-            { label: "Disputes overdue", value: count(disputes.overdue), tone: disputes.overdue ? "bad" : "", href: "#disputes?bucket=overdue" },
-            { label: "Due in 48 h", value: count(disputes.due_soon), tone: disputes.due_soon ? "warn" : "", href: "#disputes?bucket=due_soon" },
-          ]
-        : []),
-      { label: "Release", value: release.healthy ? "Healthy" : "Alerting more", tone: release.healthy ? "" : "bad" },
-      { label: "Model quality", value: model.degraded ? "Degrading" : "Holding", tone: model.degraded ? "bad" : "" },
-    ]),
+    h(
+      "div",
+      { class: "tile-groups" },
+      group("Detection", [
+        {
+          label: "Alert precision",
+          value: positives.rate === null ? rate(null) : rate(1 - positives.rate),
+          note: "of judged alerts were fraud",
+          lead: true,
+        },
+        { label: "Alerts", value: count(alerts.total), note: `${count(alerts.high)} high, ${count(alerts.review)} review` },
+        {
+          label: "False positive rate",
+          value: rate(positives.rate),
+          note: "of judged alerts were false alarms",
+          tone: positives.rate !== null && positives.rate >= 0.35 ? "bad" : positives.rate >= 0.2 ? "warn" : "",
+        },
+      ]),
+      group("Cases", [
+        { label: "Open", value: count(cases.open), href: "#cases", note: `${count(cases.unassigned)} unassigned` },
+        { label: "Median age", value: cases.median_age_days === null ? "–" : `${cases.median_age_days} d`, note: "of open cases" },
+      ]),
+      disputes
+        ? group("Disputes", [
+            { label: "Win rate", value: rate(disputes.win_rate), note: "of the decided ones" },
+            { label: "Overdue", value: count(disputes.overdue), tone: disputes.overdue ? "bad" : "", href: "#disputes?bucket=overdue", note: "past the deadline" },
+            { label: "Due in 48 h", value: count(disputes.due_soon), tone: disputes.due_soon ? "warn" : "", href: "#disputes?bucket=due_soon", note: "respond first" },
+          ])
+        : null,
+    ),
     h(
       "div",
       { class: "columns" },
