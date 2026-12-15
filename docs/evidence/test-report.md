@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 16:16 UTC, on commit `8c790ad`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 17:04 UTC, on commit `49f67b0`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 414 | 414 | 0 | 0 | 0 | 429 |
-| Security gate | 245 | 245 | 0 | 0 | 0 | 185 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 58 |
-| **All** | **673** | **673** | **0** | **0** | **0** | **672** |
+| Functional gate | 424 | 424 | 0 | 0 | 0 | 436 |
+| Security gate | 261 | 261 | 0 | 0 | 0 | 196 |
+| Quality gate | 14 | 14 | 0 | 0 | 0 | 60 |
+| **All** | **699** | **699** | **0** | **0** | **0** | **692** |
 
 ## Functional gate
 
@@ -31,6 +31,7 @@ Written by `make test-report` on 2026-12-15 16:16 UTC, on commit `8c790ad`. The 
 | [tests/ingestion/test_ingestion.py](../../tests/ingestion/test_ingestion.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 12 | 12 | 0 | 0 | 0 |
+| [tests/inspection/test_inspection.py](../../tests/inspection/test_inspection.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 8 | 8 | 0 | 0 | 0 |
 | [tests/monitoring/test_drift.py](../../tests/monitoring/test_drift.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
@@ -79,6 +80,7 @@ Written by `make test-report` on 2026-12-15 16:16 UTC, on commit `8c790ad`. The 
 | [tests/ingestion/test_ingestion.py](../../tests/ingestion/test_ingestion.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 1 | 1 | 0 | 0 | 0 |
+| [tests/inspection/test_inspection.py](../../tests/inspection/test_inspection.py) | 16 | 16 | 0 | 0 | 0 |
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/llm/test_untrusted.py](../../tests/llm/test_untrusted.py) | 23 | 23 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 1 | 1 | 0 | 0 | 0 |
