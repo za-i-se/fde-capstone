@@ -13,7 +13,7 @@ A release is not only a commit. It is the list of everything that decides how th
 | Application | 0.1.0 |
 | Fraud model | `lr-20261126-40f5eb37`; alert thresholds 0.15 (review) and 0.90 (high) |
 | Rules | `rules-064a0cdd` (four rules) |
-| Database | migrations up to `0021_application_reads_the_metrics_views.sql` |
+| Database | migrations up to `0022_model_quality_views.sql` |
 | Prompts | dispute letters `representment-claims-1`; copilot `copilot-3` |
 | Approval limits | `approval-limits-1` |
 | Language model | `gpt-6-luna`, through the gateway |
@@ -44,7 +44,7 @@ All commands run from the repository's folder after the setup in the README. "Ev
 
 | Feature | How to check | What you should see | Evidence |
 |---|---|---|---|
-| Everything, quickly | `make test` | Lint clean; 664 tests pass (about nine minutes) | The three gates of the latest pipeline run |
+| Everything, quickly | `make test` | Lint clean; 670 tests pass (about nine minutes) | The three gates of the latest pipeline run |
 | The tests, gate by gate, as a report | `make test-report` | The numbers of each gate and each test file; nothing failed, nothing skipped | [test-report.md](evidence/test-report.md) |
 | The requirements matrix matches the brief | `make check-reqs` | `RESULT: PASS` | [requirements.md](requirements.md) |
 | Ingestion; nothing added the second time | `make data-small`, `make ingest` twice | The counts of the manifest; the second run adds nothing | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) |
@@ -84,7 +84,7 @@ In the order in which a client would feel them. The full list with reasons and p
 
 1. **A copilot answer takes too long.** P95 was 9.6 and 11.5 seconds with the real model, against a target of 8.
 2. **One scoring worker is the limit**: about 1,000 transactions a second, because it waits for the database one statement at a time.
-3. **The alert rules send no message.** Three rules are evaluated every minute and shown in Grafana; no contact point is set.
+3. **The alert rules send no message.** Four rules are evaluated every minute and shown in Grafana; no contact point is set.
 4. **Nothing is deployed.** The system runs on one machine. A deployment for others to use is the next step.
 5. **Keys are in a local file**, and the token key would open card tokens. Production needs a key service.
 6. **Complaints can be filtered by day only.** Search can be narrowed by merchant, reason code, payment method and days, but only merchant evidence carries all four.
@@ -101,7 +101,7 @@ In the order in which a client would feel them. The full list with reasons and p
 
 | Kind | What was run | Result | Where |
 |---|---|---|---|
-| Functional | 406 tests of ingestion, scoring, correlation, deadlines, approvals, the API and the copilot; the requirements matrix against the brief | All pass in the functional gate | [ci.yml](../.github/workflows/ci.yml), [pipeline-runs.md](evidence/pipeline-runs.md) |
+| Functional | 412 tests of ingestion, scoring, correlation, deadlines, approvals, the API and the copilot; the requirements matrix against the brief | All pass in the functional gate | [ci.yml](../.github/workflows/ci.yml), [pipeline-runs.md](evidence/pipeline-runs.md) |
 | Security | 244 tests: protection, access control, the leak tests of every exit, prompt injection. Static analysis, a dependency scan and a secret scan over the history. Negative tests for every role | All pass in the security gate; 0 of 410 planted values at any exit; every forbidden attempt refused and recorded | [access-control-negative-tests.json](evidence/access-control-negative-tests.json), [search-index-leak-check.json](evidence/search-index-leak-check.json), [scanner-comparison.json](evidence/scanner-comparison.json) |
 | AI quality | 14 tests with thresholds: recall and precision, rings, evidence completeness, claims backed by their sources, a sale day of good purchases. The copilot's sample questions three times with the real model | Recall 0.82 and precision 0.45 on the gate's dataset (0.916 on held-out data of the full one); 5 of 5 rings; completeness 1.00; 325 of 325 claims; no alert on 800 sale purchases; 12 of 12 checks in each run | [scoring-evaluation.json](evidence/scoring-evaluation.json), [ring-detection.json](evidence/ring-detection.json), [evidence-completeness.json](evidence/evidence-completeness.json), [draft-evaluation.json](evidence/draft-evaluation.json), [copilot-sample-questions.json](evidence/copilot-sample-questions.json) |
 | Load | 289 transactions a second for three minutes; a burst above one worker's limit; 50 people at the copilot; 20 answers from the real model | P99 49 ms; 163,100 events, none lost, none twice; 2,204 requests, none failed; the model's P95 9.6 s (target not met). Two bottlenecks fixed, one named | [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |

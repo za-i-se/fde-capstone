@@ -86,10 +86,11 @@ Decisions: [ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-das
 | Claim | Number | File | Produced by |
 |---|---|---|---|
 | The false positive rate is counted from the outcome a case is closed with | 14.9%: 654 of the 4,381 alerts of 1,500 closed cases | [simulated-outcomes.json](evidence/simulated-outcomes.json) | `make simulate-outcomes` |
-| The role Grafana reads with sees the views and nothing else | 17 views; every table, the vault, the privileged functions and every write refused | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
+| The role Grafana reads with sees the views and nothing else | 20 views; every table, the vault, the privileged functions and every write refused | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
 | No view and no label holds a token, an identifier or a personal value | Every row of every view read as that role; what Prometheus reads after requests that carried IDs | the same | |
-| Every panel and every alert rule asks for something that exists | 38 panels, 3 rules; each SQL query run as the role Grafana reads with | the same | |
+| Every panel and every alert rule asks for something that exists | 40 panels, 4 rules; each SQL query run as the role Grafana reads with | the same | |
 | The console and the Grafana dashboard give the same numbers | The console's alert count and win rate equal the dashboard's own queries for the same days; 12,515 alerts and 14.9% over 90 days on both | [test_metrics.py](../tests/monitoring/test_metrics.py), [ADR 0034](adr/0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.md) | `uv run pytest tests/monitoring` |
+| The model is watched while it runs | Precision 94.9% and 90.3% in the two newest judged weeks, recall 81.5% on 314 frauds a chargeback confirmed, stability index of the scores 0.15 at most: not degraded | [model-drift.json](evidence/model-drift.json), [ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md) | `make drift` |
 | Counting costs nothing measurable | 290 events a second with counting: P50 34, P95 44, P99 45 ms (without: 35, 45, 49) | [scoring-delay-with-metrics.json](evidence/scoring-delay-with-metrics.json) | `uv run python -m scripts.load_test --only steady --seconds 90` |
 
 ![The console's Overview](images/console-overview.jpg)

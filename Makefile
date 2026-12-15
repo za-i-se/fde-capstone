@@ -1,4 +1,4 @@
-.PHONY: setup lint test simulate-outcomes monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test simulate-outcomes drift monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -124,6 +124,9 @@ demo-check: ## Ask every part whether it is ready for a demonstration; changes n
 
 demo-down: ## Stop the API and the worker that demo-up started (the containers keep running; `make down` stops them) / demo-up が起動した API と worker を止める（コンテナは動いたまま。止めるのは `make down`）
 	uv run python -m scripts.demo down
+
+drift: migrate ## Check whether the fraud model is getting worse while it runs (precision from outcomes, recall from confirmed chargebacks, the spread of scores); fails when it is / 不正モデルが、動いているあいだに悪くなっていないかを調べる（outcome からの precision、確定したチャージバックからの recall、スコアの散らばり方）。悪化していれば失敗する
+	uv run python -m riskcopilot.monitoring.drift --report-out docs/evidence/model-drift.json
 
 monitor: migrate stream ## Start Prometheus (http://127.0.0.1:9090) and Grafana (http://127.0.0.1:3000, user admin, password GRAFANA_ADMIN_PASSWORD in .env) with the Risk and Operations dashboards / Prometheus（http://127.0.0.1:9090）と Grafana（http://127.0.0.1:3000。ユーザーは admin、パスワードは .env の GRAFANA_ADMIN_PASSWORD）を起動する。Risk と Operations のダッシュボードが入っている
 	docker compose --profile monitoring up -d prometheus grafana --wait

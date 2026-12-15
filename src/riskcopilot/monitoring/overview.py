@@ -28,7 +28,7 @@ import psycopg
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import READ_CASES, READ_DISPUTES
 from riskcopilot.disputes.deadlines import work_queue
-from riskcopilot.monitoring import releases
+from riskcopilot.monitoring import drift, releases
 
 # The periods the overview can look back over, in days. / Overview がさかのぼれる期間（日数）。
 PERIODS = (7, 30, 90)
@@ -61,7 +61,8 @@ def risk_overview(
     Out: {"as_of", "days", "alerts": {"total", "high", "review", "by_day", "by_reason"},
     "false_positives": {"closed_alerts", "false_alarms", "rate"}, "cases": {"open", "unassigned",
     "median_age_days", "by_age", "closed": {"fraud", "false_alarm"}, "median_hours_to_close"},
-    "disputes": {"won", "lost", "win_rate", "overdue", "due_soon", "later"}, "release": {...}}.
+    "disputes": {"won", "lost", "win_rate", "overdue", "due_soon", "later"}, "release": {...},
+    "model": the drift check (riskcopilot.monitoring.drift.check)}.
     Alerts, closed cases and decided disputes are those of the period; open cases and deadlines
     are as they stand at `now`. `disputes` is None for a person who does not read disputes.
     Raises `ValueError` for a period that is not offered.
@@ -126,6 +127,7 @@ def risk_overview(
             deadlines[item.bucket] += 1
         disputes = {"won": won, "lost": lost, "win_rate": share(won, won + lost), **deadlines}
     release = releases.health(connection)
+    model = drift.check(connection)
 
     high = sum(row[1] for row in by_day)
     review = sum(row[2] for row in by_day)
@@ -159,4 +161,5 @@ def risk_overview(
             "model_version": release["now"]["model_version"] if release["now"] else None,
             "rules_version": release["now"]["rules_version"] if release["now"] else None,
         },
+        "model": model,
     }

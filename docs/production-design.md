@@ -135,11 +135,11 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 **Alert rules**, evaluated every minute: a dispute past its response deadline with no response sent; the P95 wait for a score above two seconds for two minutes; the newest release raising alerts at twice the share of the release before.
 
-**How the numbers stay safe.** Grafana reads the database as a role that can read 17 views and nothing else; no view holds a token, an identifier, a person or free text. No value of a record is a label in Prometheus. Both are tested ([test_metrics.py](../tests/monitoring/test_metrics.py)).
+**How the numbers stay safe.** Grafana reads the database as a role that can read 20 views and nothing else; no view holds a token, an identifier, a person or free text. No value of a record is a label in Prometheus. Both are tested ([test_metrics.py](../tests/monitoring/test_metrics.py)).
 
 **The false positive rate** is counted from the outcome a case is closed with ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)): 14.9% over the alerts of 1,500 closed cases in the demo data.
 
-**In production.** The same views and the same series go to the organisation's observability stack; the three rules page a person; the outcomes come from analysts.
+**In production.** The same views and the same series go to the organisation's observability stack; the rules page a person; the outcomes come from analysts.
 
 ## A deployment for other people to use
 
@@ -165,14 +165,25 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Watching the model for drift
 
-**What exists.** The health check compares the share of alerts of a release with the release before it. That catches a sudden change caused by a release.
+**State: built for the model's outcomes and its scores** ([ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md)). Per-feature comparison and a scheduled run are the next part.
 
-**What it does not catch.** Slow change in the traffic while the model stays the same.
+**Two different things can go wrong.** A release can change the behaviour at once; the health check of a release catches that ([ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)). Or the traffic changes slowly while the model stays the same; that is drift, and this is its check.
 
-**Design.**
-- **Inputs.** Each week, compare the distribution of every feature and of the score with the weeks the model was trained on (population stability index); raise an event above a threshold.
-- **Outcomes.** Precision from analysts' decisions on cases (confirmed fraud or false alarm), available within days. Recall from chargebacks, which arrive weeks later. Both by week, against the quality gate's limits.
-- **Alerts.** Precision below the gate's floor for two weeks, or recall below 0.80 on a month of chargebacks, opens a task to retrain.
+| Signal | From | Known after | Degraded when |
+|---|---|---|---|
+| Precision | The outcome a case is closed with: of the alerts of a week that were judged, the share closed as fraud | Days | The two newest judged weeks are both under the gate's floor (40%), or both 15 points under the weeks before |
+| Recall | Fraud a chargeback confirmed (a lost dispute of the category fraud_unauthorised): the share that had raised an alert | Weeks | Under the gate's floor (80%) over the four newest weeks, on 100 or more |
+| Spread of scores | Each week's scores over ten steps against the first weeks (population stability index) | At once | Above 0.25 |
+
+**Where it is shown.** The console's Overview ("Is the model still as good as when it was released?"), the Risk dashboard in Grafana with an alert rule on the two floors, and `make drift`, which fails when the model is degraded.
+
+![Model quality in the console](images/console-model-quality.jpg)
+
+**On the demo data:** precision 94.9% and 90.3% in the two newest judged weeks, recall 81.5% on 314 confirmed frauds, stability index 0.15 at most. Not degraded ([model-drift.json](evidence/model-drift.json)).
+
+**In production.**
+- The same check every week on a schedule; degraded opens a task to retrain.
+- The spread of every feature, not of the score alone.
 - **The gate applies to a retrained model as to any release.** A new model file is a new manifest.
 
 ## Analysts' decisions back into training

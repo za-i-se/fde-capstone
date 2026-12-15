@@ -136,8 +136,9 @@ The production system is the same design with each part multiplied, made redunda
 | Pipeline | Three gates, a manifest, an image that is checked; nothing is deployed | The same, then staging, then production with a small share of traffic first | **Extended** |
 | Health of a release | A check that is asked ([ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)) | The same check on a schedule, with a page | **Extended** |
 | Traces | Built; one viewer | The same spans to the observability stack | Same |
-| Metrics and dashboards | Prometheus and Grafana beside the application: two dashboards and three alert rules ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The same numbers in the observability stack, with a page to a person | **Extended** |
-| Multi-agent work, drift monitoring, feedback into training | Designed only | Designed in [production-design.md](production-design.md) | **Designed only** |
+| Metrics and dashboards | Prometheus and Grafana beside the application: two dashboards and four alert rules ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The same numbers in the observability stack, with a page to a person | **Extended** |
+| Drift of the fraud model | Precision from outcomes, recall from confirmed chargebacks and the spread of scores, by week ([ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md)) | The same on a schedule, per feature, opening a task to retrain | **Extended** |
+| Multi-agent work, feedback into training | Designed only | Designed in [production-design.md](production-design.md) | **Designed only** |
 
 ## 7. How the design meets each non-functional requirement
 

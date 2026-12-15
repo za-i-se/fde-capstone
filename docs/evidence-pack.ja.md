@@ -86,10 +86,11 @@
 | 主張 | 数字 | ファイル | 作り方 |
 |---|---|---|---|
 | False positive rate は、case を閉じるときの outcome から数える | 14.9%: 閉じた case 1,500 件の alert 4,381 件のうち 654 件 | [simulated-outcomes.json](evidence/simulated-outcomes.json) | `make simulate-outcomes` |
-| Grafana が読むときの役割に見えるのは、view だけ | view は 17 個。表、vault、特権の関数、すべての書き込みは拒否される | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
+| Grafana が読むときの役割に見えるのは、view だけ | view は 20 個。表、vault、特権の関数、すべての書き込みは拒否される | [test_metrics.py](../tests/monitoring/test_metrics.py) | `uv run pytest tests/monitoring` |
 | どの view にも、どの label にも、トークン・ID・個人の値はない | すべての view の全行を、その役割で読む。ID を含むリクエストのあとで、Prometheus が読むものを調べる | 同上 | |
-| どの panel も、どの alert rule も、実在するものを求めている | panel 38 個、rule 3 つ。SQL のクエリはすべて、Grafana が読むときの役割で実行する | 同上 | |
+| どの panel も、どの alert rule も、実在するものを求めている | panel 40 個、rule 4 つ。SQL のクエリはすべて、Grafana が読むときの役割で実行する | 同上 | |
 | Console と Grafana の dashboard は、同じ数字を出す | 同じ日数で、console の alert の件数と勝率が、dashboard のクエリの結果と一致する。90 日では、どちらも alert 12,515 件、14.9% | [test_metrics.py](../tests/monitoring/test_metrics.py)、[ADR 0034](adr/0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.md) | `uv run pytest tests/monitoring` |
+| モデルを、動いているあいだも見張っている | 判断できる新しい 2 週の precision は 94.9% と 90.3%。チャージバックで確定した fraud 314 件での recall は 81.5%。スコアの stability index は最大 0.15: 悪化していない | [model-drift.json](evidence/model-drift.json)、[ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md) | `make drift` |
 | 数えることの負荷は、測れないほど小さい | 数えながら 1 秒 290 件: P50 34、P95 44、P99 45 ms（数えないとき: 35、45、49） | [scoring-delay-with-metrics.json](evidence/scoring-delay-with-metrics.json) | `uv run python -m scripts.load_test --only steady --seconds 90` |
 
 ![Console の Overview](images/console-overview.jpg)

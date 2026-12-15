@@ -706,7 +706,10 @@ def test_risk_overview_is_served_by_what_a_person_may_read(site):
     merchant = site.login(MERCHANT_A_USER).get("/api/risk-overview")
 
     assert found.status_code == 200 and found.json()["days"] == 30 and week["days"] == 7
-    assert set(found.json()) == {"as_of", "days", "alerts", "false_positives", "cases", "disputes", "release"}
+    assert set(found.json()) == {
+        "as_of", "days", "alerts", "false_positives", "cases", "disputes", "release", "model",
+    }  # fmt: skip
+    assert found.json()["model"]["degraded"] is False and found.json()["model"]["weeks"]
     assert week["alerts"]["total"] <= found.json()["alerts"]["total"] and found.json()["disputes"]["won"] >= 0
     assert support.status_code == 200 and support.json()["disputes"] is None
     assert (odd.status_code, merchant.status_code) == (422, 403)

@@ -42,7 +42,7 @@
 | Evidence の完全性が 90% 以上 | **Met** | 1.00: 3,000 件の dispute のうち 3,000 件で、ラベルと一致 | reason code と evidence の決まりは、模したもので、ネットワークのものではない | ネットワークの本物の決まり |
 | 15 分以内に rollback し、確認する | 8,000 件では **Met**。本番の量では **UNTESTED** | 検知から、対照と等しいデータベースになるまで 16.6 秒（[bad-release-drill.json](evidence/bad-release-drill.json)） | 修復は、履歴の全体を読み直す。ここでは数秒だが、2,500 万件の 1 日なら数時間 | 影響を受けた最初の取引の近くの、保存した状態から修復する |
 | End-to-end の trace と、security の audit event | **Met** | 作って、テストしてある | | |
-| リスクの metrics と dashboard | **Met** | dashboard 2 枚と alert rule 3 つが、測った数字を読む。panel のクエリはすべて、Grafana が読むときの役割で、テストの中で実行する（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | alert rule は、状態を Grafana に出す。メッセージは送らない | 3 つの rule の通知先（チャットや呼び出し） |
+| リスクの metrics と dashboard | **Met** | dashboard 2 枚と alert rule 4 つが、測った数字を読む。panel のクエリはすべて、Grafana が読むときの役割で、テストの中で実行する（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | alert rule は、状態を Grafana に出す。メッセージは送らない | Rule の通知先（チャットや呼び出し） |
 
 ## 2. セキュリティ要件
 

@@ -68,6 +68,15 @@ COLUMNS = {
     "security_events": {"occurred_at", "kind", "source"},
     "audit_outcomes": {"occurred_at", "action", "outcome"},
     "pipeline": {"newest_stored", "newest_scored", "transactions", "unscored", "failed_runs", "stuck_runs"},
+    "model_quality_by_week": {
+        "week", "alerts", "judged_alerts", "fraud_alerts", "alert_precision", "confirmed_fraud",
+        "confirmed_fraud_alerted", "chargeback_recall",
+    },
+    "model_quality_floor": {
+        "precision_weeks_judged", "precision_lowest", "precision_highest", "precision_below_floor",
+        "recall_confirmed_fraud", "recall", "recall_below_floor",
+    },
+    "scores_by_week_and_step": {"week", "step", "scores"},
     "release_health": {
         "model_version", "rules_version", "scored", "share", "last_at", "share_before", "unhealthy",
     },
@@ -420,15 +429,17 @@ def test_every_dashboard_query_runs_as_the_reader_role_and_reads_only_the_metric
             empty.append(title)
 
     assert len(queries) >= 20
-    # Nothing was closed in this data, so the panels about closed cases have nothing to show.
-    # このデータでは何も閉じていないので、閉じたケースの panel には、見せるものがない。
-    assert empty == ["Cases closed a day, by outcome"]
+    # Nothing was closed in this data, so the panels about closed cases have nothing to show:
+    # the cases closed a day, and the precision line of the model's quality.
+    # このデータでは何も閉じていないので、閉じたケースの panel には、見せるものがない:
+    # 日ごとの閉じたケースと、モデルの品質の precision の線。
+    assert empty == ["Cases closed a day, by outcome", "Model quality, by week"]
 
 
 def test_alert_rules_ask_the_metrics_views_and_known_series_for_one_number_each(reader):
-    """Three rules. Each SQL rule returns one number for the reader role; the other names series that exist.
+    """Four rules. Each SQL rule returns one number for the reader role; the other names series that exist.
 
-    rule は3つ。SQL の rule は、読む役割に対して数字を1つ返す。もう1つは、実在する系列の名前を使う。
+    rule は4つ。SQL の rule は、読む役割に対して数字を1つ返す。もう1つは、実在する系列の名前を使う。
     """
     path = Path(__file__).parents[2] / "ops" / "grafana" / "provisioning" / "alerting" / "rules.yml"
     rules = yaml.safe_load(path.read_text(encoding="utf-8"))["groups"][0]["rules"]
@@ -448,7 +459,7 @@ def test_alert_rules_ask_the_metrics_views_and_known_series_for_one_number_each(
             assert named and all(name.removesuffix("_bucket") in exposed for name in named)
             asked.append("prometheus")
 
-    assert sorted(asked) == ["prometheus", "sql", "sql"] and len({rule["uid"] for rule in rules}) == 3
+    assert sorted(asked) == ["prometheus", "sql", "sql", "sql"] and len({rule["uid"] for rule in rules}) == 4
 
 
 # --- the console's Overview / コンソールの Overview ---

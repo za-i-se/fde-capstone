@@ -42,7 +42,7 @@ What each word means here:
 | Evidence completeness of at least 90% | **Met** | 1.00: agrees with the labels for 3,000 of 3,000 disputes | The reason codes and evidence rules are a modelled set, not a network's | The networks' real rules |
 | Rollback within 15 minutes, with verification | **Met** on 8,000 transactions; **UNTESTED** at production volume | 16.6 seconds from detection to a database equal to the control ([bad-release-drill.json](evidence/bad-release-drill.json)) | The repair replays the whole history, which is seconds here and hours for a day of 25 million | Repair from a saved state near the first affected transaction |
 | End-to-end traces and security audit events | **Met** | Built and tested | | |
-| Risk metrics and dashboards | **Met** | Two dashboards and three alert rules read the measured numbers; every panel query is run in the tests as the role Grafana reads with ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The alert rules show their state in Grafana and send no message | A contact point (chat or pager) for the three rules |
+| Risk metrics and dashboards | **Met** | Two dashboards and four alert rules read the measured numbers; every panel query is run in the tests as the role Grafana reads with ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The alert rules show their state in Grafana and send no message | A contact point (chat or pager) for the rules |
 
 ## 2. Security requirements
 

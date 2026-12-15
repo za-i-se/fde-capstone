@@ -1,0 +1,121 @@
+{
+  "degraded": false,
+  "reasons": [],
+  "precision": {
+    "judged": true,
+    "newest_weeks": [
+      0.9492,
+      0.903
+    ],
+    "usual_before": 0.8514,
+    "below_floor": false,
+    "dropped": false
+  },
+  "recall": {
+    "judged": true,
+    "confirmed_fraud": 314,
+    "value": 0.8153,
+    "below_floor": false
+  },
+  "score_shift": {
+    "judged": true,
+    "highest_index": 0.1479,
+    "moved": false,
+    "weeks": [
+      {
+        "week": "2026-10-26",
+        "scores": 1867,
+        "index": 0.0587,
+        "reference": true
+      },
+      {
+        "week": "2026-11-02",
+        "scores": 13413,
+        "index": 0.0009,
+        "reference": true
+      },
+      {
+        "week": "2026-11-09",
+        "scores": 13462,
+        "index": 0.0349,
+        "reference": false
+      },
+      {
+        "week": "2026-11-16",
+        "scores": 13516,
+        "index": 0.0708,
+        "reference": false
+      },
+      {
+        "week": "2026-11-23",
+        "scores": 13507,
+        "index": 0.0867,
+        "reference": false
+      },
+      {
+        "week": "2026-11-30",
+        "scores": 4235,
+        "index": 0.1479,
+        "reference": false
+      }
+    ]
+  },
+  "weeks": [
+    {
+      "week": "2026-10-26",
+      "alerts": 357,
+      "judged_alerts": 357,
+      "precision": 0.7479,
+      "confirmed_fraud": 32,
+      "recall": 0.8438
+    },
+    {
+      "week": "2026-11-02",
+      "alerts": 2729,
+      "judged_alerts": 2063,
+      "precision": 0.7867,
+      "confirmed_fraud": 150,
+      "recall": 0.7533
+    },
+    {
+      "week": "2026-11-09",
+      "alerts": 2795,
+      "judged_alerts": 613,
+      "precision": 0.9233,
+      "confirmed_fraud": 97,
+      "recall": 0.8866
+    },
+    {
+      "week": "2026-11-16",
+      "alerts": 2789,
+      "judged_alerts": 573,
+      "precision": 0.9476,
+      "confirmed_fraud": 55,
+      "recall": 0.8545
+    },
+    {
+      "week": "2026-11-23",
+      "alerts": 2762,
+      "judged_alerts": 610,
+      "precision": 0.9492,
+      "confirmed_fraud": 12,
+      "recall": 0.8333
+    },
+    {
+      "week": "2026-11-30",
+      "alerts": 1083,
+      "judged_alerts": 165,
+      "precision": 0.903,
+      "confirmed_fraud": 0,
+      "recall": null
+    }
+  ],
+  "limits": {
+    "precision_floor": 0.4,
+    "precision_drop": 0.15,
+    "recall_floor": 0.8,
+    "judged_alerts_a_week": 100,
+    "confirmed_fraud": 100,
+    "score_shift": 0.25
+  }
+}

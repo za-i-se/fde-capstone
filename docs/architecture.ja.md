@@ -142,8 +142,9 @@
 | Pipeline | 3 つの gate、manifest、検査されるイメージ。何も配備しない | 同じ。そのあと staging、次に本番（最初は取引の一部だけ） | **広げる** |
 | Release の健康 | 尋ねられたときに動く検査（[ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)） | 同じ検査を定期的に動かし、人を呼び出す | **広げる** |
 | Trace | 作ってある。見る画面は 1 つ | 同じ span を observability の仕組みへ | 同じ |
-| Metrics と dashboard | アプリの横に Prometheus と Grafana: dashboard 2 枚と alert rule 3 つ（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | 同じ数字を observability の仕組みに入れ、人を呼び出す | **Extended** |
-| 複数の agent、drift の監視、学習への feedback | 設計のみ | [production-design.md](production-design.md) に設計 | **設計のみ** |
+| Metrics と dashboard | アプリの横に Prometheus と Grafana: dashboard 2 枚と alert rule 4 つ（[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)） | 同じ数字を observability の仕組みに入れ、人を呼び出す | **Extended** |
+| 不正モデルの drift | Outcome からの precision、確定したチャージバックからの recall、スコアの散らばり方を、週ごとに（[ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md)） | 同じものを定期的に、特徴量ごとに動かし、再学習の作業を起こす | **Extended** |
+| 複数の agent、学習への feedback | 設計のみ | [production-design.md](production-design.md) に設計 | **設計のみ** |
 
 ## 7. 非機能要件ごとに、設計がどう満たすか
 

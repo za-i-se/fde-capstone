@@ -1,4 +1,4 @@
-# Three things somebody should be told about without looking at a dashboard. Each is a query that
+# Four things somebody should be told about without looking at a dashboard. Each is a query that
 # returns one number and a limit for it. Grafana evaluates them every minute and shows their state
 # under Alerting; no message is sent anywhere, because no contact point is set.
 #
@@ -6,14 +6,16 @@
 # 2. A transaction waits more than two seconds for its score (the target is under 100 ms).
 # 3. The release that scores now raises alerts twice as often as the one before it (a bad release,
 #    ADR 0029).
+# 4. The fraud model's precision or recall is under the quality gate's floor (drift, ADR 0035).
 #
-# ダッシュボードを見ていなくても、誰かに知らせるべきこと3つ。どれも、数字を1つ返すクエリと、その上限。
+# ダッシュボードを見ていなくても、誰かに知らせるべきこと4つ。どれも、数字を1つ返すクエリと、その上限。
 # Grafana が1分ごとに評価し、状態を Alerting の画面に出す。通知先を設定していないので、メッセージは
 # どこにも送らない。
 #
 # 1. 返答を送らないまま、返答の期限を過ぎた dispute がある（そのままでは、お金を失う）。
 # 2. 取引が、スコアを 2 秒より長く待っている（目標は 100 ms 未満）。
 # 3. いま採点しているリリースが、前のリリースの 2 倍の頻度で alert を出している（悪いリリース。ADR 0029）。
+# 4. 不正モデルの precision か recall が、品質ゲートの下限を下回っている（ドリフト。ADR 0035）。
 apiVersion: 1
 
 groups:
@@ -111,3 +113,34 @@ groups:
         annotations:
           summary: The release that scores now raises alerts at twice the share of the release before it, or more.
           description: Roll the release back, then compute again what it scored (docs/postmortems, ADR 0029).
+
+      - uid: rc-model-quality
+        title: The fraud model's precision or recall is under the floor
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: riskcopilot-postgres
+            model:
+              refId: A
+              rawSql: SELECT (precision_below_floor::int + recall_below_floor::int)::float AS under_floor FROM metrics.model_quality_floor
+              format: table
+              rawQuery: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: plan-this-week }
+        annotations:
+          summary: Precision from analysts' outcomes or recall from confirmed chargebacks is under the quality gate's floor.
+          description: See the Risk dashboard, "Model quality, by week", and run `make drift` for the full check. The model may need retraining.
+

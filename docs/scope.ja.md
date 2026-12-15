@@ -81,7 +81,8 @@
 | ingestion から copilot までの trace。security の audit event | **Built** | span は、一覧にある属性だけを持つ。4,307 個の span のどれにも、仕込んだ値はなかった（[tracing.json](evidence/tracing.json)） | span を observability の仕組みへ送る |
 | リスクの metrics と dashboard | **Built** | Console の Overview が、リスクの数字を、case を扱う人に見せる（[ADR 0034](adr/0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.md)）。サービスを動かす人向けには、Grafana の dashboard 2 枚（Risk と Operations）と alert rule 3 つ。設定はすべてファイルから入れる。業務の数字は、読み取り専用の役割に見える view を通してデータベースから、いま動いている数字は Prometheus から取る（[ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md)、[ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)）。閉じた case 1,500 件で、false positive は 15% | alert rule の通知先。アナリストが付けた outcome |
 | fraud のモデル、fraud ring、evidence、出典、漏えいのための評価の枠組み | **Built** | 自前の指標。しきい値を下回ると、quality gate が release を止める | 顧客のラベルつきのデータ |
-| モデルの drift の監視。アナリストの判断を学習へ戻す。モデルに反論文を採点させる | **Designed only** | [production-design.md](production-design.md#watching-the-model-for-drift) | 設計のとおり |
+| モデルの drift の監視 | **Built** | Case を閉じるときの outcome から、週ごとの precision（新しい 2 週で 94.9% と 90.3%）。チャージバックで確定した fraud から recall（314 件で 81.5%）。スコアの散らばり方を、最初の週と比べる。Console と、Grafana の dashboard（alert rule つき）に出し、モデルが悪化したら失敗する検査にもなっている（[ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md)） | 特徴量ごとの比較。定期的に動かして、再学習の作業を起こすこと |
+| アナリストの判断を学習へ戻す。モデルに反論文を採点させる | **Designed only** | [production-design.md](production-design.md#analysts-decisions-back-into-training) | 設計のとおり |
 
 ## システム全体の性質
 

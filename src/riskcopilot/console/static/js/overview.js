@@ -17,7 +17,7 @@
  */
 
 import { get } from "./api.js";
-import { chips, facts, fill, h, s, section, tiles } from "./dom.js";
+import { chips, facts, fill, h, s, section, table, tiles } from "./dom.js";
 import { count } from "./format.js";
 import { reason } from "./reference.js";
 
@@ -123,7 +123,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
   const found = await get(`/api/risk-overview?days=${days}`);
   const last = Date.parse(found.as_of.slice(0, 10));
   const first = last - (days - 1) * DAY;
-  const { alerts, cases, disputes, release } = found;
+  const { alerts, cases, disputes, release, model } = found;
   const positives = found.false_positives;
 
   fill(
@@ -148,6 +148,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
           ]
         : []),
       { label: "Release", value: release.healthy ? "Healthy" : "Alerting more", tone: release.healthy ? "" : "bad" },
+      { label: "Model quality", value: model.degraded ? "Degrading" : "Holding", tone: model.degraded ? "bad" : "" },
     ]),
     h(
       "div",
@@ -220,6 +221,33 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
           ["Model", release.model_version || "–"],
           ["Rules", release.rules_version || "–"],
         ]),
+      ),
+    ),
+    section(
+      "Is the model still as good as when it was released?",
+      h("p", { class: model.degraded ? "error" : "ok", role: "status" }, model.degraded ? "Degrading: time to look at retraining" : "Holding"),
+      model.reasons.map((sentence) => h("p", { class: "hint" }, `${sentence[0].toUpperCase()}${sentence.slice(1)}.`)),
+      h(
+        "p",
+        { class: "hint" },
+        `Precision comes from the outcome cases are closed with, recall from fraud that a chargeback confirmed. Floors: precision ${rate(model.limits.precision_floor)}, recall ${rate(model.limits.recall_floor)}. A week counts once ${count(model.limits.judged_alerts_a_week)} of its alerts are judged.`,
+      ),
+      facts([
+        ["Precision, the two newest judged weeks", model.precision.newest_weeks.map(rate).join(" and ") || "–"],
+        ["Recall on confirmed fraud", `${rate(model.recall.value)} of ${count(model.recall.confirmed_fraud)}`],
+        ["Spread of scores against the first weeks", model.score_shift.highest_index === null ? "–" : `index ${model.score_shift.highest_index} at most (moved above ${model.limits.score_shift})`],
+      ]),
+      table(
+        [
+          { title: "Week of", cell: (row) => dayLabel(row.week) },
+          { title: "Alerts", class: "number", cell: (row) => count(row.alerts) },
+          { title: "Judged", class: "number", cell: (row) => count(row.judged_alerts) },
+          { title: "Precision", class: "number strong", cell: (row) => (row.judged_alerts >= model.limits.judged_alerts_a_week ? rate(row.precision) : "–") },
+          { title: "Fraud confirmed by chargeback", class: "number", cell: (row) => count(row.confirmed_fraud) },
+          { title: "Recall", class: "number strong", cell: (row) => rate(row.recall) },
+        ],
+        model.weeks,
+        "Nothing has been scored yet.",
       ),
     ),
   );

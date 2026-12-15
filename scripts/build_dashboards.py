@@ -358,6 +358,41 @@ def risk() -> dict:
                 min=0,
                 max=100,
             ),
+            over_time(
+                "Model quality, by week",
+                [
+                    sql(
+                        "SELECT week AS time, 100 * alert_precision AS precision FROM "
+                        "metrics.model_quality_by_week "
+                        "WHERE judged_alerts >= 100 AND $__timeFilter(week) ORDER BY 1",
+                        series=True,
+                    ),
+                    sql(
+                        "SELECT week AS time, 100 * chargeback_recall AS recall FROM "
+                        "metrics.model_quality_by_week "
+                        "WHERE confirmed_fraud > 0 AND $__timeFilter(week) ORDER BY 1",
+                        series=True,
+                    ),
+                ],
+                unit="percent",
+                min=0,
+                max=100,
+                description="Precision: alerts of the week whose case was closed as fraud, among those "
+                "judged. "
+                "Recall: fraud confirmed by a chargeback that had raised an alert. Floors: 40% and 80%.",
+            ),
+            table(
+                "Model quality against the floors",
+                sql(
+                    "SELECT precision_weeks_judged AS weeks_judged, 100 * "
+                    "precision_lowest AS precision_lowest_pct, "
+                    "precision_below_floor, recall_confirmed_fraud AS confirmed_fraud, "
+                    "100 * recall AS recall_pct, "
+                    "recall_below_floor FROM metrics.model_quality_floor"
+                ),
+                description="The two newest weeks with 100 judged alerts against the precision floor of 40%; "
+                "the four newest weeks with confirmed fraud against the recall floor of 80%.",
+            ),
             table(
                 "Deadlines of open disputes",
                 sql(
