@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 11:38 UTC, on commit `6cd97a6`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 11:58 UTC, on commit `5aab37f`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 406 | 406 | 0 | 0 | 0 | 432 |
-| Security gate | 244 | 244 | 0 | 0 | 0 | 189 |
+| Functional gate | 412 | 412 | 0 | 0 | 0 | 436 |
+| Security gate | 244 | 244 | 0 | 0 | 0 | 188 |
 | Quality gate | 14 | 14 | 0 | 0 | 0 | 60 |
-| **All** | **664** | **664** | **0** | **0** | **0** | **681** |
+| **All** | **670** | **670** | **0** | **0** | **0** | **684** |
 
 ## Functional gate
 
@@ -32,6 +32,7 @@ Written by `make test-report` on 2026-12-15 11:38 UTC, on commit `6cd97a6`. The 
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 12 | 12 | 0 | 0 | 0 |
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 8 | 8 | 0 | 0 | 0 |
+| [tests/monitoring/test_drift.py](../../tests/monitoring/test_drift.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/monitoring/test_releases.py](../../tests/monitoring/test_releases.py) | 5 | 5 | 0 | 0 | 0 |
