@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 05:49 UTC, on commit `0dc56a4`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 06:52 UTC, on commit `e66e951`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 379 | 379 | 0 | 0 | 0 | 375 |
-| Security gate | 235 | 235 | 0 | 0 | 0 | 173 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 59 |
-| **All** | **628** | **628** | **0** | **0** | **0** | **607** |
+| Functional gate | 386 | 386 | 0 | 0 | 0 | 376 |
+| Security gate | 235 | 235 | 0 | 0 | 0 | 172 |
+| Quality gate | 14 | 14 | 0 | 0 | 0 | 58 |
+| **All** | **635** | **635** | **0** | **0** | **0** | **606** |
 
 ## Functional gate
 
@@ -16,7 +16,7 @@ Written by `make test-report` on 2026-12-15 05:49 UTC, on commit `0dc56a4`. The 
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 29 | 29 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
-| [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 23 | 23 | 0 | 0 | 0 |
+| [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 24 | 24 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/correlation/test_rings.py](../../tests/correlation/test_rings.py) | 15 | 15 | 0 | 0 | 0 |
 | [tests/datagen/test_build.py](../../tests/datagen/test_build.py) | 12 | 12 | 0 | 0 | 0 |
@@ -37,7 +37,7 @@ Written by `make test-report` on 2026-12-15 05:49 UTC, on commit `0dc56a4`. The 
 | [tests/release/test_manifest.py](../../tests/release/test_manifest.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/retrieval/test_chunking.py](../../tests/retrieval/test_chunking.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/retrieval/test_comparison.py](../../tests/retrieval/test_comparison.py) | 4 | 4 | 0 | 0 | 0 |
-| [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py) | 22 | 22 | 0 | 0 | 0 |
+| [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py) | 28 | 28 | 0 | 0 | 0 |
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 16 | 16 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/stream/test_stream.py](../../tests/stream/test_stream.py) | 4 | 4 | 0 | 0 | 0 |
