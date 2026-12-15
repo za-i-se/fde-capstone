@@ -31,6 +31,8 @@ Hybrid search merges two rankings: one from PostgreSQL's full text, one from the
 - A question a policy answers, narrowed by payment method or by days, returns no policy.
 - A dispute's reason code is changed: its chunks are relabelled in the table and beside their vectors, the embedder is not called, and a search by the new code finds them.
 - The copilot's tool passes the filters on; a day that is not a date ends the call with a sentence saying so.
+- Asked once with the real model (three questions, one run each, not a repeated measurement): "delivery proofs from UPI disputes received since 20 November 2026" became `payment_method: upi, received_from: 2026-11-20`; "reason code C20 that were paid by card" became `reason_code: C20, payment_method: card`; "received between 11 and 15 November 2026" became `received_from: 2026-11-11, received_to: 2026-11-15`. Each answer was kept with four or five cited statements.
+- On the development data the indexer relabelled 28,454 chunks and their points and embedded none; the 105 policy chunks were left as they were.
 
 ## Trade-offs
 
