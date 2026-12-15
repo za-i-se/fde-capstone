@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-15 09:41 UTC, on commit `e62280c`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-15 09:57 UTC, on commit `c9b3016`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 399 | 399 | 0 | 0 | 0 | 424 |
-| Security gate | 243 | 243 | 0 | 0 | 0 | 223 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 77 |
-| **All** | **656** | **656** | **0** | **0** | **0** | **724** |
+| Functional gate | 400 | 400 | 0 | 0 | 0 | 421 |
+| Security gate | 243 | 243 | 0 | 0 | 0 | 196 |
+| Quality gate | 14 | 14 | 0 | 0 | 0 | 76 |
+| **All** | **657** | **657** | **0** | **0** | **0** | **693** |
 
 ## Functional gate
 
@@ -42,7 +42,7 @@ Written by `make test-report` on 2026-12-15 09:41 UTC, on commit `e62280c`. The 
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 16 | 16 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/stream/test_stream.py](../../tests/stream/test_stream.py) | 4 | 4 | 0 | 0 | 0 |
-| [tests/test_ci_scope.py](../../tests/test_ci_scope.py) | 23 | 23 | 0 | 0 | 0 |
+| [tests/test_ci_scope.py](../../tests/test_ci_scope.py) | 24 | 24 | 0 | 0 | 0 |
 | [tests/test_evidence_charts.py](../../tests/test_evidence_charts.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_health.py](../../tests/test_health.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/test_load_test.py](../../tests/test_load_test.py) | 5 | 5 | 0 | 0 | 0 |
