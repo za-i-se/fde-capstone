@@ -137,6 +137,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
     ),
     tiles([
       { label: "Alerts", value: count(alerts.total) },
+      { label: "Alert precision", value: positives.rate === null ? rate(null) : rate(1 - positives.rate) },
       { label: "False positive rate", value: rate(positives.rate), tone: positives.rate !== null && positives.rate >= 0.35 ? "bad" : positives.rate >= 0.2 ? "warn" : "" },
       { label: "Open cases", value: count(cases.open), href: "#cases" },
       { label: "Median case age", value: cases.median_age_days === null ? "–" : `${cases.median_age_days} d` },
@@ -175,7 +176,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       { class: "columns" },
       section(
         "Were the alerts right?",
-        h("p", { class: "hint" }, "Counted from the outcome a case is closed with: fraud or false alarm."),
+        h("p", { class: "hint" }, "Counted from the outcome a case is closed with: fraud or false alarm. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."),
         bars([
           { name: "Closed as fraud", value: cases.closed.fraud, tone: "bad" },
           { name: "Closed as false alarm", value: cases.closed.false_alarm },

@@ -24,6 +24,12 @@ FROM build AS seed-build
 RUN uv sync --frozen --no-default-groups --group data --no-editable
 
 FROM python:3.12-slim AS seed
+# Tesseract reads the text of scanned images (evidence that arrives as a photo or a scan). Without it
+# an image is registered as unreadable.
+# Tesseract は、スキャン画像の文字を読む（写真やスキャンで届く evidence）。なければ、画像は「読めない」として
+# 登録される。
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=seed-build /app/.venv /app/.venv
@@ -39,6 +45,12 @@ CMD ["python", "-m", "scripts.seed_demo"]
 FROM python:3.12-slim
 # Run as an unprivileged user.
 # 権限のないユーザーで動かす。
+# Tesseract reads the text of scanned images (evidence that arrives as a photo or a scan). Without it
+# an image is registered as unreadable.
+# Tesseract は、スキャン画像の文字を読む（写真やスキャンで届く evidence）。なければ、画像は「読めない」として
+# 登録される。
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv

@@ -4,6 +4,7 @@
 #   ops/azure/provision.sh base                 # resource group, budget alert, registry, key vault, identity, environment
 #   ops/azure/provision.sh stores               # PostgreSQL and Qdrant as containers nobody outside can reach
 #   ops/azure/provision.sh dataset              # upload data/generated (synthetic) to a private store; a read-only link goes into the key vault
+#   uv run python ops/azure/backup.py <suffix> setup|run   # backups on a private share; the stores restore themselves after a restart
 #   ops/azure/provision.sh console <commit>     # the API with the console (public, HTTPS) and the seed job
 #   ops/azure/provision.sh seed                 # run the seed job once: fills the empty database with synthetic data
 #   ops/azure/provision.sh address              # the address to open
@@ -88,14 +89,16 @@ stores() {
   local identity
   identity=$(identity_id)
   # PostgreSQL as a container: the managed service was not offered to a free trial subscription
-  # (ADR 0036). Its disk lives as long as the container; after a restart the seed job fills it again.
+  # (ADR 0036). Its disk lives as long as the container; after a restart it loads the last backup
+  # by itself (ops/azure/backup.py), and without a backup the seed job fills it again.
   # PostgreSQL をコンテナで動かす: 管理型のサービスは、無料の試用では使えなかった（ADR 0036）。
-  # ディスクは、コンテナと同じ寿命。再起動のあとは、seed のジョブがもう一度満たす。
+  # ディスクは、コンテナと同じ寿命。再起動のあとは、最後のバックアップを自分で読み込む
+  # （ops/azure/backup.py）。バックアップがなければ、seed のジョブがもう一度満たす。
   az containerapp create -g "$GROUP" -n postgres --environment "$ENVIRONMENT" \
     --image "${REGISTRY}.azurecr.io/postgres:17-alpine" --registry-server "${REGISTRY}.azurecr.io" \
     --registry-identity "$identity" --user-assigned "$identity" \
     --ingress internal --transport tcp --target-port 5432 --exposed-port 5432 \
-    --cpu 0.5 --memory 1.0Gi --min-replicas 1 --max-replicas 1 \
+    --cpu 1.0 --memory 2.0Gi --min-replicas 1 --max-replicas 1 \
     --secrets "$(secret postgres-password)" \
     --env-vars POSTGRES_DB=riskcopilot POSTGRES_USER=riskcopilot POSTGRES_PASSWORD=secretref:postgres-password \
       PGDATA=/var/lib/postgresql/data/pgdata -o none
