@@ -2,7 +2,7 @@
 <title id="t">The prototype as built</title>
 <desc id="d">Files are ingested through a clear zone; transactions go through the event stream to the scoring worker; everything is stored protected in PostgreSQL; documents are indexed into the vector database; the API serves the console and calls the model through one gateway. All of it runs on one machine with Docker Compose.</desc>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#374151"/></marker>
-<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
+<style>text{font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic","Noto Sans JP",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
 <rect width="1000" height="640" fill="#FFFFFF"/>
 <text x="24" y="30" class="head" text-anchor="start">Prototype: what is built and runs (one machine, Docker Compose)</text>
 <rect x="20" y="50" width="960" height="480" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>

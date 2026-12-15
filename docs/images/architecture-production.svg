@@ -2,7 +2,7 @@
 <title id="t">Target production architecture</title>
 <desc id="d">The same parts, placed in two regions inside India, each multiplied and made redundant: tokenisation at the gateway's edge, a three-node event stream with partitions, a pool of scoring workers with a shared feature store, a database with replicas and daily partitions, object storage for evidence, a vector cluster, API instances behind a load balancer with single sign-on, keys in a hardware security module, an in-region model endpoint, and one observability stack.</desc>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#374151"/></marker>
-<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
+<style>text{font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic","Noto Sans JP",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
 <rect width="1000" height="700" fill="#FFFFFF"/>
 <text x="24" y="30" class="head" text-anchor="start">Target production: the same parts, multiplied, inside India</text>
 <rect x="20" y="50" width="960" height="530" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>
