@@ -217,7 +217,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| NFR-00 | これらは本番の設計目標である。すべてを設計で扱い、テストできるものはテストし、結果を正直に報告する。 | 本番の設計目標。すべて設計で扱い、測れるものは測り、正直に報告する | RUB | Document | Not started | — |
+| NFR-00 | これらは本番の設計目標である。すべてを設計で扱い、テストできるものはテストし、結果を正直に報告する。 | 本番の設計目標。すべて設計で扱い、測れるものは測り、正直に報告する | RUB | Document | Done | [architecture.md](architecture.md), section 7 (how the design meets each requirement, and whether it was tested) and [exceptions.md](exceptions.md) (what is not met or untested, with reason and plan) |
 | NFR-01 | スループット ‖ 1日 2,500 万件の取引。セール時のピークは 10,000 TPS | 処理量: 1日 2,500 万件、ピーク 10,000 TPS | D | Designed only | Done | Designed, not reached: one worker did 800 to 1,053 a second on a laptop; the brief's average (289 a second) was held for 3 minutes; the way to 10,000 is in the strategy: [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
 | NFR-02 | 遅延 ‖ 不正スコアは 100 ms 以内（P99） | 遅延: 不正スコアは 100 ms 以内（P99） | D | Partial | Partial | Computing one score: P50 0.019 ms, P99 0.034 ms on a laptop, without the database ([scoring-latency.json](evidence/scoring-latency.json)); under load on one laptop, from the time a transaction was due to be sent until its score was committed: P99 49 ms at 290 a second, after the worker's commit got a limit of 20 ms (1,822 ms before): [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
 | NFR-03 | 最初のアラートから 30 秒以内にケースを作成 | 遅延: 最初のアラートから 30 秒以内にケース作成 | D | Partial | Built | A case is opened in the same database transaction as its first alert: [cases.py](../src/riskcopilot/correlation/cases.py), [0006_family_tokens_and_cases.sql](../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql), [test_cases.py](../tests/correlation/test_cases.py); under load its delay was the transaction's: at most 112 ms at 290 a second, at most 17 seconds in a burst above the worker's limit: [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
@@ -306,34 +306,34 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | MD-05 | 悪いリリースのインシデントと rollback の訓練を 1 回。復旧後の検証つき | 証拠で示す5: 悪いリリースと rollback の訓練 | P1 | Built | Not started | — |
 | MD-06 | 実測の結果と、特定したボトルネックのある負荷テスト | 証拠で示す6: 実測の結果とボトルネックのある負荷テスト | P1 | Built | Not started | — |
 | MD-07 | エンドツーエンドの tracing とセキュリティの監査イベントが、ダッシュボードかログの画面で見える。 | 証拠で示す7: tracing と監査イベントが画面かログで見える | P1 | Built | Built | Traces open in the trace viewer (`make traces`; the transaction, the copilot answer and the action were read back from it: [tracing.json](evidence/tracing.json)); security audit events on the console's audit screen (step 8c: [console-browser-check.md](evidence/console-browser-check.md)) |
-| STUB-00 | スタブ、モック、シミュレーションにしてよいもの（リリースノートで宣言する） | スタブ・モックにしたものはリリースノートで宣言する | DOC | Document | Not started | — |
-| STUB-01 | カードネットワーク、銀行、支払いシステム、通知（モックのサービスでよい） | カードネットワーク・銀行・支払いシステム・通知はモックでよい | S | Stubbed | Not started | — |
-| STUB-02 | 本物の決済処理（シミュレーターを想定。本物のお金は動かさない） | 本物の決済処理はしない（シミュレーター） | S | Stubbed | Not started | — |
+| STUB-00 | スタブ、モック、シミュレーションにしてよいもの（リリースノートで宣言する） | スタブ・モックにしたものはリリースノートで宣言する | DOC | Document | Done | [release-notes.md](release-notes.md), "Stubbed, simulated or reduced (declared)" |
+| STUB-01 | カードネットワーク、銀行、支払いシステム、通知（モックのサービスでよい） | カードネットワーク・銀行・支払いシステム・通知はモックでよい | S | Stubbed | Done | Chargeback files are read from a folder and nothing is sent; no notification is sent; declared in [release-notes.md](release-notes.md) and marked in [scope.md](scope.md) |
+| STUB-02 | 本物の決済処理（シミュレーターを想定。本物のお金は動かさない） | 本物の決済処理はしない（シミュレーター） | S | Stubbed | Done | A simulator keyed by the action records what would have been done; no money moves: [simulator.py](../src/riskcopilot/actions/simulator.py), declared in [release-notes.md](release-notes.md) |
 | DES-01 | 10,000 TPS へのスケール、マルチリージョンの active-active 構成、データの国内保管 | 設計のみ: 10,000 TPS、マルチリージョン、データの国内保管 | D | Designed only | Done | Scaling: [load-test.md](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99); two regions inside India with a home region for each customer, and where the data lives: [production-design.md](production-design.md#two-regions-and-where-the-data-lives) |
 | DES-02 | プロトタイプで作らなかった Requirement 2 の項目 | 設計のみ: 作らなかった Requirement 2 の項目 | D | Designed only | Done | Several agents, drift monitoring, feedback into training and a model as judge are each designed, with the reason they were not built: [production-design.md](production-design.md) |
 | DES-03 | トークン保管庫の鍵管理と、PCI DSS の対象範囲の縮小 | 設計のみ: トークン保管庫の鍵管理と PCI DSS の範囲の縮小 | D | Designed only | Done | Tokenisation at the gateway's edge with keys in a hardware security module, the vault key in a key management service, rotation of both keys, split duties, and what that takes out of the card-data scope: [production-design.md](production-design.md#key-management-and-the-scope-of-card-data-rules) |
-| SCOPE-01 | 評価の原則: 小さくても、設計が健全で、本物のテストの証拠と率直なリリースノートがあるシステムは、穴を隠したり、テストしていない結果を主張したりする大きなシステムより高く評価される。 | 評価の原則: 小さくても設計が健全で、本物の証拠と正直なリリースノートがあるほうが上 | RUB | Document | Not started | — |
+| SCOPE-01 | 評価の原則: 小さくても、設計が健全で、本物のテストの証拠と率直なリリースノートがあるシステムは、穴を隠したり、テストしていない結果を主張したりする大きなシステムより高く評価される。 | 評価の原則: 小さくても設計が健全で、本物の証拠と正直なリリースノートがあるほうが上 | RUB | Document | Done | What is built is small and proven; what is not is said: [scope.md](scope.md), [exceptions.md](exceptions.md) |
 
 ## 11. 文書と証拠（課題文 p.6）
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| DOC-00 | 顧客のエンジニアリング、セキュリティ、運用の各チームが、文書だけから本番への準備の度合いを判断できなければならない。次を用意する: | 文書だけで本番への準備を判断できるようにする | DOC | Document | Not started | — |
+| DOC-00 | 顧客のエンジニアリング、セキュリティ、運用の各チームが、文書だけから本番への準備の度合いを判断できなければならない。次を用意する: | 文書だけで本番への準備を判断できるようにする | DOC | Document | In progress | The documents below; the evidence index and the README follow in the last step |
 | DOC-01 | アーキテクチャ: 本番の目標アーキテクチャ | アーキテクチャ: 本番の目標 | DOC | Document | Done | [architecture.md](architecture.md), section 5, with a diagram: [architecture-production.svg](images/architecture-production.svg); the designs behind it: [production-design.md](production-design.md) |
 | DOC-02 | プロトタイプのアーキテクチャ | アーキテクチャ: プロトタイプ | DOC | Document | Done | [architecture.md](architecture.md), section 2, with a diagram and a table of every part, its code and its decision record: [architecture-prototype.svg](images/architecture-prototype.svg) |
 | DOC-03 | 両者の違いをはっきり示す。 | アーキテクチャ: 2 つの違いをはっきり示す | DOC | Document | Done | [architecture.md](architecture.md), section 6: 24 aspects side by side, each marked same, scaled out, replaced, stubbed, not built or designed only |
 | DOC-04 | 信頼境界を含める。 | アーキテクチャ: 信頼境界 | DOC | Document | Done | [architecture.md](architecture.md), section 3: three zones, and the four crossings with the check at each: [trust-boundaries.svg](images/trust-boundaries.svg) |
 | DOC-05 | 機密データが平文で存在する場所を含める。 | アーキテクチャ: 機密データが平文で存在する場所 | DOC | Document | Done | [architecture.md](architecture.md), section 3: the five places where a sensitive value exists in clear (what, for how long, who can reach it, what limits the harm), what is never stored, and what is never in clear |
 | DOC-06 | Architecture Decision Record（ADR）: 重要な決定を 5 つ以上（背景、検討した選択肢、決定、トレードオフ） | ADR を 5 つ以上（背景、選択肢、決定、トレードオフ） | DOC | Document | In progress | [docs/adr](adr/README.md) |
-| DOC-07 | プロトタイプと本番の範囲: 主な機能のすべてについて、作った・一部作った・スタブ・設計のみ を示した表 | 範囲の表: 主な機能ごとに 作った／一部／スタブ／設計のみ | DOC | Document | Not started | — |
-| DOC-08 | 本番で追加で必要になるものも書く。 | 範囲の表: 本番で追加で必要なもの | DOC | Document | Not started | — |
-| DOC-09 | リリースノート: このリリースに入っているもの | リリースノート: 今回入っているもの | DOC | Document | Not started | — |
-| DOC-10 | 各機能の確かめ方 | リリースノート: 各機能の確かめ方 | DOC | Document | Not started | — |
-| DOC-11 | 既知の問題 | リリースノート: 既知の問題 | DOC | Document | Not started | — |
-| DOC-12 | テストの証拠の要約（機能、セキュリティ、AI の品質、負荷、障害、回復） | リリースノート: テストの証拠の要約（6 種類） | DOC | Document | Not started | — |
-| DOC-13 | 残存リスクの一覧: 未解決のリスクごとに、起こりやすさ、影響、今の対策、提案する対策、担当者 | 残存リスクの一覧（可能性、影響、今の対策、案、担当） | DOC | Document | Not started | — |
-| DOC-14 | 例外と制約: プロトタイプが、示された NFR やセキュリティ要件を満たしていない箇所のすべて。理由と、埋める計画つき | 例外と制約: 満たしていない箇所を理由と計画つきですべて書く | DOC | Document | Not started | — |
-| DOC-15 | テストしていない NFR は untested と書く。 | テストしていない NFR は untested と書く | DOC | Document | Not started | — |
+| DOC-07 | プロトタイプと本番の範囲: 主な機能のすべてについて、作った・一部作った・スタブ・設計のみ を示した表 | 範囲の表: 主な機能ごとに 作った／一部／スタブ／設計のみ | DOC | Document | Done | [scope.md](scope.md): 41 capabilities in eight groups, each marked built, partially built, stubbed or designed only, with what is there today |
+| DOC-08 | 本番で追加で必要になるものも書く。 | 範囲の表: 本番で追加で必要なもの | DOC | Document | Done | [scope.md](scope.md), the last column of every row |
+| DOC-09 | リリースノート: このリリースに入っているもの | リリースノート: 今回入っているもの | DOC | Document | Done | [release-notes.md](release-notes.md): the parts of the release by version (the manifest) and what is in it |
+| DOC-10 | 各機能の確かめ方 | リリースノート: 各機能の確かめ方 | DOC | Document | Done | [release-notes.md](release-notes.md), "How to verify each feature": 18 features, each with the command or the screen, what you should see, and the evidence of the last run |
+| DOC-11 | 既知の問題 | リリースノート: 既知の問題 | DOC | Document | Done | [release-notes.md](release-notes.md), "Known issues": 13, in the order a client would feel them |
+| DOC-12 | テストの証拠の要約（機能、セキュリティ、AI の品質、負荷、障害、回復） | リリースノート: テストの証拠の要約（6 種類） | DOC | Document | Done | [release-notes.md](release-notes.md), "Summary of the test evidence": functional, security, AI quality, load, failure and recovery, a bad release, blocked releases |
+| DOC-13 | 残存リスクの一覧: 未解決のリスクごとに、起こりやすさ、影響、今の対策、提案する対策、担当者 | 残存リスクの一覧（可能性、影響、今の対策、案、担当） | DOC | Document | Done | [risks.md](risks.md): 18 open risks, each with likelihood, impact, what limits it today, what is proposed and an owner |
+| DOC-14 | 例外と制約: プロトタイプが、示された NFR やセキュリティ要件を満たしていない箇所のすべて。理由と、埋める計画つき | 例外と制約: 満たしていない箇所を理由と計画つきですべて書く | DOC | Document | Done | [exceptions.md](exceptions.md): 28 non-functional requirements with their state, 11 security shortfalls and 4 functional ones, each with the reason and the plan |
+| DOC-15 | テストしていない NFR は untested と書く。 | テストしていない NFR は untested と書く | DOC | Document | Done | [exceptions.md](exceptions.md): every untested requirement is marked UNTESTED in its row, and section 4 lists all of them in one place |
 | DOC-16 | 証拠一式（evidence pack）: テストのレポート | 証拠一式: テストのレポート | DOC | Document | Not started | — |
 | DOC-17 | CI/CD パイプラインの実行（止められた実行を含む） | 証拠一式: パイプラインの実行（止められた実行を含む） | DOC | Document | Not started | — |
 | DOC-18 | 脆弱性の修正の記録 | 証拠一式: 脆弱性の修正の記録 | DOC | Document | Blocked | — |
@@ -375,7 +375,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | RUB-40 | 4. AI の品質と評価 ‖ 15% ‖ golden dataset があり、しきい値に対して指標を実測している。 | 項目4（15%）: golden dataset と、しきい値に対する実測の指標 | RUB | Built | Not started | — |
 | RUB-41 | 出典が忠実である。 | 項目4: 出典が忠実 | RUB | Built | Not started | — |
 | RUB-42 | 証拠がないとき、モデルは答えを控える。 | 項目4: 証拠がないときは答えを控える | RUB | Built | Not started | — |
-| RUB-43 | AI は、価値を足す場所にだけ使っている。 | 項目4: AI は価値を足す場所にだけ使う | RUB | Document | Not started | — |
+| RUB-43 | AI は、価値を足す場所にだけ使っている。 | 項目4: AI は価値を足す場所にだけ使う | RUB | Document | Done | Scoring, deadlines, evidence checks, refund analysis and access control are code; a model writes prose where prose is needed and code checks it: [architecture.md](architecture.md) (the four rules of section 1), [business-case.md](business-case.md) (section 6) |
 | RUB-44 | （3 点）いくつかの指標は測っている。評価セットが小さいか、一部が手作業 ‖ （1 点）測定がない。証拠なしに品質を主張している。hallucination や出典のない答えがある。 | 項目4の 3 点・1 点の例（避ける状態） | RUB | — | — | — |
 | RUB-50 | 5. 本番への準備 ‖ 15% ‖ CI/CD のゲートがリリースを止めるところを見せている。障害シミュレーション、復旧訓練、負荷テストに本物の数字がある。tracing と監査イベントがある。リリースノート、リスク一覧、制約が正直である。 | 項目5（15%）: ゲート、障害・復旧・負荷の実測、tracing、正直な文書 | RUB | Built | Not started | — |
 | RUB-51 | （3 点）上のうちいくつかに、部分的な証拠がある。文書が不完全 ‖ （1 点）パイプラインがない、回復性のテストがない、または文書が穴を隠している。 | 項目5の 3 点・1 点の例（避ける状態） | RUB | — | — | — |
@@ -385,7 +385,7 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 | RUB-63 | 作らなかったものについて率直である。 | 項目6: 作らなかったものを隠さない | RUB | Presentation | Not started | — |
 | RUB-64 | （3 点）デモは理解できる。いくつかの質問への答えがあいまい ‖ （1 点）自分の設計やコードを説明できない。代わりの手段がなく、デモが失敗する。 | 項目6の 3 点・1 点の例。デモが失敗したときの代わり（録画）を用意する | RUB | Presentation | Not started | — |
 | RUB-70 | 点数の上限: 審査中に、平文の機密データが LLM のプロンプト、embedding の保存先、ログに見つかった場合、項目 3 は最大 2 点になる。 | 上限: 平文の機密データが見つかったら項目3は最大 2 点 | RUB | Built | Not started | — |
-| RUB-71 | 証拠なしに NFR の結果を主張した場合、項目 5 は最大 2 点になる。 | 上限: 証拠なしに NFR の結果を主張したら項目5は最大 2 点 | RUB | Document | Not started | — |
+| RUB-71 | 証拠なしに NFR の結果を主張した場合、項目 5 は最大 2 点になる。 | 上限: 証拠なしに NFR の結果を主張したら項目5は最大 2 点 | RUB | Document | Done | No number is stated without a link to its evidence; what was not tested is marked UNTESTED: [exceptions.md](exceptions.md) |
 | RUB-72 | 開発中に AI ツールを使うことは認められている。受講者は、自分の設計とコードのどの部分も説明できなければならない。 | AI ツールの利用は可。設計とコードのどこでも自分で説明できること | RUB | Presentation | Not started | — |
 
 ## 14. 講師の口頭説明で挙がった評価の観点（課題文にはない）
@@ -394,19 +394,19 @@ Target が `Designed only` の目標は、アーキテクチャの文書で扱�
 
 | ID | 要件（原文の日本語訳） | この行が指すもの | Tier | Target | Status | Evidence |
 |---|---|---|---|---|---|---|
-| PNL-01 | market fit は必ず聞かれる: どう売るか、今のやり方よりなぜ良いか。今の業務と比べた見積もりを用意する。 | market fit は必ず聞かれる。今のやり方と比べた見積もりを用意する | RUB | Presentation | Not started | — |
-| PNL-02 | アーキテクチャは、はっきりした目標と容量の見積もりで判断される。 | アーキテクチャは、はっきりした目標と容量の見積もりで見られる | RUB | Document | Not started | — |
-| PNL-03 | トークンを時間、日数、お金に換算し、KPI を示す。 | トークン → 時間 → 日数 → お金と換算して KPI を示す | RUB | Document | Not started | — |
-| PNL-04 | 弱いところと失敗する場所を自分から言う（「ここが弱く、こう直せるが、今回は範囲外」）。 | 弱いところと失敗する場所を自分から言う | RUB | Presentation | Not started | — |
-| PNL-05 | 「いつ・どう壊れるか」「件数が増えたらどうなるか」「どこが遅くなるか」に答えられるようにする。 | 「いつ・どう壊れるか」「件数が増えたら」「どこが遅くなるか」に答えられる | RUB | Presentation | Not started | — |
-| PNL-06 | クライアントディスカバリーの時間はない。業務の場面を想定し、仮定をすべて記録する（ADR など）。 | ディスカバリーの時間はない。仮定を ADR などに記録する | RUB | Document | In progress | [Assumptions](#assumptions--仮定) |
-| PNL-07 | 技術の指定はない。見られるのは、新しい道具への適応と、それぞれを選んだ理由（トレードオフ）。 | 技術の指定なし。見るのは選んだ理由 | RUB | Document | Not started | — |
-| PNL-08 | データセットになく、作ることもできない項目は省いてよい。ただし理由を説明できること。 | データになく作れない項目は省いてよいが、理由を説明できること | RUB | Document | Not started | — |
+| PNL-01 | market fit は必ず聞かれる: どう売るか、今のやり方よりなぜ良いか。今の業務と比べた見積もりを用意する。 | market fit は必ず聞かれる。今のやり方と比べた見積もりを用意する | RUB | Presentation | Done | [business-case.md](business-case.md): what is wrong today and what changes, an estimate against the current process, and why this and not a chatbot added to the current way |
+| PNL-02 | アーキテクチャは、はっきりした目標と容量の見積もりで判断される。 | アーキテクチャは、はっきりした目標と容量の見積もりで見られる | RUB | Document | Done | [architecture.md](architecture.md): four rules as goals (section 1) and capacity from measured unit values (section 4) |
+| PNL-03 | トークンを時間、日数、お金に換算し、KPI を示す。 | トークン → 時間 → 日数 → お金と換算して KPI を示す | RUB | Document | Done | [business-case.md](business-case.md): tokens to seconds and money (section 4), hours and rupees a year (section 3), 13 measures to watch (section 5) |
+| PNL-04 | 弱いところと失敗する場所を自分から言う（「ここが弱く、こう直せるが、今回は範囲外」）。 | 弱いところと失敗する場所を自分から言う | RUB | Presentation | Done | [exceptions.md](exceptions.md), [risks.md](risks.md) and the known issues in [release-notes.md](release-notes.md); to be said in the presentation as well |
+| PNL-05 | 「いつ・どう壊れるか」「件数が増えたらどうなるか」「どこが遅くなるか」に答えられるようにする。 | 「いつ・どう壊れるか」「件数が増えたら」「どこが遅くなるか」に答えられる | RUB | Presentation | Done | When and how it breaks: [failure-drills.json](evidence/failure-drills.json), [bad-release-drill.json](evidence/bad-release-drill.json); when volume grows and where it slows down: [load-test.md](load-test.md) |
+| PNL-06 | クライアントディスカバリーの時間はない。業務の場面を想定し、仮定をすべて記録する（ADR など）。 | ディスカバリーの時間はない。仮定を ADR などに記録する | RUB | Document | Done | Ten assumptions in this matrix (A-01 to A-10), fifteen in [business-case.md](business-case.md), each decision in an ADR |
+| PNL-07 | 技術の指定はない。見られるのは、新しい道具への適応と、それぞれを選んだ理由（トレードオフ）。 | 技術の指定なし。見るのは選んだ理由 | RUB | Document | Done | 29 decision records; the tools for scanning, tracing and load were chosen by running the candidates: [docs/adr](adr/README.md) |
+| PNL-08 | データセットになく、作ることもできない項目は省いてよい。ただし理由を説明できること。 | データになく作れない項目は省いてよいが、理由を説明できること | RUB | Document | Done | What was reduced or modelled and why: [release-notes.md](release-notes.md), "Stubbed, simulated or reduced" |
 | PNL-09 | 課題文は方向を示すもの。目的を保っていれば、それより先へ進んでよい。 | 課題文は方向。目的に沿っていれば先へ進んでよい | RUB | — | — | — |
 | PNL-10 | データの整形（cleaning）は必要。 | データの整形は必要 | RUB | Built | Not started | — |
 | ADV-01 | 授業で教わったものより一歩進んだ技術を使う。 | 授業より一歩進んだ技術を使う | RUB | Built | Not started | — |
-| ADV-02 | 負荷テストのレポート、セキュリティテストのレポート、評価のレポート、アーキテクチャ図、トレードオフを付ける。 | 負荷・セキュリティ・評価のレポート、アーキテクチャ図、トレードオフを付ける | RUB | Document | Not started | — |
-| ADV-03 | ビジネスの効果を指標で示し、お金に換算する（節約した時間、そこからの利益）。 | ビジネスの効果を指標で示し、お金に換算する | RUB | Document | Not started | — |
+| ADV-02 | 負荷テストのレポート、セキュリティテストのレポート、評価のレポート、アーキテクチャ図、トレードオフを付ける。 | 負荷・セキュリティ・評価のレポート、アーキテクチャ図、トレードオフを付ける | RUB | Document | Done | Load: [load-test.md](load-test.md); security: [access-control-negative-tests.json](evidence/access-control-negative-tests.json), [search-index-leak-check.json](evidence/search-index-leak-check.json); evaluation: [scoring-evaluation.json](evidence/scoring-evaluation.json), [draft-evaluation.json](evidence/draft-evaluation.json), [copilot-sample-questions.json](evidence/copilot-sample-questions.json); architecture diagrams: [architecture.md](architecture.md); trade-offs: [docs/adr](adr/README.md) |
+| ADV-03 | ビジネスの効果を指標で示し、お金に換算する（節約した時間、そこからの利益）。 | ビジネスの効果を指標で示し、お金に換算する | RUB | Document | Done | [business-case.md](business-case.md): about ₹190 million a year from four lines of arithmetic on named assumptions; the model costs about $3,000 a year |
 | SUB-01 | 自分の発表の前までに提出する: コード全体の zip と発表資料 | 提出は自分の発表の前まで。コード全体の zip と発表資料 | RUB | Presentation | Not started | — |
 | SUB-02 | 発表は Microsoft Teams で行い、録画される。 | 発表は Teams で、録画される | RUB | Presentation | Not started | — |
 | SUB-03 | 作業は完全に個人: 提出、採点、発表のすべて | 提出・採点・発表のすべてが個人 | RUB | — | — | — |
