@@ -691,19 +691,22 @@ def test_api_counts_requests_by_the_route_as_written_and_leaks_no_id_into_a_labe
     assert "u-analyst-1" not in exposed
 
 
-def test_risk_overview_is_served_to_an_analyst_and_not_to_a_support_agent(site):
-    """The numbers for 30 days by default; another period only from the list; none without the permission.
+def test_risk_overview_is_served_by_what_a_person_may_read(site):
+    """The numbers for 30 days by default; another period only from the list; dispute numbers only to
+    those who read disputes; nothing to a merchant user.
 
-    既定は 30 日の数字。ほかの期間は、一覧にあるものだけ。権限がなければ、数字は返らない。
+    既定は 30 日の数字。ほかの期間は、一覧にあるものだけ。dispute の数字は、dispute を読める人にだけ。
+    加盟店の利用者には、何も返らない。
     """
     analyst = site.login(ANALYST_1)
     found = analyst.get("/api/risk-overview")
     week = analyst.get("/api/risk-overview?days=7").json()
     odd = analyst.get("/api/risk-overview?days=45")
-    refused = site.login(SUPPORT).get("/api/risk-overview")
+    support = site.login(SUPPORT).get("/api/risk-overview")
+    merchant = site.login(MERCHANT_A_USER).get("/api/risk-overview")
 
     assert found.status_code == 200 and found.json()["days"] == 30 and week["days"] == 7
     assert set(found.json()) == {"as_of", "days", "alerts", "false_positives", "cases", "disputes", "release"}
-    assert week["alerts"]["total"] <= found.json()["alerts"]["total"]
-    assert "read_risk_overview" in analyst.get("/api/me").json()["permissions"]
-    assert (odd.status_code, refused.status_code) == (422, 403)
+    assert week["alerts"]["total"] <= found.json()["alerts"]["total"] and found.json()["disputes"]["won"] >= 0
+    assert support.status_code == 200 and support.json()["disputes"] is None
+    assert (odd.status_code, merchant.status_code) == (422, 403)

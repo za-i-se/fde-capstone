@@ -1,7 +1,8 @@
 /**
  * Overview: the risk numbers for the people who do the work. Alert volume, the false positive
  * rate, the backlog of cases and its age, the dispute win rate, deadlines at risk and the health
- * of the release that scores now, over the last 7, 30 or 90 days.
+ * of the release that scores now, over the last 7, 30 or 90 days. A person who does not read
+ * disputes gets the same screen without the dispute numbers.
  *
  * The numbers come from one request and are counted on the server from the same views the
  * Grafana dashboard reads. This file only draws them. The charts are SVG drawn with attributes,
@@ -9,6 +10,7 @@
  *
  * Overview: 仕事をする人のための、リスクの数字。alert の件数、false positive rate、ケースの滞留と経過日数、
  * dispute の勝率、危ない期限、いま採点しているリリースの健康。直近 7・30・90 日で見る。
+ * dispute を読めない人には、dispute の数字を除いた同じ画面を出す。
  *
  * 数字は1回のリクエストで届く。サーバーが、Grafana のダッシュボードと同じ view から数える。
  * このファイルは、描くだけ。グラフは、属性で描く SVG（このページは、インラインのスタイルを許していないため）。
@@ -123,8 +125,6 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
   const first = last - (days - 1) * DAY;
   const { alerts, cases, disputes, release } = found;
   const positives = found.false_positives;
-  const canSeeCases = me.permissions.includes("read_cases");
-  const canSeeDisputes = me.permissions.includes("read_disputes");
 
   fill(
     main,
@@ -138,11 +138,15 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
     tiles([
       { label: "Alerts", value: count(alerts.total) },
       { label: "False positive rate", value: rate(positives.rate), tone: positives.rate !== null && positives.rate >= 0.35 ? "bad" : positives.rate >= 0.2 ? "warn" : "" },
-      { label: "Open cases", value: count(cases.open), href: canSeeCases ? "#cases" : null },
+      { label: "Open cases", value: count(cases.open), href: "#cases" },
       { label: "Median case age", value: cases.median_age_days === null ? "–" : `${cases.median_age_days} d` },
-      { label: "Dispute win rate", value: rate(disputes.win_rate) },
-      { label: "Disputes overdue", value: count(disputes.overdue), tone: disputes.overdue ? "bad" : "", href: canSeeDisputes ? "#disputes?bucket=overdue" : null },
-      { label: "Due in 48 h", value: count(disputes.due_soon), tone: disputes.due_soon ? "warn" : "", href: canSeeDisputes ? "#disputes?bucket=due_soon" : null },
+      ...(disputes
+        ? [
+            { label: "Dispute win rate", value: rate(disputes.win_rate) },
+            { label: "Disputes overdue", value: count(disputes.overdue), tone: disputes.overdue ? "bad" : "", href: "#disputes?bucket=overdue" },
+            { label: "Due in 48 h", value: count(disputes.due_soon), tone: disputes.due_soon ? "warn" : "", href: "#disputes?bucket=due_soon" },
+          ]
+        : []),
       { label: "Release", value: release.healthy ? "Healthy" : "Alerting more", tone: release.healthy ? "" : "bad" },
     ]),
     h(
@@ -193,19 +197,21 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
     h(
       "div",
       { class: "columns" },
-      section(
-        "Disputes",
-        bars([
-          { name: "Won", value: disputes.won },
-          { name: "Lost", value: disputes.lost, tone: "bad" },
-        ]),
-        facts([
-          ["Win rate of the decided ones", rate(disputes.win_rate)],
-          ["Open, past the deadline", count(disputes.overdue)],
-          ["Open, due within 48 hours", count(disputes.due_soon)],
-          ["Open, due later", count(disputes.later)],
-        ]),
-      ),
+      disputes
+        ? section(
+            "Disputes",
+            bars([
+              { name: "Won", value: disputes.won },
+              { name: "Lost", value: disputes.lost, tone: "bad" },
+            ]),
+            facts([
+              ["Win rate of the decided ones", rate(disputes.win_rate)],
+              ["Open, past the deadline", count(disputes.overdue)],
+              ["Open, due within 48 hours", count(disputes.due_soon)],
+              ["Open, due later", count(disputes.later)],
+            ]),
+          )
+        : null,
       section(
         "The release that scores now",
         h("p", { class: release.healthy ? "ok" : "error", role: "status" }, release.healthy ? "Healthy" : "Raising alerts far more often than the release before"),

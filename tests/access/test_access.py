@@ -708,28 +708,21 @@ def test_closed_case_does_not_move_and_a_case_cannot_be_closed_without_an_outcom
     )
 
 
-def test_risk_overview_is_refused_to_roles_that_do_not_hold_it_and_given_to_those_that_do(db, audit_of):
-    """Analysts, approvers and compliance see the numbers; a support agent and a merchant user are refused.
+def test_risk_overview_follows_the_permissions_people_have_and_is_refused_without_them(db, audit_of):
+    """An analyst sees everything; a support agent, who reads cases but no disputes, gets no dispute numbers.
 
-    The application's role reads the metrics views for it, and a refusal is an audit row.
+    A merchant user reads neither and is refused, and the refusal is an audit row.
 
-    アナリスト、承認者、コンプライアンスには数字が見える。サポートと加盟店の利用者は、断られる。
+    アナリストには全部が見える。サポートは、ケースは読めるが dispute は読めないので、dispute の数字は出ない。
 
-    アプリ用の役割が、そのために metrics の view を読む。断ったことは、監査ログの行になる。
+    加盟店の利用者は、どちらも読めないので断られる。断ったことは、監査ログの行になる。
     """
     now = datetime(2026, 12, 2, tzinfo=UTC)
-    seen = risk_overview(db.app, db.access, ANALYST_1, now, 90)
-    for refused in (SUPPORT, MERCHANT_A_USER):
-        with pytest.raises(AccessDenied):
-            risk_overview(db.app, db.access, refused, now, 90)
+    whole = risk_overview(db.app, db.access, ANALYST_1, now, 90)
+    partial = risk_overview(db.app, db.access, SUPPORT, now, 90)
+    with pytest.raises(AccessDenied):
+        risk_overview(db.app, db.access, MERCHANT_A_USER, now, 90)
 
-    assert seen["alerts"]["total"] > 0 and seen["cases"]["open"] > 0
-    assert {"read_risk_overview"} <= PERMISSIONS["analyst"] & PERMISSIONS["approver_l1"] & PERMISSIONS[
-        "compliance"
-    ]
-    assert "read_risk_overview" not in PERMISSIONS["support_agent"] | PERMISSIONS["merchant_user"]
-    assert audit_of(SUPPORT, "read_risk_overview")[-1][:3] == (
-        "read_risk_overview",
-        "denied",
-        "risk-overview",
-    )
+    assert whole["alerts"]["total"] > 0 and whole["cases"]["open"] > 0 and whole["disputes"]["later"] >= 0
+    assert partial["disputes"] is None and partial["alerts"] == whole["alerts"]
+    assert audit_of(MERCHANT_A_USER, "read_cases")[-1][:3] == ("read_cases", "denied", "risk-overview")

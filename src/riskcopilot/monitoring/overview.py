@@ -5,9 +5,10 @@ at risk and the health of the release that scores now. They are counted from the
 schema `metrics` (migration 0019), the same ones the Grafana dashboard reads, so a number has
 one definition wherever it is shown. What depends on "now" is counted at the application's clock.
 
-Who may see them is a permission of the console (`read_risk_overview`), checked and recorded
-like every other. Nothing here names a record or a person: the views hold counts, times and
-categories only.
+Who may see them follows the permissions people have already: whoever reads cases sees the
+numbers about alerts and cases, and whoever also reads disputes sees the dispute numbers. There
+is no permission of its own for this screen. Nothing here names a record or a person: the views
+hold counts, times and categories only.
 
 仕事をする人のための、リスクの数字。コンソールの Overview が見せる形で返す。
 
@@ -15,7 +16,8 @@ alert の件数、false positive rate、ケースの滞留と経過日数、disp
 リリースの健康。schema `metrics` の view（migration 0019）から数える。Grafana のダッシュボードが読むのと
 同じ view なので、数字の定義は、どこに出しても1つ。「いま」に頼るものは、アプリの時計で数える。
 
-誰が見られるかは、コンソールの権限（`read_risk_overview`）で決まる。ほかの権限と同じく、確かめて記録する。
+誰が見られるかは、すでにある権限に従う: ケースを読める人は、alert とケースの数字を見られる。dispute も
+読める人は、dispute の数字も見られる。この画面だけの権限は、作らない。
 ここには、記録や人を名指しするものはない: view が持つのは、件数・時刻・区分だけ。
 """
 
@@ -24,7 +26,7 @@ from datetime import datetime, timedelta
 import psycopg
 
 from riskcopilot.access.control import Access
-from riskcopilot.access.roles import READ_RISK_OVERVIEW
+from riskcopilot.access.roles import READ_CASES, READ_DISPUTES
 from riskcopilot.disputes.deadlines import work_queue
 from riskcopilot.monitoring import releases
 
@@ -61,14 +63,15 @@ def risk_overview(
     "median_age_days", "by_age", "closed": {"fraud", "false_alarm"}, "median_hours_to_close"},
     "disputes": {"won", "lost", "win_rate", "overdue", "due_soon", "later"}, "release": {...}}.
     Alerts, closed cases and decided disputes are those of the period; open cases and deadlines
-    are as they stand at `now`. Raises `ValueError` for a period that is not offered.
+    are as they stand at `now`. `disputes` is None for a person who does not read disputes.
+    Raises `ValueError` for a period that is not offered.
 
     直近 `days` 日（`now` まで）のリスクの数字を、見てよい人に返す。
 
     出力: 上の辞書。alert、閉じたケース、決着した dispute は、その期間のもの。開いているケースと期限は、
-    `now` の時点のもの。用意していない期間には `ValueError`。
+    `now` の時点のもの。dispute を読めない人には、`disputes` は None。用意していない期間には `ValueError`。
     """
-    access.require(connection, user_id, READ_RISK_OVERVIEW, "risk-overview")
+    actor = access.require(connection, user_id, READ_CASES, "risk-overview")
     if days not in PERIODS:
         raise ValueError(f"the period must be one of {PERIODS} days")
     window = {"start": now - timedelta(days=days), "now": now}
@@ -111,14 +114,17 @@ def risk_overview(
         f"FROM metrics.cases WHERE status = 'closed' AND closed_at {in_period}",
         window,
     ).fetchone()
-    won, lost = connection.execute(
-        "SELECT count(*) FILTER (WHERE status = 'won'), count(*) FILTER (WHERE status = 'lost') "  # noqa: S608
-        f"FROM metrics.disputes WHERE received_at {in_period}",
-        window,
-    ).fetchone()
-    deadlines = {"overdue": 0, "due_soon": 0, "later": 0}
-    for item in work_queue(connection, now):
-        deadlines[item.bucket] += 1
+    disputes = None
+    if actor.may(READ_DISPUTES):
+        won, lost = connection.execute(
+            "SELECT count(*) FILTER (WHERE status = 'won'), count(*) FILTER (WHERE status = 'lost') "  # noqa: S608
+            f"FROM metrics.disputes WHERE received_at {in_period}",
+            window,
+        ).fetchone()
+        deadlines = {"overdue": 0, "due_soon": 0, "later": 0}
+        for item in work_queue(connection, now):
+            deadlines[item.bucket] += 1
+        disputes = {"won": won, "lost": lost, "win_rate": share(won, won + lost), **deadlines}
     release = releases.health(connection)
 
     high = sum(row[1] for row in by_day)
@@ -146,7 +152,7 @@ def risk_overview(
             "closed": {"fraud": closed_fraud, "false_alarm": closed_false},
             "median_hours_to_close": None if hours_to_close is None else round(float(hours_to_close), 1),
         },
-        "disputes": {"won": won, "lost": lost, "win_rate": share(won, won + lost), **deadlines},
+        "disputes": disputes,
         "release": {
             "healthy": release["healthy"],
             "reason": release["reason"],

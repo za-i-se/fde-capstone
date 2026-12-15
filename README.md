@@ -67,7 +67,7 @@ make demo-down    # stop the API and the worker (the containers and their data s
 
 ### See the numbers
 
-The console's **Overview** (the first screen for analysts, approvers and compliance) shows the risk numbers of the last 7, 30 or 90 days: alerts, the false positive rate, open cases by age, disputes won and lost, deadlines, the health of the release.
+The console's **Overview** (the first screen for everybody who reads cases) shows the risk numbers of the last 7, 30 or 90 days: alerts, the false positive rate, open cases by age, disputes won and lost, deadlines, the health of the release.
 
 ![The console's Overview](docs/images/console-overview.jpg)
 
