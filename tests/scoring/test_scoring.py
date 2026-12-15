@@ -93,15 +93,15 @@ def test_features_describe_a_transaction_without_knowing_it_or_the_future():
     assert (after["first_txn"], after["customer_prior_txns"], after["same_amount_10m"]) == (0, 1, 1)
 
 
-def test_same_amount_counts_only_within_ten_minutes_and_for_the_same_customer():
-    """The repeat-amount signal needs the same customer, the same amount and at most ten minutes.
+def test_same_amount_counts_only_within_an_hour_and_for_the_same_customer():
+    """The repeat-amount signal needs the same customer, the same amount and at most sixty minutes.
 
-    同じ金額の繰り返しの手がかりは、同じ顧客・同じ金額・10 分以内、がそろったときだけ立つ。
+    同じ金額の繰り返しの手がかりは、同じ顧客・同じ金額・60 分以内、がそろったときだけ立つ。
     """
     state = seen(txn(1))
 
-    assert state.features(txn(2, minutes=9))["same_amount_10m"] == 1
-    assert state.features(txn(2, minutes=11))["same_amount_10m"] == 0
+    assert state.features(txn(2, minutes=59))["same_amount_10m"] == 1
+    assert state.features(txn(2, minutes=61))["same_amount_10m"] == 0
     assert state.features(txn(2, minutes=1, amount=Decimal("1200.01")))["same_amount_10m"] == 0
     assert state.features(txn(2, minutes=1, customer=2))["same_amount_10m"] == 0
 
