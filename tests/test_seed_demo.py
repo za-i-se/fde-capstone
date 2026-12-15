@@ -14,7 +14,16 @@ def test_seed_names_every_missing_setting_and_none_when_all_are_there():
 
     パスワードと鍵がなければ、どれが欠けているかを言う。5つそろっていれば、何も言わない。
     """
-    empty = Settings(_env_file=None)
+    # Given outright, so that the machine's own environment (CI sets some of these) does not answer.
+    # 明示して渡す。マシンの環境変数（CI はいくつかを設定している）が答えないようにするため。
+    empty = Settings(
+        _env_file=None,
+        postgres_password=None,
+        app_db_password=None,
+        token_hmac_key=None,
+        vault_enc_key=None,
+        demo_user_password=None,
+    )
     whole = Settings(
         _env_file=None,
         postgres_password="a",
