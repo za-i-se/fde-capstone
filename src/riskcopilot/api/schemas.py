@@ -45,6 +45,12 @@ class NoteIn(Strict):
     body: Annotated[str, StringConstraints(min_length=1, max_length=4000, strip_whitespace=True)]
 
 
+class CloseIn(Strict):
+    """What was found when a case is closed. / ケースを閉じるときの、確かめた結果。"""
+
+    outcome: Literal["fraud", "false_alarm"]
+
+
 class ProposeIn(Strict):
     """A proposal for a privileged action. / 特権操作の提案。"""
 

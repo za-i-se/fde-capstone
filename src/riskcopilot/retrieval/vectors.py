@@ -41,7 +41,7 @@ def labels_of(reason_code: str | None, payment_method: str | None, document_date
     Example: ("10.4", "card", date(2026, 11, 30)) -> {"reason_code": "10.4", "payment_method": "card",
     "document_day": 739950}. A label that is not known is None.
 
-    チャンクの札を、ベクトルの隣に置く形にする。分からない札は None。
+    チャンクの metadata を、ベクトルの隣に置く形にする。分からない metadata は None。
     """
     return {
         "reason_code": reason_code,
@@ -181,7 +181,7 @@ class VectorIndex:
     def labels(self) -> dict[str, dict]:
         """The labels on every point of this model: chunk ID to {reason_code, payment_method, document_day}.
 
-        このモデルのすべての点に付いている札: チャンクの ID から、札の辞書へ。
+        このモデルのすべての点に付いている metadata: チャンクの ID から、metadata の辞書へ。
         """
         return {
             payload["chunk_id"]: {
@@ -194,7 +194,7 @@ class VectorIndex:
     def relabel(self, chunk_ids: Sequence[str], labels: dict) -> None:
         """Replace the labels of these points; their vectors and the rest beside them stay.
 
-        これらの点の札を置き換える。ベクトルと、隣にあるほかのものは、そのまま。
+        これらの点の metadata を置き換える。ベクトルと、隣にあるほかのものは、そのまま。
         """
         ids = [point_id(chunk_id) for chunk_id in chunk_ids]
         for start in range(0, len(ids), 500):

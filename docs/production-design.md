@@ -169,7 +169,7 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Analysts' decisions back into training
 
-**What exists.** Decisions are recorded: a ring confirmed or dismissed, a dispute won or lost, the notes and actions on a case. A case's own outcome (fraud or false alarm) is not recorded yet and is the first thing this needs.
+**What exists.** Decisions are recorded: a ring confirmed or dismissed, a dispute won or lost, the notes and actions on a case. A case's own outcome (fraud or false alarm) is recorded when its assignee closes it ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)); in the demo data the outcomes are simulated.
 
 **Design.**
 - **Labels.** A confirmed case labels its alerted transactions as fraud; a dismissed one as not fraud; a chargeback for fraud labels its transaction whether or not it was alerted.

@@ -29,6 +29,7 @@ from riskcopilot.access.roles import (
     permissions_of,
 )
 from riskcopilot.access.users import grant_role, revoke_role
+from riskcopilot.correlation.cases import add_alert_to_case
 from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.llm.fake import FakeLlm
 from riskcopilot.llm.gateway import LlmGateway
@@ -559,3 +560,148 @@ def test_note_with_a_clear_value_or_a_name_is_not_stored(db):
         )
 
     assert db.app.execute("SELECT count(*) FROM case_notes").fetchone()[0] == 0
+
+
+# --- closing a case with an outcome / ケースを、outcome を付けて閉じる ---
+
+CLOSED_AT = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+
+
+def test_assignee_closes_a_case_with_an_outcome_and_its_alerts_close_with_it(db):
+    """Closed as a false alarm: the case says so, with who and when; its alerts are closed; one audit row.
+
+    The customer's next alert opens a new case, and the closed one keeps its count.
+
+    false alarm として閉じる: ケースに、outcome・閉じた人・時刻が入る。アラートも閉じる。監査ログに1行。
+
+    その顧客の次のアラートは、新しいケースを開く。閉じたケースの件数は、変わらない。
+    """
+    notes.assign_case(db.app, db.access, ANALYST_1, db.case_id)
+    held = db.app.execute(
+        "SELECT alerts, customer_ref FROM cases WHERE case_id = %s", (db.case_id,)
+    ).fetchone()
+
+    notes.close_case(db.app, db.access, ANALYST_1, db.case_id, "false_alarm", CLOSED_AT)
+    case = db.app.execute(
+        "SELECT status, outcome, closed_at, closed_by FROM cases WHERE case_id = %s", (db.case_id,)
+    ).fetchone()
+    alerts = db.app.execute(
+        "SELECT status, count(*) FROM alerts WHERE case_id = %s GROUP BY 1", (db.case_id,)
+    ).fetchall()
+    audited = db.app.execute(
+        "SELECT outcome, resource, detail FROM audit_log WHERE actor = %s AND action = 'case_closed' "
+        "ORDER BY entry_id DESC LIMIT 1",
+        (ANALYST_1,),
+    ).fetchone()
+    following = add_alert_to_case(db.app, held[1], CLOSED_AT, 0.7)
+    counts = db.app.execute(
+        "SELECT status, alerts FROM cases WHERE customer_ref = %s ORDER BY case_id", (held[1],)
+    ).fetchall()
+
+    assert case == ("closed", "false_alarm", CLOSED_AT, ANALYST_1)
+    assert alerts == [("closed", held[0])]
+    assert audited == ("done", f"case:{db.case_id}", {"outcome": "false_alarm", "alerts": held[0]})
+    assert following != db.case_id and counts == [("closed", held[0]), ("open", 1)]
+
+
+def test_closing_a_case_is_refused_for_anyone_but_its_assignee_and_changes_nothing(db, audit_of):
+    """Nobody's case, another person's case, no role for case work, no such outcome or case, closed twice.
+
+    Each attempt leaves the case open, and a refusal is an audit row.
+
+    担当者のいないケース、他人のケース、ケースの作業をする役割がない、そんな outcome やケースはない、
+    2回閉じる。
+
+    どの試みのあとも、ケースは open のまま。断ったことは、監査ログの行になる。
+    """
+    with pytest.raises(AccessDenied, match="assigned to"):
+        notes.close_case(db.app, db.access, ANALYST_1, db.case_id, "fraud", CLOSED_AT)
+    notes.assign_case(db.app, db.access, ANALYST_1, db.case_id)
+    db.app.commit()
+    try:
+        with pytest.raises(AccessDenied, match="assigned to"):
+            notes.close_case(db.app, db.access, ANALYST_2, db.case_id, "fraud", CLOSED_AT)
+        with pytest.raises(AccessDenied):
+            notes.close_case(db.app, db.access, SUPPORT, db.case_id, "fraud", CLOSED_AT)
+        with pytest.raises(ValueError, match="unknown outcome"):
+            notes.close_case(db.app, db.access, ANALYST_1, db.case_id, "unsure", CLOSED_AT)
+        with pytest.raises(LookupError):
+            notes.close_case(db.app, db.access, ANALYST_1, db.case_id + 100000, "fraud", CLOSED_AT)
+        notes.close_case(db.app, db.access, ANALYST_1, db.case_id, "fraud", CLOSED_AT)
+        with pytest.raises(AccessDenied, match="already closed"):
+            notes.close_case(db.app, db.access, ANALYST_1, db.case_id, "false_alarm", CLOSED_AT)
+        # The refusal rolled the work of this connection back, the first close with it.
+        # 断ったときに、この接続の作業は取り消された。最初に閉じたことも、一緒に取り消された。
+        left = db.app.execute(
+            "SELECT status, outcome FROM cases WHERE case_id = %s", (db.case_id,)
+        ).fetchone()
+    finally:
+        db.app.rollback()
+        db.app.execute("UPDATE cases SET assigned_to = NULL WHERE case_id = %s", (db.case_id,))
+        db.app.commit()
+
+    assert left == ("open", None)
+    assert audit_of(ANALYST_2, "case_closed")[-1][:3] == ("case_closed", "denied", f"case:{db.case_id}")
+    assert audit_of(ANALYST_1, "case_closed")[-1][1] == "denied"
+    mine = [row for row in audit_of(ANALYST_1, "case_closed") if row[2] == f"case:{db.case_id}"]
+    assert mine and all(row[1] == "denied" for row in mine)
+
+
+def test_application_role_is_denied_closing_a_case_around_the_function(db):
+    """The application's role cannot set the status, the outcome or who closed a case by itself.
+
+    The function is the only way, and the function asks who the case is assigned to.
+
+    アプリ用の役割は、status も outcome も、誰が閉じたかも、自分では書けない。
+
+    閉じる道は関数だけで、関数は、ケースが誰の担当かを確かめる。
+    """
+    for statement in (
+        "UPDATE cases SET status = 'closed', outcome = 'fraud', closed_at = now(), closed_by = %s",
+        "UPDATE cases SET outcome = 'fraud' WHERE closed_by = %s",
+        "UPDATE alerts SET status = 'closed' WHERE txn_id <> %s",
+    ):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            db.app.execute(statement, (ANALYST_1,))
+        db.app.rollback()
+    by_the_function = db.app.execute(
+        "SELECT closed, why FROM close_case(%s, %s, 'fraud', now())", (ANALYST_1, db.case_id)
+    ).fetchone()
+
+    assert by_the_function == (False, "Only the person the case is assigned to can close it.")
+
+
+def test_closed_case_does_not_move_and_a_case_cannot_be_closed_without_an_outcome(db):
+    """Even the owner of the tables cannot change or delete a closed case, or close one with no outcome.
+
+    The ring a closed case belongs to is the one thing that still follows correlation.
+
+    表の持ち主でも、閉じたケースは変えられず、消せない。outcome なしで閉じることもできない。
+
+    閉じたケースで変わってよいのは、属する fraud ring だけ。correlation に合わせて変わる。
+    """
+    owner = db.owner
+    with pytest.raises(psycopg.errors.CheckViolation), owner.transaction():
+        owner.execute("UPDATE cases SET status = 'closed' WHERE case_id = %s", (db.case_id,))
+    owner.execute("UPDATE cases SET assigned_to = %s WHERE case_id = %s", (ANALYST_1, db.case_id))
+    assert owner.execute(
+        "SELECT closed FROM close_case(%s, %s, 'fraud', now())", (ANALYST_1, db.case_id)
+    ).fetchone() == (True,)
+
+    for statement in (
+        "UPDATE cases SET alerts = alerts + 1 WHERE case_id = %s",
+        "UPDATE cases SET status = 'open', outcome = NULL, closed_at = NULL, closed_by = NULL "
+        "WHERE case_id = %s",
+        "UPDATE cases SET outcome = 'false_alarm' WHERE case_id = %s",
+        "DELETE FROM cases WHERE case_id = %s",
+    ):
+        with pytest.raises(psycopg.errors.RaiseException, match="is closed"), owner.transaction():
+            owner.execute(statement, (db.case_id,))
+    owner.execute("UPDATE cases SET ring_id = NULL WHERE case_id = %s", (db.case_id,))
+
+    assert owner.execute(
+        "SELECT status, outcome FROM cases WHERE case_id = %s", (db.case_id,)
+    ).fetchone() == (
+        "closed",
+        "fraud",
+    )

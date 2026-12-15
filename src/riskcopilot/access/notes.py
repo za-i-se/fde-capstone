@@ -1,4 +1,4 @@
-"""Case work that needs a role: taking a case, and writing and reading investigation notes.
+"""Case work that needs a role: taking a case, closing it with an outcome, and investigation notes.
 
 An investigation note is what an analyst writes down about a case: what links the
 customers, what was ruled out, what to watch. Notes are restricted. Only roles that may read them
@@ -7,7 +7,7 @@ get them, whether they ask for the notes of a case or search for words that a no
 A note is refused if it holds a clear value. Analysts write tokens and IDs, as everywhere else,
 because a note is indexed for search like any other text.
 
-役割が要るケースの作業: ケースを担当する、調査メモを書く・読む。
+役割が要るケースの作業: ケースを担当する、outcome を付けて閉じる、調査メモを書く・読む。
 
 調査メモは、アナリストがケースについて書き留めるもの: 顧客どうしを結ぶもの、除外したこと、
 注意して見ること。メモは制限つき。ケースのメモを求めたときも、メモにある言葉で検索したときも、
@@ -19,6 +19,7 @@ because a note is indexed for search like any other text.
 
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 
 import psycopg
 from psycopg.rows import dict_row
@@ -71,6 +72,42 @@ def assign_case(
     if updated is None:
         raise LookupError(f"no case {case_id}")
     audit.append(connection, user_id, "case_assigned", resource=resource, detail={"assignee": assignee})
+
+
+# What a closed case can say about its alerts. / 閉じたケースが、そのアラートについて言えること。
+OUTCOMES = ("fraud", "false_alarm")
+NO_SUCH_CASE = "No such case."
+
+
+def close_case(
+    connection: psycopg.Connection, access: Access, user_id: str, case_id: int, outcome: str, now: datetime
+) -> None:
+    """Close a case with what was found: `fraud` or `false_alarm`. Only its assignee can.
+
+    The database decides and writes (function `close_case`, migration 0018): the case and its
+    alerts are closed and an audit row is written, in one transaction. A refusal changes
+    nothing and is recorded as a refusal. `now` is the application's clock, the one the
+    case's other times are on. Raises `LookupError` for an unknown case, `ValueError` for an
+    unknown outcome, `AccessDenied` with a sentence for the person otherwise.
+
+    ケースを、確かめた結果を付けて閉じる: `fraud` か `false_alarm`。閉じられるのは、担当者だけ。
+
+    判断と書き込みは、データベースが行う（関数 `close_case`、migration 0018）: ケースとそのアラートを
+    閉じ、監査ログに1行書く。1つのトランザクションで行う。断ったときは、何も変えず、断ったことを
+    記録する。`now` は、アプリの時計。ケースのほかの時刻と同じ時計。知らないケースには `LookupError`、
+    知らない outcome には `ValueError`、それ以外で断るときは、本人に見せてよい文を持った `AccessDenied`。
+    """
+    resource = f"case:{case_id}"
+    access.require(connection, user_id, WORK_CASES, resource)
+    if outcome not in OUTCOMES:
+        raise ValueError(f"unknown outcome {outcome!r}")
+    closed, why = connection.execute(
+        "SELECT closed, why FROM close_case(%s, %s, %s, %s)", (user_id, case_id, outcome, now)
+    ).fetchone()
+    if why == NO_SUCH_CASE:
+        raise LookupError(f"no case {case_id}")
+    if not closed:
+        access.deny(connection, user_id, "case_closed", resource, why, outcome=outcome)
 
 
 def add_note(

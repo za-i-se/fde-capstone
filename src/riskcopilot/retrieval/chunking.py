@@ -75,8 +75,8 @@ class Chunk:
     audience: str
     # What a search can be filtered by, beside the merchant and the dispute. They are labels of
     # the chunk and not part of what is indexed, so they are not in the fingerprint below.
-    # 加盟店と dispute のほかに、検索を絞り込めるもの。チャンクに付ける札であって、索引に入れる中身では
-    # ないので、下の指紋には含めない。
+    # 加盟店と dispute のほかに、検索を絞り込めるもの。チャンクに付ける metadata であって、
+    # 索引に入れる中身ではないので、下の指紋には含めない。
     reason_code: str | None = None
     payment_method: str | None = None
     document_date: date | None = None

@@ -35,7 +35,7 @@
 |---|---|---|---|
 | ルールとモデルによる scoring。reason code つき。1 日の alert の件数を決めたうえで | **Built** | 学習に使っていない取引で recall 0.916（[scoring-evaluation.json](evidence/scoring-evaluation.json)）。score 1 つに 0.02 ms | 顧客のデータでの学習のやり直し。複数の worker のための共有の履歴 |
 | Alert の種類の幅（課題文は 120 種類以上と言っている） | **Partially built** | 4 つのルールと、強く効いた特徴量を理由として挙げるモデル | 顧客のいまのルール一式の移し替え。ルールごとにテストを持たせ、manifest に載せる |
-| 顧客ごとに case は 1 つ。alert をそこに集める | **Built** | 最初の alert と同じデータベースのトランザクションの中で開く。1 人の顧客に、開いている case が 2 つできることはない | case の結果（fraud か、誤検知か）の記録。学習への feedback に必要 |
+| 顧客ごとに case は 1 つ。alert をそこに集める | **Built** | 最初の alert と同じデータベースのトランザクションの中で開く。1 人の顧客に、開いている case が 2 つできることはない。担当者が、fraud か false alarm として閉じる。閉じた case は、そのあと変わらない（[ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)） | 閉じた case を開き直すこと。デモ用のデータの模擬の outcome ではなく、アナリストが付けた outcome |
 | Fraud ring: 共有された端末や受け取り口座でつながった顧客 | **Built** | 仕込んだ 5 つのうち 5 つを見つけ、作り話は 0（[ring-detection.json](evidence/ring-detection.json)） | この 2 種類以外のつながり。1 つの alert のために見るグラフの大きさの上限 |
 | 加盟店のリスクの監視 | **Partially built** | 加盟店の返金率を以前の率と比べ、原因（fraud、返金の悪用、運用上の問題）を、数えることで見分ける（[merchant-monitoring.json](evidence/merchant-monitoring.json)）。拒否率とチャージバック率は、分析していない | 拒否とチャージバックについての同じ分析。質問されたときではなく、定期的に動かして知らせる |
 

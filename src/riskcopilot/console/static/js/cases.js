@@ -1,10 +1,12 @@
 /**
  * Cases: the list of open cases, sorted and filtered as the person chooses, and one case with
  * its alerts, history, notes and the customer's contact tokens (which a person who is entitled
- * can unmask for five minutes).
+ * can unmask for five minutes). The person a case is assigned to closes it as fraud or as a
+ * false alarm; closed cases have a list of their own.
  *
  * ケース: 開いているケースの一覧（並べ方と絞り込みは、本人が選ぶ）。ケース1件には、アラート、履歴、調査メモ、
- * 顧客の連絡先のトークン（権限のある人は、5 分だけマスクを解除できる）。
+ * 顧客の連絡先のトークン（権限のある人は、5 分だけマスクを解除できる）。担当者は、ケースを fraud か
+ * false alarm として閉じる。閉じたケースは、別の一覧で見られる。
  */
 
 import { get, post } from "./api.js";
@@ -15,7 +17,7 @@ import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./l
 import { reason, reasonList } from "./reference.js";
 import { tokenChip } from "./unmask.js";
 
-const FILTERS = ["mine", "in_ring", "unassigned", "high"];
+const FILTERS = ["mine", "in_ring", "unassigned", "high", "closed"];
 
 /**
  * The tone of a score: "bad" for the high band, "warn" below it. Example: 0.95 -> "bad".
@@ -27,6 +29,54 @@ function tone(value) {
 }
 
 /**
+ * The two buttons that close a case, for the person it is assigned to. A closed case cannot be opened
+ * again, so the first press only asks, in the message line of the page; the second one closes.
+ *
+ * ケースを閉じる2つのボタン。担当者にだけ出す。閉じたケースは開き直せないので、1回目に押したときは、
+ * ページのメッセージの行で確かめるだけ。2回目で閉じる。
+ */
+function closeButtons(found, me, status, done) {
+  if (found.status !== "open" || found.assigned_to !== me.user_id || !me.permissions.includes("work_cases")) return [];
+  return [
+    ["fraud", "Close as fraud"],
+    ["false_alarm", "Close as false alarm"],
+  ].map(([outcome, label]) =>
+    h(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          const yes = h(
+            "button",
+            {
+              type: "button",
+              class: "primary",
+              onclick: async () => {
+                const closed = await busy(yes, status, () => post(`/api/cases/${found.case_id}/close`, { outcome }));
+                if (closed) done(`The case is closed as ${outcome === "fraud" ? "fraud" : "a false alarm"}.`);
+              },
+            },
+            `Yes, ${label.toLowerCase()}`,
+          );
+          const no = h("button", { type: "button", onclick: () => fill(status) }, "Cancel");
+          fill(status, h("div", { class: "row", role: "alert" }, h("span", { class: "hint" }, "A closed case cannot be opened again."), yes, no));
+        },
+      },
+      label,
+    ),
+  );
+}
+
+/**
+ * How a closed case ended, as a badge: fraud in the colour of a problem, a false alarm in the calm one.
+ *
+ * 閉じたケースがどう終わったかを、バッジで示す: fraud は問題の色、false alarm は落ち着いた色。
+ */
+function outcomeBadge(found) {
+  return found.outcome ? h("span", { class: `badge ${found.outcome === "fraud" ? "bad" : "ok"}` }, words(found.outcome)) : null;
+}
+
+/**
  * The short view of one case next to the list: why it is there, and the ways on from here.
  *
  * 一覧の横に出す、ケース1件の要点: なぜそこにあるのか、ここからどこへ進めるか。
@@ -34,7 +84,7 @@ function tone(value) {
 function summary(found, me, reload) {
   const status = h("div");
   const steps = [h("a", { class: "button primary", href: `#cases/${found.case_id}` }, "Open case")];
-  if (me.permissions.includes("work_cases") && found.assigned_to !== me.user_id) {
+  if (found.status === "open" && me.permissions.includes("work_cases") && found.assigned_to !== me.user_id) {
     const take = h(
       "button",
       {
@@ -54,7 +104,7 @@ function summary(found, me, reload) {
   return h(
     "aside",
     { class: "panel", "aria-label": `Case ${found.case_id}` },
-    h("h3", null, `Case ${found.case_id}`),
+    h("h3", null, `Case ${found.case_id} `, outcomeBadge(found)),
     h("p", { class: "hint" }, h("code", null, found.customer_ref), found.assigned_to ? ` · assigned to ${found.assigned_to}` : " · unassigned"),
     scoreBar(percent(found.max_score), score(found.max_score), tone(found.max_score)),
     facts([
@@ -63,6 +113,7 @@ function summary(found, me, reload) {
       ["Ring", found.ring_id ? h("a", { href: `#rings/${found.ring_id}` }, found.ring_id) : "none"],
       ["Opened", when(found.opened_at)],
       ["Last alert", when(found.last_alert_at)],
+      ...(found.closed_at ? [["Closed", `${when(found.closed_at)} by ${found.closed_by}`]] : []),
     ]),
     h("h5", null, "Why it is here"),
     reasonList(found.reasons),
@@ -72,9 +123,9 @@ function summary(found, me, reload) {
 }
 
 /**
- * The list of open cases. Sorting, filters and the page come from the address.
+ * The list of open cases, or of the closed ones. Sorting, filters and the page come from the address.
  *
- * 開いているケースの一覧。並べ方、絞り込み、ページは、アドレスから決まる。
+ * 開いているケースの一覧。または、閉じたケースの一覧。並べ方、絞り込み、ページは、アドレスから決まる。
  */
 async function list(main, me, params) {
   const [cases, numbers] = await Promise.all([
@@ -114,6 +165,7 @@ async function list(main, me, params) {
           lead(
             h("a", { href: `#cases/${row.case_id}` }, `Case ${row.case_id}`),
             row.reasons.length ? reason(row.reasons[0]) : "",
+            outcomeBadge(row),
             row.ring_id ? h("span", { class: "badge bad" }, "Ring") : null,
             row.assigned_to ? h("span", { class: "person" }, row.assigned_to) : null,
           ),
@@ -124,7 +176,7 @@ async function list(main, me, params) {
       { title: sortable("Last alert", "last_alert"), cell: (row) => moment(shortWhen(row.last_alert_at), when(row.last_alert_at)) },
     ],
     cases,
-    "No open case matches these filters.",
+    params.get("closed") ? "No closed case matches these filters." : "No open case matches these filters.",
     (row) => ({
       "data-id": row.case_id,
       tabindex: 0,
@@ -144,11 +196,12 @@ async function list(main, me, params) {
       { label: "In a ring", value: count(numbers.in_ring), href: address("cases", params, { in_ring: 1 }), on: Boolean(params.get("in_ring")) },
       { label: "Unassigned", value: count(numbers.unassigned), href: address("cases", params, { unassigned: 1 }), on: Boolean(params.get("unassigned")) },
       { label: "Assigned to me", value: count(numbers.mine), href: address("cases", params, { mine: 1 }), on: Boolean(params.get("mine")) },
+      { label: "Closed", value: count(numbers.closed), href: "#cases?closed=1&sort=closed", on: Boolean(params.get("closed")) },
     ]),
     h(
       "div",
       { class: "toolbar" },
-      chips([{ label: "All", href: "#cases", on: none }, filter("High risk", "high"), filter("In a ring", "in_ring"), filter("Unassigned", "unassigned"), filter("Mine", "mine")]),
+      chips([{ label: "All", href: "#cases", on: none }, filter("High risk", "high"), filter("In a ring", "in_ring"), filter("Unassigned", "unassigned"), filter("Mine", "mine"), filter("Closed", "closed")]),
       h("span", { class: "hint" }, `${count(numbers.matching)} cases match. Select a column title to sort.`),
     ),
     h("div", { class: "split" }, h("div", { class: "split-main" }, listing), panel),
@@ -214,7 +267,7 @@ async function detail(main, me, caseId, note = "") {
   const reload = (text) => detail(main, me, caseId, text);
   const status = h("div");
   const steps = [];
-  if (me.permissions.includes("work_cases") && found.assigned_to !== me.user_id) {
+  if (found.status === "open" && me.permissions.includes("work_cases") && found.assigned_to !== me.user_id) {
     const take = h(
       "button",
       {
@@ -229,6 +282,7 @@ async function detail(main, me, caseId, note = "") {
     );
     steps.push(take);
   }
+  steps.push(...closeButtons(found, me, status, reload));
   if (chat.available()) {
     steps.push(h("button", { type: "button", onclick: () => chat.open(`case:${found.case_id}`) }, "Ask copilot about this case"));
   }
@@ -236,7 +290,7 @@ async function detail(main, me, caseId, note = "") {
     main,
     h("p", { class: "crumb" }, h("a", { href: "#cases" }, "← Cases")),
     note ? message("ok", note) : null,
-    h("div", { class: "title-row" }, h("h2", null, `Case ${found.case_id}`), h("span", { class: "badge" }, words(found.status)), h("div", { class: "row" }, steps)),
+    h("div", { class: "title-row" }, h("h2", null, `Case ${found.case_id}`), h("span", { class: "badge" }, words(found.status)), outcomeBadge(found), h("div", { class: "row" }, steps)),
     status,
     h(
       "div",
@@ -251,6 +305,7 @@ async function detail(main, me, caseId, note = "") {
           ["Assigned to", found.assigned_to || "nobody"],
           ["Opened", when(found.opened_at)],
           ["Last alert", when(found.last_alert_at)],
+          ...(found.closed_at ? [["Closed", `${when(found.closed_at)} by ${found.closed_by}`]] : []),
         ]),
       ),
       section(

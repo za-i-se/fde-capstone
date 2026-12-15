@@ -623,3 +623,38 @@ def test_chat_route_answers_keeps_the_conversation_for_its_owner_and_refuses_car
     assert last_audit(site, SUPPORT)[:2] == ("copilot_card_data", "denied")
     site.world.owner.execute("TRUNCATE chat_messages, conversations")
     site.world.owner.commit()
+
+
+def test_case_is_closed_with_an_outcome_through_the_api_and_moves_to_the_closed_list(site):
+    """The assignee closes a case as fraud: the case says so, leaves the open list and is in the closed one.
+
+    担当者が、ケースを fraud として閉じる: ケースにそう入り、開いている一覧から外れ、閉じた一覧に入る。
+    """
+    browser = site.login(ANALYST_1)
+    before = browser.get("/api/cases/summary").json()
+    # Not the case the other tests of this file work on: this one stays closed.
+    # このファイルのほかのテストが使うケースは避ける: 閉じたケースは、閉じたままになるため。
+    oldest = browser.get("/api/cases?sort=opened&order=asc&limit=2").json()
+    case_id = next(row["case_id"] for row in oldest if row["case_id"] != site.world.case_id)
+
+    early = browser.post(f"/api/cases/{case_id}/close", json={"outcome": "fraud"})
+    browser.post(f"/api/cases/{case_id}/assign")
+    vague = browser.post(f"/api/cases/{case_id}/close", json={"outcome": "probably"})
+    closed = browser.post(f"/api/cases/{case_id}/close", json={"outcome": "fraud"})
+    again = browser.post(f"/api/cases/{case_id}/close", json={"outcome": "false_alarm"})
+    case = browser.get(f"/api/cases/{case_id}").json()
+    after = browser.get("/api/cases/summary").json()
+    closed_list = browser.get("/api/cases?closed=true&sort=closed").json()
+    matching = browser.get("/api/cases/summary?closed=true").json()["matching"]
+
+    assert (early.status_code, vague.status_code, again.status_code) == (403, 422, 403)
+    assert (closed.status_code, closed.json()) == (
+        200,
+        {"case_id": case_id, "status": "closed", "outcome": "fraud"},
+    )
+    assert (case["status"], case["outcome"], case["closed_by"]) == ("closed", "fraud", ANALYST_1)
+    assert case["closed_at"] and {alert["txn_id"] for alert in case["alert_list"]}
+    assert (after["open"], after["closed"]) == (before["open"] - 1, before["closed"] + 1)
+    assert [row["case_id"] for row in closed_list] == [case_id] and matching == 1
+    assert closed_list[0]["outcome"] == "fraud"
+    assert case_id not in {row["case_id"] for row in browser.get("/api/cases?limit=200").json()}

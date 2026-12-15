@@ -1,0 +1,12 @@
+{
+  "what": "Cases closed by simulated analysts, deciding from the ground truth of the synthetic data. Not decisions of people.",
+  "target": 1500,
+  "closed_before": 0,
+  "closed_now": 1500,
+  "fraud": 994,
+  "false_alarm": 506,
+  "skipped_without_label": 0,
+  "alerts_closed": 4374,
+  "alerts_in_false_alarms": 654,
+  "false_positive_rate": 0.1495
+}

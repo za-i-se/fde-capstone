@@ -575,7 +575,7 @@ FROM chunks c LEFT JOIN documents d USING (doc_id) LEFT JOIN disputes x ON x.dis
 def labels(connection) -> dict:
     """The labels of every chunk: chunk ID to (reason code, payment method, day).
 
-    すべてのチャンクの札: チャンクの ID から（reason code、支払い方法、日）へ。
+    すべてのチャンクの metadata: チャンクの ID から（reason code、支払い方法、日）へ。
     """
     rows = connection.execute("SELECT chunk_id, reason_code, payment_method, document_date FROM chunks")
     return {chunk_id: tuple(rest) for chunk_id, *rest in rows}
@@ -584,7 +584,7 @@ def labels(connection) -> dict:
 def test_chunk_carries_the_reason_code_and_payment_method_of_its_dispute_and_the_day_of_its_document(indexed):
     """Evidence has all three labels, a complaint only the day, a policy none.
 
-    evidence には札が3つとも付き、苦情には日だけが付き、ポリシーには何も付かない。
+    evidence には metadata が3つとも付き、苦情には日だけが付き、ポリシーには何も付かない。
     """
     rows = indexed.app.execute(LABELLED).fetchall()
     by_kind = {kind: [row for row in rows if row[1] == kind] for kind in ("evidence", "complaint", "policy")}
@@ -673,7 +673,7 @@ def test_label_that_changed_is_replaced_on_the_point_without_embedding_the_text_
 
     The text did not change, so nothing is embedded again: the embedder is not called at all.
 
-    dispute の reason code が訂正された: そのチャンクの札を、表でも、ベクトルの隣でも、付け直す。
+    dispute の reason code が訂正された: そのチャンクの metadata を、表でも、ベクトルの隣でも、付け直す。
 
     文章は変わっていないので、ベクトルは作り直さない: embedding の部品は、1回も呼ばれない。
     """
@@ -716,7 +716,8 @@ def test_label_that_changed_is_replaced_on_the_point_without_embedding_the_text_
 def test_real_vector_database_narrows_by_reason_code_payment_method_and_days(indexed, real):
     """On the real server, with its own filter indexes: the nearest points all carry the labels asked for.
 
-    本物のサーバーで、サーバー自身の絞り込み用の索引を使って確かめる: 近い点は、どれも頼んだ札を持っている。
+    本物のサーバーで、サーバー自身の絞り込み用の索引を使って確かめる:
+    近い点は、どれも頼んだ metadata を持っている。
     """
     index, embedder, _ = real
     reason, method, day = indexed.app.execute(

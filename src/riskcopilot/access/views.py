@@ -71,9 +71,10 @@ CASE_SORTS = {
     "amount": "alert_amount",
     "last_alert": "c.last_alert_at",
     "opened": "c.opened_at",
+    "closed": "c.closed_at",
 }
 _CASE_FILTER = (
-    "c.status = 'open' AND (NOT %(mine)s OR c.assigned_to = %(user)s) "
+    "c.status = %(status)s AND (NOT %(mine)s OR c.assigned_to = %(user)s) "
     "AND (NOT %(in_ring)s OR c.ring_id IS NOT NULL) AND (NOT %(unassigned)s OR c.assigned_to IS NULL) "
     "AND (NOT %(high)s OR EXISTS (SELECT 1 FROM alerts h WHERE h.case_id = c.case_id AND h.band = 'high'))"
 )
@@ -92,8 +93,11 @@ def list_cases(
     unassigned: bool = False,
     high: bool = False,
     offset: int = 0,
+    closed: bool = False,
 ) -> list[dict]:
     """The open cases, sorted and filtered as the person asked; by default the highest score first.
+
+    With `closed`, the closed cases instead, each with its outcome, when it was closed and by whom.
 
     In: how many and from which position; what to sort by (a name of `CASE_SORTS`) and in which
     direction; filters: only mine, only cases in a ring, only unassigned ones, only cases with a
@@ -103,6 +107,8 @@ def list_cases(
     Example: sort="amount", in_ring=True -> the ring cases with the most money at stake first.
 
     開いているケースを、本人が頼んだとおりに並べ、絞り込んで返す。既定は、スコアの高い順。
+
+    `closed` を付けると、代わりに閉じたケースを返す。それぞれに、outcome、閉じた時刻、閉じた人が付く。
 
     入力: 件数と開始位置、並べ替えの項目（`CASE_SORTS` の名前）と向き、絞り込み（自分の担当だけ、
     不正グループに属するものだけ、担当がいないものだけ、high のアラートがあるものだけ）。
@@ -119,7 +125,8 @@ def list_cases(
     query = (
         "SELECT c.case_id, c.customer_ref, c.status, c.opened_at, c.last_alert_at, "  # noqa: S608
         "c.alerts, c.max_score, "
-        "c.ring_id, c.assigned_to, coalesce(s.amount, 0) AS alert_amount, "
+        "c.ring_id, c.assigned_to, c.outcome, c.closed_at, c.closed_by, "
+        "coalesce(s.amount, 0) AS alert_amount, "
         "(SELECT coalesce(array_agg(code ORDER BY rule DESC, n DESC, code), '{}') FROM ("
         " SELECT r AS code, count(*) AS n, r LIKE 'R\\_%%' AS rule FROM alerts a, unnest(a.reason_codes) r "
         " WHERE a.case_id = c.case_id AND r <> 'M_TRANSACTION_TYPE' "
@@ -135,7 +142,7 @@ def list_cases(
             query,
             {
                 "mine": mine, "user": user_id, "in_ring": in_ring, "unassigned": unassigned, "high": high,
-                "limit": limit, "offset": offset,
+                "limit": limit, "offset": offset, "status": "closed" if closed else "open",
             },
         ).fetchall()  # fmt: skip
 
@@ -149,29 +156,36 @@ def case_summary(
     in_ring: bool = False,
     unassigned: bool = False,
     high: bool = False,
+    closed: bool = False,
 ) -> dict:
     """How many open cases there are: in all, by kind, and matching the given filters.
 
-    Out: {"open", "high", "in_ring", "unassigned", "mine", "matching"}. `matching` is the size of
-    the list that `list_cases` pages through with the same filters.
+    Out: {"open", "high", "in_ring", "unassigned", "mine", "closed", "matching"}. `closed` is the
+    number of closed cases. `matching` is the size of the list that `list_cases` pages through
+    with the same filters (the closed ones when `closed` is given).
 
     開いているケースの件数: 全体、種類ごと、そして、渡された絞り込みに合うもの。
+    `closed` は、閉じたケースの件数。
     `matching` は、同じ絞り込みで `list_cases` がページに分けて返す一覧の、全体の件数。
     """
     access.require(connection, user_id, READ_CASES, "cases")
     # The only inserted part is the fixed text of `_CASE_FILTER`.
     # 差し込まれるのは、`_CASE_FILTER` の固定の文だけ。
     query = (
-        "SELECT count(*) AS open, "  # noqa: S608
-        "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM alerts h WHERE h.case_id = c.case_id "
-        "                               AND h.band = 'high')) AS high, "
-        "count(*) FILTER (WHERE c.ring_id IS NOT NULL) AS in_ring, "
-        "count(*) FILTER (WHERE c.assigned_to IS NULL) AS unassigned, "
-        "count(*) FILTER (WHERE c.assigned_to = %(user)s) AS mine, "
+        "SELECT count(*) FILTER (WHERE c.status = 'open') AS open, "  # noqa: S608
+        "count(*) FILTER (WHERE c.status = 'open' AND EXISTS (SELECT 1 FROM alerts h "
+        "                 WHERE h.case_id = c.case_id AND h.band = 'high')) AS high, "
+        "count(*) FILTER (WHERE c.status = 'open' AND c.ring_id IS NOT NULL) AS in_ring, "
+        "count(*) FILTER (WHERE c.status = 'open' AND c.assigned_to IS NULL) AS unassigned, "
+        "count(*) FILTER (WHERE c.status = 'open' AND c.assigned_to = %(user)s) AS mine, "
+        "count(*) FILTER (WHERE c.status = 'closed') AS closed, "
         f"count(*) FILTER (WHERE {_CASE_FILTER}) AS matching "
-        "FROM cases c WHERE c.status = 'open'"
+        "FROM cases c"
     )
-    parameters = {"mine": mine, "user": user_id, "in_ring": in_ring, "unassigned": unassigned, "high": high}
+    parameters = {
+        "mine": mine, "user": user_id, "in_ring": in_ring, "unassigned": unassigned, "high": high,
+        "status": "closed" if closed else "open",
+    }  # fmt: skip
     with connection.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(query, parameters).fetchone()
 
@@ -189,7 +203,7 @@ def get_case(connection: psycopg.Connection, access: Access, user_id: str, case_
     found = _rows(
         connection,
         "SELECT case_id, customer_ref, status, opened_at, last_alert_at, alerts, max_score, ring_id, "
-        "assigned_to FROM cases WHERE case_id = %s",
+        "assigned_to, outcome, closed_at, closed_by FROM cases WHERE case_id = %s",
         (case_id,),
     )
     if not found:

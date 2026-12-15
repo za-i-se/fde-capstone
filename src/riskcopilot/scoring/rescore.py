@@ -36,28 +36,56 @@ from riskcopilot.scoring.scorer import Scorer
 
 logger = logging.getLogger("riskcopilot.scoring")
 
+# Transactions whose alert a person has judged: the alert is in a closed case. Scoring again leaves
+# their score and their alert as they are, because the outcome of the case was given for exactly those.
+# 人が判断したアラートの取引: そのアラートは、閉じたケースに入っている。採点をやり直しても、その
+# スコアとアラートはそのままにする。ケースの outcome は、まさにそれに対して付けられたものだから。
+_JUDGED = "SELECT a.txn_id FROM alerts a JOIN cases c USING (case_id) WHERE c.status = 'closed'"
+
 
 def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
     """Replace all scores and alerts with those of `model`, in one database transaction.
 
-    Out: {"transactions", "alerts", "high", "model_version", "latency_ms": {"p50", "p99", "max"}}.
-    The latency is the time to compute one score (features, rules, model), without the database.
+    What a person judged is kept: a transaction whose alert is in a closed case keeps its score
+    and its alert, and only adds to the history the later scores are computed from.
+
+    Out: {"transactions", "alerts", "high", "judged_kept", "model_version",
+    "latency_ms": {"p50", "p99", "max"}}. `transactions`, `alerts` and `high` count what was
+    computed anew. The latency is the time to compute one score (features, rules, model),
+    without the database.
 
     すべてのスコアとアラートを、`model` によるものに置き換える。1つのデータベースのトランザクションで行う。
 
-    出力: 上の辞書。latency は、スコア1つを計算する時間（特徴量、ルール、モデル）で、
-    データベースの時間は含まない。
+    人が判断したものは残す: アラートが閉じたケースに入っている取引は、スコアもアラートもそのままにし、
+    あとの取引のスコアを計算するための履歴にだけ加える。
+
+    出力: 上の辞書。`transactions`・`alerts`・`high` は、計算し直したものの件数。latency は、
+    スコア1つを計算する時間（特徴量、ルール、モデル）で、データベースの時間は含まない。
     """
     scorer = Scorer(model, FeatureState(load_declines(connection)))
     events = list(stored_transactions(connection))
     # Scores and alerts are replaced. Open cases stay, with their IDs, assignees and notes, and
     # only their alerts are counted anew.
     # スコアとアラートは置き換える。開いているケースは、ID・担当者・メモごと残し、アラートだけを数え直す。
-    connection.execute("TRUNCATE alerts, scores")
+    judged = {row[0] for row in connection.execute(_JUDGED)}
+    if judged:
+        connection.execute(
+            "DELETE FROM scores s WHERE NOT EXISTS (SELECT 1 FROM alerts a JOIN cases c USING (case_id) "
+            "WHERE a.txn_id = s.txn_id AND c.status = 'closed')"
+        )
+        connection.execute(
+            "DELETE FROM alerts a WHERE NOT EXISTS (SELECT 1 FROM cases c WHERE c.case_id = a.case_id "
+            "AND c.status = 'closed')"
+        )
+    else:
+        connection.execute("TRUNCATE alerts, scores")
     connection.execute("UPDATE cases SET alerts = 0, max_score = 0 WHERE status = 'open'")
     timings = []
     bands = {"none": 0, "review": 0, "high": 0}
     for event in events:
+        if event.txn_id in judged:
+            scorer.observe(event)
+            continue
         started = time.perf_counter()
         score = scorer.score(event)
         scorer.observe(event)
@@ -86,9 +114,10 @@ def rescore(connection: psycopg.Connection, model: LinearModel) -> dict:
         return round(timings[min(len(timings) - 1, int(len(timings) * share))] * 1000, 4) if timings else 0.0
 
     return {
-        "transactions": len(events),
+        "transactions": len(events) - len(judged),
         "alerts": bands["review"] + bands["high"],
         "high": bands["high"],
+        "judged_kept": len(judged),
         "model_version": model.version,
         "latency_ms": {"p50": at(0.50), "p99": at(0.99), "max": at(1.0)},
     }
@@ -108,8 +137,12 @@ def rescore_release(
     times worked out again from the alerts it holds now. A case left without any alert is
     removed unless a person has worked on it, the same rule as in `rescore`.
 
+    What a person judged is kept, as in `rescore`: a score of that release whose alert is in a
+    closed case stays, with its alert. A false alarm that the bad release raised and that an
+    analyst closed remains on record as that release's false alarm.
+
     Out: {"transactions", "alerts_removed", "alerts_now", "cases_touched", "cases_removed",
-    "model_version", "rules_version"}; the last two are those of the new scores.
+    "judged_kept", "model_version", "rules_version"}; the last two are those of the new scores.
 
     あるリリースが採点したものだけを、`model` と、このプロセスのルールで計算し直す。
 
@@ -122,6 +155,10 @@ def rescore_release(
     アラートから求め直す。アラートが1件もなくなったケースは消す。ただし、人が作業したケースは残す
     （`rescore` と同じ決まり）。
 
+    人が判断したものは、`rescore` と同じく残す: そのリリースのスコアでも、アラートが閉じたケースに入って
+    いるものは、アラートごと残る。悪いリリースが出し、アナリストが閉じた false alarm は、そのリリースの
+    false alarm として記録に残る。
+
     出力: 上の辞書。最後の2つは、新しいスコアのもの。
     """
     affected = {
@@ -131,6 +168,8 @@ def rescore_release(
             (model_version, rules),
         )
     }
+    judged = affected & {row[0] for row in connection.execute(_JUDGED)}
+    affected -= judged
     ids = list(affected)
     touched = {
         row[0]
@@ -176,6 +215,7 @@ def rescore_release(
         "alerts_now": alerts_now,
         "cases_touched": len(cases),
         "cases_removed": cases_removed,
+        "judged_kept": len(judged),
         "model_version": model.version,
         "rules_version": running_rules(),
     }

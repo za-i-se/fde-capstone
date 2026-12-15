@@ -40,7 +40,7 @@ _COLUMNS = (
     "declared_type", "audience", "reason_code", "payment_method", "document_date",
 )  # fmt: skip
 # The labels a search can be filtered by; they can change while the indexed text stays the same.
-# 検索を絞り込める札。索引に入れた文章が同じままでも、変わることがある。
+# 検索を絞り込める metadata。索引に入れた文章が同じままでも、変わることがある。
 LABELS = ("reason_code", "payment_method", "document_date")
 _UPSERT = """
 INSERT INTO chunks (chunk_id, doc_id, position, kind, title, section, text, dispute_id, merchant_id,
@@ -94,7 +94,7 @@ def sync_chunks(connection: psycopg.Connection) -> dict[str, int]:
 
     `chunks` の表を、`documents` の表に合わせる。
 
-    入力: 接続（アプリ用の役割で足りる）。出力: 足した数、変えた数、札だけ変えた数（文章は同じで、
+    入力: 接続（アプリ用の役割で足りる）。出力: 足した数、変えた数、metadata だけ変えた数（文章は同じで、
     reason code・支払い方法・日付が違う）、そのままの数、消した数、最後の検査で断った数。
     確定は、呼び出し側が行う。
     """
@@ -227,10 +227,10 @@ def _relabel(connection: psycopg.Connection, index: VectorIndex, rewritten: set[
     label changed is not embedded again: only what lies beside its vector is replaced.
     `rewritten` are the chunks that are written anew anyway and need nothing here.
 
-    文章が変わっていない点に、チャンクがいま持っている札を付け直す。出力: 付け直した数。
+    文章が変わっていない点に、チャンクがいま持っている metadata を付け直す。出力: 付け直した数。
 
-    札（reason code、支払い方法、日付）は、ベクトルの一部ではない。だから、札が変わった点は、ベクトルを
-    作り直さない: ベクトルの隣に置いてあるものだけを置き換える。
+    metadata（reason code、支払い方法、日付）は、ベクトルの一部ではない。だから、metadata が変わった点は、
+    ベクトルを作り直さない: ベクトルの隣に置いてあるものだけを置き換える。
     `rewritten` は、どのみち書き直すチャンクで、ここでは何もしなくてよい。
     """
     on_points = index.labels()

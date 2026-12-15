@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 
+from riskcopilot.access.control import Access
 from riskcopilot.correlation.cases import add_alert_to_case
 from riskcopilot.ingestion.runner import SOURCES, ingest_source
 from riskcopilot.protection import Tokenizer
@@ -18,6 +19,7 @@ from riskcopilot.scoring.scorer import Scorer
 from riskcopilot.stream import TRANSACTIONS_TOPIC
 from riskcopilot.stream.memory import InMemoryBroker
 from riskcopilot.worker import GROUP, run
+from training.simulated_outcomes import fraud_transactions, simulate
 
 TOKEN_KEY = b"test-token-key-0123456789abcdef-0123456789"
 VAULT_KEY = bytes(range(32))
@@ -37,6 +39,21 @@ def broker(connection, out):
         if source.name in NEEDED:
             ingest_source(connection, source, out, tokenizer, VAULT_KEY, None, broker.producer())
     return broker
+
+
+def close(connection, case_id, outcome="false_alarm"):
+    """Close a case as its assignee would, through the database's function; make the analyst if needed.
+
+    担当者がするのと同じく、データベースの関数でケースを閉じる。アナリストがいなければ作る。
+    """
+    connection.execute(
+        "INSERT INTO users (user_id, display_name) VALUES ('u-analyst-1', 'Analyst') ON CONFLICT DO NOTHING"
+    )
+    connection.execute("UPDATE cases SET assigned_to = 'u-analyst-1' WHERE case_id = %s", (case_id,))
+    closed = connection.execute(
+        "SELECT closed, why FROM close_case('u-analyst-1', %s, %s, %s)", (case_id, outcome, START)
+    ).fetchone()
+    assert closed == (True, "")
 
 
 def work(database, broker):
@@ -103,7 +120,7 @@ def test_database_refuses_a_second_open_case_for_a_customer(connection):
             "VALUES ('CUST-00000001', now(), now(), 1, 0.5)"
         )
     connection.rollback()
-    connection.execute("UPDATE cases SET status = 'closed' WHERE case_id = %s", (first,))
+    close(connection, first)
     reopened = add_alert_to_case(connection, "CUST-00000001", START + timedelta(days=3), 0.6)
 
     assert reopened != first
@@ -362,3 +379,101 @@ def test_case_of_a_false_alert_stays_when_a_person_has_worked_on_it(connection, 
     assert {row[0] for row in connection.execute("SELECT customer_ref FROM cases WHERE alerts > 0")} <= (
         customers_before
     )
+
+
+def test_scoring_again_keeps_the_alerts_and_scores_a_person_has_judged(connection, database, broker):
+    """A closed case keeps its alerts, their scores and its numbers through a full rescore and a release's.
+
+    Everything else is computed anew, and the customer of the closed case gets no second case from it.
+
+    閉じたケースは、すべてを採点し直しても、あるリリースの分だけを採点し直しても、アラート・そのスコア・件数を保つ。
+
+    それ以外は、計算し直される。閉じたケースの顧客に、やり直しのせいで2つ目のケースが開くことはない。
+    """
+    work(database, broker)
+    case_id, customer, held = connection.execute(
+        "SELECT case_id, customer_ref, alerts FROM cases ORDER BY alerts DESC, case_id LIMIT 1"
+    ).fetchone()
+    close(connection, case_id, "fraud")
+    connection.execute(
+        "UPDATE scores SET rules_version = 'rules-bad' "
+        "WHERE txn_id IN (SELECT txn_id FROM alerts WHERE case_id = %s)",
+        (case_id,),
+    )
+    connection.commit()
+
+    def judged():
+        """The closed case's alerts with their scores, and its own numbers. / 閉じたケースの中身。"""
+        rows = connection.execute(
+            "SELECT a.alert_id, a.txn_id, a.score, a.status, s.scored_at, s.rules_version FROM alerts a "
+            "JOIN scores s USING (txn_id) WHERE a.case_id = %s ORDER BY a.alert_id",
+            (case_id,),
+        ).fetchall()
+        case = connection.execute(
+            "SELECT status, outcome, alerts, max_score FROM cases WHERE case_id = %s", (case_id,)
+        ).fetchone()
+        return rows, case
+
+    before = judged()
+    others_before = connection.execute(
+        "SELECT count(*) FROM alerts WHERE case_id <> %s", (case_id,)
+    ).fetchone()[0]
+    model = LinearModel.load()
+    release = rescore_release(connection, model, model.version, "rules-bad")
+    after_release = judged()
+    everything = rescore(connection, model)
+    after_everything = judged()
+
+    assert len(before[0]) == held > 0 and before[1][:3] == ("closed", "fraud", held)
+    assert after_release == before and after_everything == before
+    assert (release["judged_kept"], release["transactions"], release["alerts_removed"]) == (held, 0, 0)
+    assert everything["judged_kept"] == held and everything["alerts"] == others_before
+    assert connection.execute(
+        "SELECT count(*) FROM cases WHERE customer_ref = %s", (customer,)
+    ).fetchone() == (1,)
+    assert (
+        connection.execute("SELECT count(*) FROM scores").fetchone()[0] == everything["transactions"] + held
+    )
+
+
+def test_simulated_analysts_close_the_oldest_cases_and_decide_from_the_ground_truth(
+    connection, database, broker, out
+):
+    """Three, then up to five, then nothing more: oldest first, by simulated users, outcomes as labelled.
+
+    Every close went through the audit log, and no case is closed before its last alert or after "now".
+
+    3件、次に合計 5 件まで、そのあとは何もしない: 古い順に、模擬の利用者が閉じ、outcome は正解ラベルのとおり。
+
+    閉じたことは、すべて監査ログに残る。最後のアラートより前や、「いま」より後に閉じたケースはない。
+    """
+    work(database, broker)
+    truth = fraud_transactions(out / "labels" / "transactions_labels.csv")
+    now = connection.execute("SELECT max(last_alert_at) FROM cases").fetchone()[0] + timedelta(hours=1)
+    connection.commit()
+
+    with psycopg.connect(database["app"]) as app:
+        access = Access(database["app"])
+        runs = [simulate(app, access, truth, target, now) for target in (3, 5, 5)]
+        audited = app.execute(
+            "SELECT count(*) FROM audit_log WHERE action = 'case_closed' AND outcome = 'done' "
+            "AND actor LIKE 'u-sim-analyst-%'"
+        ).fetchone()[0]
+    closed = connection.execute(
+        "SELECT c.outcome, c.closed_by, c.closed_at BETWEEN c.last_alert_at AND %s, c.opened_at, c.alerts, "
+        "(SELECT array_agg(a.txn_id) FROM alerts a WHERE a.case_id = c.case_id AND a.status = 'closed') "
+        "FROM cases c WHERE c.status = 'closed' ORDER BY c.opened_at, c.case_id",
+        (now,),
+    ).fetchall()
+    oldest_open = connection.execute("SELECT min(opened_at) FROM cases WHERE status = 'open'").fetchone()[0]
+    in_false_alarms = sum(row[4] for row in closed if row[0] == "false_alarm")
+
+    assert [(run["closed_before"], run["closed_now"]) for run in runs] == [(0, 3), (3, 2), (5, 0)]
+    assert len(closed) == audited == 5 and closed[-1][3] <= oldest_open
+    assert {row[1] for row in closed} == {"u-sim-analyst-1", "u-sim-analyst-2", "u-sim-analyst-3"}
+    assert all(row[2] and len(row[5]) == row[4] for row in closed)
+    assert [row[0] for row in closed] == [
+        "fraud" if any(truth[txn_id] for txn_id in row[5]) else "false_alarm" for row in closed
+    ]
+    assert runs[-1]["alerts_closed"] == sum(row[4] for row in closed)
+    assert runs[-1]["false_positive_rate"] == round(in_false_alarms / runs[-1]["alerts_closed"], 4)

@@ -27,6 +27,7 @@ from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
     ChatIn,
+    CloseIn,
     DecideIn,
     LoginIn,
     NoteIn,
@@ -187,7 +188,7 @@ def reference(user_id: User) -> dict:
 # --- cases and rings / ケースと不正グループ ---
 
 
-CaseSort = Literal["score", "alerts", "amount", "last_alert", "opened"]
+CaseSort = Literal["score", "alerts", "amount", "last_alert", "opened", "closed"]
 
 
 @router.get("/cases")
@@ -199,15 +200,19 @@ def cases(
     in_ring: bool = False,
     unassigned: bool = False,
     high: bool = False,
+    closed: bool = False,
     sort: CaseSort = "score",
     order: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> list[dict]:
-    """The open cases, sorted and filtered as asked. / 開いているケース。頼まれたとおりに並べ、絞り込む。"""
+    """The open cases, sorted and filtered as asked; with `closed`, the closed ones.
+
+    開いているケース。頼まれたとおりに並べ、絞り込む。`closed` を付けると、閉じたケース。
+    """
     return views.list_cases(
         connection, services.access, user_id, limit, mine, sort=sort, descending=order == "desc",
-        in_ring=in_ring, unassigned=unassigned, high=high, offset=offset,
+        in_ring=in_ring, unassigned=unassigned, high=high, offset=offset, closed=closed,
     )  # fmt: skip
 
 
@@ -220,14 +225,16 @@ def cases_summary(
     in_ring: bool = False,
     unassigned: bool = False,
     high: bool = False,
+    closed: bool = False,
 ) -> dict:
-    """How many open cases there are, by kind and matching the filters.
+    """How many open cases there are, by kind and matching the filters; and how many are closed.
 
-    開いているケースの件数。種類ごとと、絞り込みに合うもの。
+    開いているケースの件数。種類ごとと、絞り込みに合うもの。閉じたケースの件数も返す。
     """
     return views.case_summary(
-        connection, services.access, user_id, mine=mine, in_ring=in_ring, unassigned=unassigned, high=high
-    )
+        connection, services.access, user_id, mine=mine, in_ring=in_ring, unassigned=unassigned, high=high,
+        closed=closed,
+    )  # fmt: skip
 
 
 @router.get("/cases/{case_id}")
@@ -242,6 +249,17 @@ def take_case(case_id: int, user_id: User, connection: Db, services: Shared) -> 
     notes.assign_case(connection, services.access, user_id, case_id)
     connection.commit()
     return {"case_id": case_id, "assigned_to": user_id}
+
+
+@router.post("/cases/{case_id}/close", dependencies=[Changing])
+def close_case(case_id: int, body: CloseIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Close a case as fraud or as a false alarm; only the person it is assigned to can.
+
+    ケースを、fraud か false alarm として閉じる。閉じられるのは、担当者だけ。
+    """
+    notes.close_case(connection, services.access, user_id, case_id, body.outcome, services.now())
+    connection.commit()
+    return {"case_id": case_id, "status": "closed", "outcome": body.outcome}
 
 
 @router.post("/cases/{case_id}/notes", status_code=201, dependencies=[Changing])

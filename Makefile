@@ -1,4 +1,4 @@
-.PHONY: setup lint test prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test simulate-outcomes prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -127,6 +127,9 @@ logs:
 
 rescore: migrate ## Score every stored transaction again (after the model or the rules changed) / 保存されている取引をすべて採点し直す（モデルやルールを変えたあと）
 	uv run python -m riskcopilot.scoring.rescore
+
+simulate-outcomes: migrate ## Close the oldest open cases as simulated analysts (decided from the synthetic labels), so that the dashboards have outcomes: make simulate-outcomes [TARGET=1500] / 開いているケースを古いものから、模擬のアナリストとして閉じる（合成データの正解ラベルで判断）。ダッシュボードが数える outcome を作る
+	uv run python -m training.simulated_outcomes --target $(or $(TARGET),1500) --report-out docs/evidence/simulated-outcomes.json
 
 train: migrate ## Train and evaluate the fraud model on the stored transactions; fails if recall is below the target / 保存されている取引で不正モデルを訓練して評価する。recall が目標を下回ると失敗する
 	uv run python -m training.fraud_model
