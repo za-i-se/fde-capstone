@@ -24,7 +24,9 @@ Without a model the copilot says so; the rest of the console does not depend on 
 モデルがないとき、コパイロットはそう答える。コンソールのほかの部分は、コパイロットに頼っていない。
 """
 
+import json
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 
@@ -36,8 +38,10 @@ from riskcopilot.access.control import Access
 from riskcopilot.access.roles import USE_COPILOT
 from riskcopilot.copilot import memory
 from riskcopilot.copilot.guard import asks_for_card_data, card_data_refusal, named_record
+from riskcopilot.copilot.lookahead import likely_calls
 from riskcopilot.copilot.tools import SPECS, Toolbox, as_text
 from riskcopilot.disputes.citations import check, facts_in
+from riskcopilot.llm.client import ToolCall
 from riskcopilot.llm.gateway import LlmGateway, LlmUnavailable
 from riskcopilot.protection.text import remaining_shapes
 
@@ -154,6 +158,11 @@ class Copilot:
     access: Access
     gateway: LlmGateway
     toolbox: Toolbox
+    # The tools run before the model is first asked (lookahead.py); a test of the model's own
+    # rounds passes one that runs nothing.
+    # モデルに最初に尋ねる前に実行する道具（lookahead.py）。モデル自身の往復を試すテストは、何も実行
+    # しないものを渡す。
+    lookahead: Callable[[str, str], list[ToolCall]] = likely_calls
 
     def answer(
         self,
@@ -245,6 +254,39 @@ class Copilot:
         items = [*memory.recent_exchanges(earlier), {"role": "user", "content": asked}]
         sources = {QUESTION: message}
         tools_used, attachments, answer = [], {}, None
+        done: dict[str, str] = {}
+
+        def run(calls) -> None:
+            """Run tool calls as this person and put each call and its result in the conversation.
+
+            A call that was already run (the model asking again for what was run ahead of it) gets
+            the same result back without running the tool twice.
+
+            道具の呼び出しを、この人として実行し、呼び出しと結果を会話に入れる。
+
+            すでに実行した呼び出し（先に実行したものを、モデルがもう一度求めた場合）には、道具を
+            2回実行せず、同じ結果を返す。
+            """
+            nonlocal attachments
+            for call in calls:
+                key = json.dumps([call.name, call.arguments], sort_keys=True)
+                if key in done:
+                    items.extend([{"call": call}, {"result": call.call_id, "output": done[key]}])
+                    continue
+                label = f"T{len(tools_used) + 1}"
+                output, attached = self.toolbox.run(connection, user_id, call, now)
+                text = as_text(label, output)
+                sources[label] = text
+                attachments |= attached
+                tools_used.append({"source": label, "tool": call.name, "arguments": call.arguments})
+                items.extend([{"call": call}, {"result": call.call_id, "output": text}])
+                done[key] = text
+
+        # The tools the question plainly needs are run first, so that the model can usually answer
+        # in its first round instead of spending a round choosing them (lookahead.py).
+        # 質問が明らかに必要とする道具を先に実行する。モデルが道具選びに1往復使わず、たいてい最初の
+        # 往復で答えられるように（lookahead.py）。
+        run(self.lookahead(message, subject))
         for round_number in range(MAX_ROUNDS + 1):
             # After the last round with tools the model is asked once more without any, so that
             # it answers from what it has.
@@ -256,14 +298,7 @@ class Copilot:
             if not turn.calls:
                 answer = turn.parsed
                 break
-            for call in turn.calls:
-                label = f"T{len(tools_used) + 1}"
-                output, attached = self.toolbox.run(connection, user_id, call, now)
-                text = as_text(label, output)
-                sources[label] = text
-                attachments |= attached
-                tools_used.append({"source": label, "tool": call.name, "arguments": call.arguments})
-                items += [{"call": call}, {"result": call.call_id, "output": text}]
+            run(turn.calls)
         statements = [] if answer is None else answer.statements
         kept, dropped = [], []
         for statement, verdict in zip(

@@ -19,7 +19,7 @@ Capstone project for the Prodapt Forward Deployed Engineer (FDE) program: a prot
 | What is in this release, how to check each feature, known issues | [docs/release-notes.md](docs/release-notes.md) | [日本語](docs/release-notes.ja.md) |
 | Which measurement backs which claim | [docs/evidence-pack.md](docs/evidence-pack.md) | [日本語](docs/evidence-pack.ja.md) |
 | What it is worth | [docs/business-case.md](docs/business-case.md) | [日本語](docs/business-case.ja.md) |
-| Why each choice was made | [docs/adr/](docs/adr/README.md): 40 decision records | |
+| Why each choice was made | [docs/adr/](docs/adr/README.md): 41 decision records | |
 | The state of every requirement of the brief | [docs/requirements.md](docs/requirements.md) | [日本語](docs/requirements.ja.md) |
 
 Further: the designs that were not built ([docs/production-design.md](docs/production-design.md)), the load test ([docs/load-test.md](docs/load-test.md)), the postmortem of the bad-release drill ([docs/postmortems/](docs/postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md)), the playbook for the seeded vulnerability ([docs/vuln/](docs/vuln/playbook.ja.md), Japanese), the design notes written while building ([docs/plan/](docs/plan/), Japanese), and the brief itself ([docs/brief/](docs/brief/)).

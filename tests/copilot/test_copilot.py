@@ -23,6 +23,7 @@ from riskcopilot.access.control import AccessDenied
 from riskcopilot.copilot import chat, memory
 from riskcopilot.copilot.chat import MAX_ROUNDS
 from riskcopilot.copilot.guard import CARD_DATA_REFUSAL, asks_for_card_data, card_data_refusal, named_record
+from riskcopilot.copilot.lookahead import likely_calls
 from riskcopilot.copilot.tools import SPECS
 from riskcopilot.llm.gateway import LlmUnavailable
 from riskcopilot.llm.untrusted import REMOVED
@@ -402,14 +403,18 @@ def test_search_tool_passes_the_filters_on_and_says_when_a_day_is_not_a_date(des
 def test_model_that_keeps_calling_tools_is_stopped_and_asked_to_answer_without_them(desk):
     """After four rounds of tool calls the model gets one more turn with no tools on offer.
 
+    The same call asked again is answered from its first result, so the tool ran once.
+
     道具の呼び出しが4往復続いたら、モデルには、道具なしでもう1回だけ順番が回る。
+
+    同じ呼び出しを繰り返しても、最初の結果で答えるので、道具の実行は1回だけ。
     """
     seat = desk(*[call("deadlines_at_risk") for _ in range(MAX_ROUNDS + 3)])
     seat.model.steps = lambda items, shape: (
         call("deadlines_at_risk") if seat.model.tools_offered[-1] else say(("That is all I found.", []))
     )
     reply = seat.ask(ANALYST_3, "Keep looking.")
-    assert reply.text == "That is all I found." and len(reply.tools) == MAX_ROUNDS
+    assert reply.text == "That is all I found." and len(reply.tools) == 1
     assert [bool(offered) for offered in seat.model.tools_offered] == [True] * MAX_ROUNDS + [False]
 
 
@@ -556,3 +561,71 @@ def test_transaction_and_device_tools_return_masked_records_with_their_risk(desk
     seat = desk(call("device_history", device_token="DEV_aaaaaaaaaaaaaaaa"), say(("Unknown.", [])))
     seat.ask(ANALYST_1, "And this device?")
     assert json.loads(seat.tool_results()[0])["error"] == "No such record."
+
+
+@pytest.mark.parametrize(
+    ("message", "subject", "expected"),
+    [
+        (
+            "Why did merchant M-20431's refund rate triple?",
+            "",
+            [("merchant_profile", {"merchant_id": "M-20431"})],
+        ),
+        ("Which open disputes will miss their deadline?", "", [("deadlines_at_risk", {})]),
+        ("Which fraud rings are active?", "", [("find_rings", {"merchant_id": None})]),
+        (
+            "Rings at M-20431?",
+            "",
+            [("merchant_profile", {"merchant_id": "M-20431"}), ("find_rings", {"merchant_id": "M-20431"})],
+        ),
+        ("What is missing?", "CB-77812", [("dispute_status", {"dispute_id": "CB-77812"})]),
+        ("期限が近い dispute は？", "", [("deadlines_at_risk", {})]),
+    ],
+)
+def test_lookahead_runs_the_tool_a_question_plainly_needs(message, subject, expected):
+    """A question that names a record or asks about deadlines or rings gets that tool run first.
+
+    記録を名指しするか、期限・不正グループを尋ねる質問には、その道具を先に実行する。
+    """
+    assert [(c.name, c.arguments) for c in likely_calls(message, subject)] == expected
+
+
+def test_lookahead_searches_the_knowledge_base_when_nothing_is_named_and_never_drafts_or_proposes():
+    """An open question becomes an unfiltered search; a draft or an action stays the model's decision.
+
+    何も名指ししない質問は、絞り込みなしの検索になる。下書きと操作の提案は、モデルの判断のまま。
+    """
+    calls = likely_calls("What evidence is needed for goods not received?")
+    assert [c.name for c in calls] == ["search_knowledge"]
+    assert calls[0].arguments["question"] == "What evidence is needed for goods not received?"
+    assert calls[0].arguments["kind"] is None
+    asked = likely_calls("Draft the representment for CB-77812 and hold payouts for M-20431")
+    assert {c.name for c in asked} <= {"dispute_status", "merchant_profile"}
+
+
+def test_with_the_lookahead_the_model_answers_in_its_first_round_with_the_tool_result_in_hand(desk):
+    """The merchant's profile is in the conversation before the model is asked, so one round answers.
+
+    The model asking again for the same tool gets the same result without the tool running twice.
+
+    モデルに尋ねる前に加盟店の情報が会話に入っているので、1往復で答えられる。
+
+    同じ道具をモデルがもう一度求めても、道具は2回実行せず、同じ結果を返す。
+    """
+    merchant = desk().world.merchant_a
+
+    def answer(items):
+        """Answer at once from the result that is already there. / すでにある結果から、すぐ答える。"""
+        result = json.loads(next(item["output"] for item in items if "result" in item))
+        return say((f"Merchant {merchant} has {result['open_disputes']} open disputes.", ["T1"]))
+
+    seat = desk(answer, lookahead=True)
+    reply = seat.ask(ANALYST_1, f"How many open disputes does {merchant} have?")
+    assert reply.status == "answered" and len(seat.model.conversations) == 1
+    assert reply.tools == [
+        {"source": "T1", "tool": "merchant_profile", "arguments": {"merchant_id": merchant}}
+    ]
+
+    again = desk(call("merchant_profile", merchant_id=merchant), answer, lookahead=True)
+    reply = again.ask(ANALYST_1, f"How many open disputes does {merchant} have?")
+    assert len(again.model.conversations) == 2 and [t["source"] for t in reply.tools] == ["T1"]

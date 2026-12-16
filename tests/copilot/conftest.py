@@ -13,6 +13,7 @@ import pytest
 from riskcopilot.actions.simulator import Simulator
 from riskcopilot.actions.workflow import Workflow
 from riskcopilot.copilot.chat import ChatReply, Copilot, Reply
+from riskcopilot.copilot.lookahead import likely_calls
 from riskcopilot.copilot.tools import Toolbox
 from riskcopilot.llm.client import ToolCall
 from riskcopilot.llm.fake import FakeLlm
@@ -76,8 +77,11 @@ def desk(stage) -> Callable[..., Desk]:
     """
     scene, now = stage
 
-    def build(*moves, fail_with: Exception | None = None) -> Desk:
-        """Make the desk for one test. / テスト1件のための窓口を作る。"""
+    def build(*moves, fail_with: Exception | None = None, lookahead: bool = False) -> Desk:
+        """Make the desk for one test; the tools run ahead of the model only with `lookahead`.
+
+        テスト1件のための窓口を作る。モデルより先に道具を実行するのは、`lookahead` のときだけ。
+        """
         waiting = list(moves)
 
         def steps(items, shape):
@@ -89,7 +93,8 @@ def desk(stage) -> Callable[..., Desk]:
         gateway = LlmGateway(model, "fake", keep_transcript=True)
         workflow = Workflow(scene.access, Simulator())
         toolbox = Toolbox(scene.access, workflow, Retriever(None, None), gateway)
-        return Desk(scene, now, Copilot(scene.access, gateway, toolbox), model)
+        ahead = likely_calls if lookahead else (lambda message, subject: [])
+        return Desk(scene, now, Copilot(scene.access, gateway, toolbox, ahead), model)
 
     yield build
     scene.app.rollback()
