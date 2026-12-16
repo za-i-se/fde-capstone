@@ -43,7 +43,7 @@ export function findingsOf(file) {
     else {
       const ingested = one.ingestion || {};
       lines.push(
-        `${words(one.source)}: ${count(one.rows)} rows read, ${count(ingested.inserted ?? 0)} added, ` +
+        `${words(one.source)}: ${count(one.rows || one.handed_on)} read, ${count(ingested.inserted ?? 0)} added, ` +
           `${count(one.already_known)} already known, ${count(one.rows_suspected_of_fraud)} suspected of fraud.`,
       );
     }
@@ -56,14 +56,17 @@ export function findingsOf(file) {
 }
 
 /**
- * What scoring did with a file's transactions. Example: {stored: 3, alerts: 1} -> "3 scored, 1 alert".
+ * What followed the intake: scoring of transactions, or the search index for complaints and
+ * policies. Example: {scoring: {stored: 3, alerts: 1}} -> "3 scored, 1 alert";
+ * {search: {chunks_added: 4}} -> "4 passages searchable".
  *
- * ファイルの取引に、scoring がしたこと。
+ * 取り込みのあとに起きたこと: 取引なら scoring、苦情とポリシーなら検索の索引。
  */
-export function scoringOf(file) {
-  const scored = (file.result || {}).scoring;
-  if (!scored) return h("span", { class: "none" }, "—");
-  return `${count(scored.stored)} scored, ${count(scored.alerts)} ${scored.alerts === 1 ? "alert" : "alerts"}`;
+export function afterOf(file) {
+  const { scoring, search } = file.result || {};
+  if (scoring) return `${count(scoring.stored)} scored, ${count(scoring.alerts)} ${scoring.alerts === 1 ? "alert" : "alerts"}`;
+  if (search) return `${count(search.chunks_added)} ${search.chunks_added === 1 ? "passage" : "passages"} searchable`;
+  return "—";
 }
 
 /**
@@ -94,7 +97,7 @@ export async function render(main, me) {
           { title: "Handed over", cell: (one) => lead(when(one.received_at), one.uploaded_by) },
           { title: "Status", cell: (one) => statusMark(one.status) },
           { title: "What was found", cell: (one) => h("ul", { class: "plain" }, findingsOf(one).map((line) => h("li", null, line))) },
-          { title: "Scoring", cell: scoringOf },
+          { title: "Then", cell: afterOf },
         ],
         data.files,
         "No source file has been handed over yet.",
@@ -135,7 +138,7 @@ export async function render(main, me) {
       h(
         "p",
         { class: "hint" },
-        "Transactions (CSV or JSON) or a card network's chargeback file (CSV or XML), at most 5 MB. The file is inspected before anything is taken in: a file with card data in the wrong place or active content is refused, a bad row is stopped, and transactions are scored at once.",
+        "Transactions (CSV or JSON), a card network's chargeback file (CSV or XML), device and gateway logs (JSON Lines), complaints (JSON Lines, e-mail or text) or a risk policy (PDF), at most 5 MB, or a zip of them. The file is inspected before anything is taken in: a file with card data in the wrong place or active content is refused, a bad row is stopped, transactions are scored at once and complaints and policies become searchable.",
       ),
       form,
       status,

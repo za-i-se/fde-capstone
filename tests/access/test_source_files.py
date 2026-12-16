@@ -14,10 +14,12 @@ deleted once read.
 読んだら消す。
 """
 
+import json
 import stat
 
 import pytest
 
+from datagen.render import as_pdf
 from riskcopilot.access import source_files
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.access.uploads import UploadRejected
@@ -183,3 +185,69 @@ def test_the_list_shows_each_file_with_its_outcome_and_never_a_card_number(desk)
 
     assert listed[0]["status"] == "taken_in"
     assert row(321)[4] not in shown and row(323)[4] not in shown
+
+
+def test_logs_complaints_and_a_policy_are_taken_in_and_complaints_and_policies_become_searchable(desk):
+    """Device logs, an e-mail complaint and a policy PDF go through the real ingestion in one round.
+
+    The logs are stored as events; the complaint and the policy are documents, cut into passages
+    for search at once (keyword search; the vectors wait for `make index` when there is no index).
+
+    端末のログ、メールの苦情、ポリシーの PDF が、1回で本物の取り込みを通る。
+    ログはイベントとして保存される。苦情とポリシーは文書になり、すぐ検索用の断片に分けられる
+    （キーワード検索。索引がなければ、ベクトルは `make index` を待つ）。
+    """
+    db, inbox = desk
+    logs = "\n".join(
+        json.dumps({"event_id": f"E-SF-{n}", "ts": "2026-12-01T09:00:00Z", "source": "gateway",
+                    "event": "auth_declined", "level": "warn", "latency_ms": 40 + n})
+        for n in (1, 2)
+    ).encode()  # fmt: skip
+    mail = (
+        b"From: customer@mail.example\r\nTo: care@bank.example\r\nSubject: Refund not received\r\n"
+        b"Date: Tue, 01 Dec 2026 09:00:00 +0000\r\n\r\nThe refund for my order has not arrived.\r\n"
+    )
+    # The house format of a policy: six header lines, then sections.
+    # 自社のポリシーの書式: 6行のヘッダー、次に節。
+    pdf = as_pdf(
+        [("title", "Test policy"), ("para", "Policy ID: POL-077"), ("para", "Version: 1.0"),
+         ("para", "Effective from: 2026-12-01"), ("para", "Owner: Risk Operations"),
+         ("para", "Applies to: Analysts and approvers"), ("heading", "Refund approval"),
+         ("para", "A refund above the limit needs one approver before it is paid to the customer.")],
+        "Test policy",
+    )  # fmt: skip
+    handed = [
+        hand_over(db, inbox, "gateway.jsonl", logs),
+        hand_over(db, inbox, "complaint.eml", mail),
+        hand_over(db, inbox, "POL-077_Test_policy.pdf", pdf),
+    ]
+    try:
+        counts = read_round(db, inbox)
+        rows = [row_of(db, taken["file_id"]) for taken in handed]
+        events = db.owner.execute("SELECT count(*) FROM log_events WHERE event_id LIKE 'E-SF-%'").fetchone()[
+            0
+        ]
+        documents = db.owner.execute(
+            "SELECT d.doc_id, count(c.chunk_id) FROM documents d LEFT JOIN chunks c USING (doc_id) "
+            "WHERE d.doc_id = 'policy:POL-077' OR d.doc_id LIKE 'complaint:EML-%' "
+            "GROUP BY d.doc_id ORDER BY 1"
+        ).fetchall()
+        db.owner.commit()
+
+        assert counts == {"taken_in": 3} and [status for status, _ in rows] == ["taken_in"] * 3
+        assert events == 2
+        assert [doc_id.split(":")[0] for doc_id, _ in documents] == ["complaint", "policy"]
+        assert all(passages > 0 for _, passages in documents), (
+            documents,
+            rows[1][1].get("search"),
+            rows[2][1].get("search"),
+        )
+        assert rows[2][1]["search"]["chunks_added"] > 0 and rows[2][1]["search"]["vectors"] is False
+        assert rows[0][1]["files"][0]["source"] == "device_gateway_logs"
+    finally:
+        db.owner.rollback()
+        db.owner.execute("DELETE FROM log_events WHERE event_id LIKE 'E-SF-%'")
+        db.owner.execute(
+            "DELETE FROM documents WHERE doc_id = 'policy:POL-077' OR doc_id LIKE 'complaint:EML-%'"
+        )
+        db.owner.commit()

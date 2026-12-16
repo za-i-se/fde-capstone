@@ -31,7 +31,8 @@ from riskcopilot.ingestion.runner import SOURCES, IngestionAborted, RunReport, i
 from riskcopilot.protection import Tokenizer
 from riskcopilot.protection.tokens import Kind
 from riskcopilot.receiving import shape
-from riskcopilot.receiving.__main__ import HELD, REFUSED, Received, known_ids, receive_file
+from riskcopilot.receiving.__main__ import HELD, REFUSED, Received, known_ids, receive_file, write_files
+from riskcopilot.retrieval import indexer
 from riskcopilot.scoring.history import rebuild_state
 from riskcopilot.scoring.model import LinearModel
 from riskcopilot.scoring.scorer import Scorer
@@ -43,6 +44,9 @@ logger = logging.getLogger("riskcopilot.receiving")
 ACTOR = "intake"
 BY_NAME = {source.name: source for source in SOURCES}
 AT_ONCE = 10
+# Sources whose documents the copilot searches: they go into the search index at once.
+# copilot が検索する文書のソース: すぐに検索の索引に入れる。
+DOCUMENTS = (shape.COMPLAINTS, shape.COMPLAINTS_EML, shape.POLICIES)
 
 
 def summary(result: Received) -> dict:
@@ -82,6 +86,8 @@ def take_in_source_files(
     vault_key: bytes,
     detector,
     score_conninfo: str,
+    index=None,
+    embedder=None,
 ) -> Counter:
     """Read the source files that wait, oldest first, at most ten a round. Out: counts by status.
 
@@ -130,13 +136,15 @@ def take_in_source_files(
             }
             if any(found.source == shape.TRANSACTIONS and found.handed_on for found in results):
                 result["scoring"] = _score(broker, score_conninfo)
+            if any(found.source in DOCUMENTS and found.handed_on for found in results):
+                result["search"] = _index(connection, index, embedder)
         connection.execute(
             "UPDATE source_files SET status = %s, result = %s, finished_at = now() WHERE file_id = %s",
             (status, Jsonb(result), file_id),
         )
         audit.append(
             connection, ACTOR, "source_file_read", resource=f"source_file:{file_id}",
-            detail={"status": status, "scoring": result.get("scoring")},
+            detail={"status": status, "scoring": result.get("scoring"), "search": result.get("search")},
         )  # fmt: skip
         connection.commit()
         path.unlink(missing_ok=True)
@@ -157,7 +165,7 @@ def _admit(connection: psycopg.Connection, tokenizer: Tokenizer, vault_key: byte
         形をそろえたファイルを1つ、あとで消す非公開のフォルダーから取り込む。
         """
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / shaped.file_name).write_text(shaped.content, encoding="utf-8")
+            write_files(Path(folder), shaped)
             try:
                 return ingest_source(
                     connection, BY_NAME[shaped.source], Path(folder), tokenizer, vault_key, detector,
@@ -183,3 +191,25 @@ def _score(broker: InMemoryBroker, conninfo: str) -> dict:
             until_idle=0, poll_seconds=0, scorer=Scorer(LinearModel.load(), state), after_alerts=correlate,
         )  # fmt: skip
     return {"stored": worked.stored, "alerts": worked.alerts, "dead_letters": worked.dead_letters}
+
+
+def _index(connection: psycopg.Connection, index, embedder) -> dict:
+    """Put new complaints and policies into the search index. Out: chunks added, and whether vectors were.
+
+    Keyword search has them at once; without the vector database, `make index` adds the vectors later.
+
+    新しい苦情とポリシーを、検索の索引に入れる。出力: 足したチャンクの数と、ベクトルも入れたか。
+    キーワード検索には、すぐに入る。ベクトルのデータベースがなければ、あとで `make index` が足す。
+    """
+    added = indexer.sync_chunks(connection)
+    connection.commit()
+    vectors = False
+    if index is not None and embedder is not None:
+        try:
+            indexer.sync_vectors(connection, index, embedder)
+            connection.commit()
+            vectors = True
+        except Exception as error:  # noqa: BLE001 - keyword search has them; `make index` repairs
+            connection.rollback()
+            logger.warning("vector index not updated (%s); run `make index` later", type(error).__name__)
+    return {"chunks_added": added.get("added", 0), "vectors": vectors}

@@ -371,11 +371,12 @@ const JA = new Map(
     "Being read": "読み取り中",
     "Taken in": "取り込み済み",
     Held: "保留",
+    Then: "その後",
     "Seen before": "前に受け取り済み",
     "No source file has been handed over yet.": "まだソースのファイルは渡されていません。",
     "The file was received. It is being inspected now.": "ファイルを受け取りました。いま確認しています。",
-    "Transactions (CSV or JSON) or a card network's chargeback file (CSV or XML), at most 5 MB. The file is inspected before anything is taken in: a file with card data in the wrong place or active content is refused, a bad row is stopped, and transactions are scored at once.":
-      "取引（CSV か JSON）か、カードネットワークのチャージバックのファイル（CSV か XML）。5 MB まで。取り込む前にファイルを確認します: カードのデータが置いてはいけない場所にあるファイルや、動く中身のあるファイルは断り、おかしな行は止め、取引はその場で scoring します。",
+    "Transactions (CSV or JSON), a card network's chargeback file (CSV or XML), device and gateway logs (JSON Lines), complaints (JSON Lines, e-mail or text) or a risk policy (PDF), at most 5 MB, or a zip of them. The file is inspected before anything is taken in: a file with card data in the wrong place or active content is refused, a bad row is stopped, transactions are scored at once and complaints and policies become searchable.":
+      "取引（CSV か JSON）、カードネットワークのチャージバックのファイル（CSV か XML）、端末とゲートウェイのログ（JSON Lines）、苦情（JSON Lines、メール、文章）、リスクポリシー（PDF）。5 MB まで。それらの zip も可。取り込む前にファイルを確認します: カードのデータが置いてはいけない場所にあるファイルや、動く中身のあるファイルは断り、おかしな行は止めます。取引はその場で scoring し、苦情とポリシーはすぐ検索できるようにします。",
     "The dispute agent suggests: ": "dispute のエージェントの提案: ",
     "The dispute agent is writing its assessment.": "dispute のエージェントが判断を書いています。",
     Accept: "受け入れる",
@@ -565,6 +566,7 @@ const JA_PATTERNS = [
   [/^(\d+) disputes? told$/, "dispute $1 件に通知"],
   [/^No assessment by the dispute agent: (.*)$/, "dispute のエージェントの判断はありません: $1"],
   [/^([\d,]+) scored, ([\d,]+) alerts?$/, "$1 件を scoring、alert $2 件"],
+  [/^([\d,]+) passages? searchable$/, "$1 か所を検索できるようにした"],
   [/^A suggestion written with a model \(([^)]*)\); each statement was checked against its sources, (\d+) dropped\. The decision is yours\.$/,
     "モデル（$1）が書いた提案です。文はそれぞれ出典と照らし合わせ、$2 件は落としました。決めるのはあなたです。"],
   [/^A suggestion written with a model \(([^)]*)\); each statement was checked against its sources\. The decision is yours\.$/,

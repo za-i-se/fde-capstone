@@ -382,7 +382,14 @@ def main() -> int:
             from riskcopilot.receiving.console import take_in_source_files
 
             counts += take_in_source_files(
-                connection, settings.upload_inbox_dir, tokenizer, vault_key, detector, app_conninfo(settings)
+                connection,
+                settings.upload_inbox_dir,
+                tokenizer,
+                vault_key,
+                detector,
+                app_conninfo(settings),
+                index,
+                embedder,
             )
             if counts:
                 logger.info("added %d  rejected %d", counts["added"], counts["rejected"])

@@ -20,7 +20,9 @@ from datetime import UTC, datetime
 
 import psycopg
 import pytest
+from PIL import Image
 
+from datagen.render import as_pdf
 from riskcopilot.ingestion.runner import SOURCES, RunReport, ingest_source
 from riskcopilot.protection import Tokenizer
 from riskcopilot.protection.tokens import Kind
@@ -227,18 +229,118 @@ def test_chargeback_files_of_both_networks_are_handed_on_in_their_own_format():
     assert 'count="2"' in b_shaped.content
 
 
-def test_what_is_not_transactions_or_chargebacks_is_held_and_not_taken_in():
-    """A note and a table without IDs, amounts and times are set aside; they are not refused and not ingested.
+def test_a_table_of_none_of_the_kinds_and_an_image_are_held_and_not_taken_in():
+    """A table without IDs, amounts and times, and an image, are set aside; not refused, not ingested.
 
-    メモや、ID・金額・日時のない表は、取り置く。断りもしないし、取り込みもしない。
+    Images are a merchant's evidence and are submitted on their dispute.
+
+    ID・金額・日時のない表と、画像は、取り置く。断りもしないし、取り込みもしない。
+    画像は加盟店の証拠で、その異議から提出する。
     """
     desk = Desk()
+    image = io.BytesIO()
+    Image.new("RGB", (40, 20), "white").save(image, format="PNG")
 
-    note = receive_bytes("note.txt", b"Please look at the attached payments.", **desk.parts())
     other = receive_bytes("staff.csv", b"name,team\nA,Risk\n", **desk.parts())
+    picture = receive_bytes("receipt.png", image.getvalue(), **desk.parts())
 
-    assert (note.outcome, other.outcome, desk.admitted) == (HELD, HELD, [])
-    assert not note.stopped_something
+    assert (other.outcome, picture.outcome, desk.admitted) == (HELD, HELD, [])
+    assert "evidence" in picture.why and not other.stopped_something
+
+
+def test_device_logs_and_complaints_in_json_lines_are_handed_on_with_their_own_types():
+    """Logs and complaints are told apart by their fields and keep numbers and nested objects as they were.
+
+    ログと苦情は、項目で見分ける。数と、入れ子のオブジェクトは、元のまま渡す。
+    """
+    desk = Desk()
+    logs = "\n".join(
+        json.dumps({"event_id": f"E-{n}", "ts": "2026-12-01T09:00:00Z", "source": "gateway",
+                    "event": "auth", "latency_ms": 12 + n, "device": {"os": "Android 14"}})
+        for n in (1, 2)
+    )  # fmt: skip
+    complaint = json.dumps(
+        {"complaint_id": "CMP-1", "received_at": "2026-12-01T09:00:00Z", "channel": "app_chat",
+         "subject": "Charged twice", "body": "I was charged twice for one order."}
+    )  # fmt: skip
+
+    got_logs = receive_bytes("gateway.jsonl", logs.encode(), **desk.parts())
+    got_complaint = receive_bytes("complaints.jsonl", complaint.encode(), **desk.parts())
+    first = [json.loads(line) for line in desk.admitted[0].content.splitlines()]
+
+    assert (got_logs.source, got_logs.handed_on) == (shape.DEVICE_LOGS, 2)
+    assert (got_complaint.source, got_complaint.handed_on) == (shape.COMPLAINTS, 1)
+    assert first[0]["latency_ms"] == 13 and first[0]["device"] == {"os": "Android 14"}
+    assert desk.admitted[1].files() == {"complaints/complaints_text.jsonl": complaint.encode() + b"\n"}
+
+
+def test_transactions_as_json_or_json_lines_are_handed_on_as_transactions():
+    """Payments in a JSON array or in JSON Lines reach ingestion as our transaction file.
+
+    JSON の配列でも JSON Lines でも、支払いは、私たちの取引ファイルとして取り込みに届く。
+    """
+    desk = Desk()
+    rows = [
+        {"txn_id": f"TJ{n}", "timestamp": f"2026-12-0{n}T09:00:00Z", "amount": 250.5, "currency": "INR",
+         "card_number": pan(f"45{n}"), "customer_ref": f"C{n}", "merchant_id": "M1"}
+        for n in (1, 2)
+    ]  # fmt: skip
+
+    array = receive_bytes("payments.json", json.dumps(rows).encode(), **desk.parts())
+    lines = receive_bytes("payments.jsonl", "\n".join(map(json.dumps, rows)).encode(), **desk.parts())
+
+    assert [(found.source, found.handed_on) for found in (array, lines)] == [(shape.TRANSACTIONS, 2)] * 2
+
+
+def test_an_email_and_a_text_become_complaints_named_by_their_content():
+    """An e-mail goes to the mail reader under a name made from its content; a text becomes one complaint.
+
+    The same mail sent twice has the same name, so it is one complaint.
+
+    メールは、中身から作った名前で、メールの読み手に渡す。文章は、苦情1件になる。
+    同じメールを2回送っても、名前は同じなので、苦情は1件。
+    """
+    desk = Desk()
+    mail = (
+        b"From: customer@mail.example\r\nTo: care@bank.example\r\nSubject: Refund not received\r\n"
+        b"Date: Tue, 01 Dec 2026 09:00:00 +0000\r\n\r\nMy refund has not arrived.\r\n"
+    )
+
+    first = receive_bytes("complaint.eml", mail, **desk.parts())
+    again = receive_bytes("same-mail.eml", mail, **desk.parts())
+    text = receive_bytes("note.txt", b"Card charged twice\nI was charged twice yesterday.", **desk.parts())
+    written = json.loads(desk.admitted[2].content)
+
+    assert (first.source, first.outcome) == (shape.COMPLAINTS_EML, TAKEN)
+    assert list(desk.admitted[0].files()) == list(desk.admitted[1].files())
+    assert list(desk.admitted[0].files())[0].startswith("complaints/eml/EML-")
+    assert (text.source, written["subject"], written["channel"]) == (
+        shape.COMPLAINTS,
+        "Card charged twice",
+        "text",
+    )
+    assert written["complaint_id"].startswith("TXT-") and again.handed_on == 1
+
+
+def test_a_pdf_becomes_a_policy_with_its_id_from_the_name_or_from_its_content():
+    """A PDF named "POL-021 ..." is policy POL-021, the rest its title; another name gets an ID and says so.
+
+    "POL-021 ..." という名前の PDF は、ポリシー POL-021 になり、残りが題になる。
+    ほかの名前には ID を作り、そう書く。
+    """
+    desk = Desk()
+    pdf = as_pdf(
+        [("title", "Refund limits"), ("para", "Refunds above a limit need an approver.")], "Refund limits"
+    )
+
+    named = receive_bytes("POL-021_Refund_limits.pdf", pdf, **desk.parts())
+    other = receive_bytes("rules.pdf", pdf, **desk.parts())
+    register = desk.admitted[0].content.splitlines()
+
+    assert (named.source, named.outcome) == (shape.POLICIES, TAKEN)
+    assert register == ["policy_id,title,file_name", "POL-021,Refund limits,POL-021.pdf"]
+    assert desk.admitted[0].files()["policies/POL-021.pdf"] == pdf
+    assert desk.admitted[1].ids[0].startswith("POL-") and any("policy ID" in line for line in other.assumed)
 
 
 def test_every_file_ends_in_the_folder_that_says_what_happened_and_is_read_once(tmp_path):
@@ -255,7 +357,7 @@ def test_every_file_ends_in_the_folder_that_says_what_happened_and_is_read_once(
     inbox.mkdir()
     (inbox / "payments.csv").write_bytes(table([row(1), row(2)]))
     (inbox / "run.csv").write_bytes(b"#!/bin/sh\necho hi\n")
-    (inbox / "note.txt").write_bytes(b"Nothing to see here.")
+    (inbox / "staff.csv").write_bytes(b"name,team\nA,Risk\n")
     (inbox / ".hidden").write_bytes(b"left alone")
 
     first = take_in(inbox, **desk.parts())
@@ -265,13 +367,13 @@ def test_every_file_ends_in_the_folder_that_says_what_happened_and_is_read_once(
     written = "".join(path.read_text() for path in (inbox / "reports").iterdir())
 
     assert sorted((result.name, result.outcome) for result in first) == [
-        ("note.txt", HELD), ("payments.csv", TAKEN), ("run.csv", REFUSED),
+        ("payments.csv", TAKEN), ("run.csv", REFUSED), ("staff.csv", HELD),
     ]  # fmt: skip
     assert [(result.name, result.outcome) for result in second] == [("payments-copy.csv", SEEN)]
     assert "payments.csv" in second[0].why and len(desk.admitted) == 1
     assert sorted(path.name for path in inbox.iterdir() if path.is_file()) == [".hidden", ".received.json"]
     assert (inbox / "done" / "payments.csv").exists() and (inbox / "done" / "payments-copy.csv").exists()
-    assert (inbox / "refused" / "run.csv").exists() and (inbox / "held" / "note.txt").exists()
+    assert (inbox / "refused" / "run.csv").exists() and (inbox / "held" / "staff.csv").exists()
     assert len(reports) == 4 and all(name.endswith(".json") for name in reports)
     assert pan("400001") not in written and "rows_that_would_enter" in written
     assert json.loads((inbox / ".received.json").read_text())

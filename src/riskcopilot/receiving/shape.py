@@ -18,6 +18,8 @@ the two card networks (their own formats, read as they are).
 
 import csv
 import io
+import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC
@@ -49,12 +51,22 @@ METHODS = {
 }  # fmt: skip
 TRANSACTIONS = "transactions_csv"
 CHARGEBACKS_A, CHARGEBACKS_B = "chargebacks_network_a", "chargebacks_network_b"
+DEVICE_LOGS, COMPLAINTS, COMPLAINTS_EML, POLICIES = (
+    "device_gateway_logs", "complaints_text", "complaints_eml", "policies",
+)  # fmt: skip
+# The fields that say what a file of JSON records is. / JSON のレコードのファイルが何かを示す項目。
+LOG_FIELDS = {"event_id", "ts", "source", "event"}
+COMPLAINT_FIELDS = {"complaint_id", "received_at", "body"}
 STOPPED, UNREADABLE = "stopped by the inspection", "no ID, time or amount"
 FILE_NAMES = {
     TRANSACTIONS: "transactions.csv",
     CHARGEBACKS_A: "chargebacks_network_a.csv",
     CHARGEBACKS_B: "chargebacks_network_b.xml",
+    DEVICE_LOGS: "device_gateway_logs.jsonl",
+    COMPLAINTS: "complaints/complaints_text.jsonl",
+    POLICIES: "policies/register.csv",
 }
+POLICY_ID = re.compile(r"^(POL-\d{3,})", re.IGNORECASE)
 UNKNOWN_MERCHANT = "M-UNKNOWN"
 
 
@@ -79,6 +91,9 @@ class Shaped:
     assumed: list[str] = field(default_factory=list)
     left_out: dict[str, int] = field(default_factory=dict)
     why: str = ""
+    # Further files, by their path under the folder ingestion reads (an e-mail, a policy's PDF).
+    # ほかのファイル。取り込みが読むフォルダーの中のパスで（メール、ポリシーの PDF）。
+    extra: dict[str, bytes] = field(default_factory=dict)
 
     def leave_out(self, reason: str) -> None:
         """Count one row that is not handed on. / 渡さない行を、1つ数える。"""
@@ -87,7 +102,15 @@ class Shaped:
     @property
     def file_name(self) -> str:
         """The name under which ingestion expects this content. / 取り込みが、この中身を探す名前。"""
-        return FILE_NAMES[self.source] if self.source else ""
+        return FILE_NAMES.get(self.source or "", "")
+
+    def files(self) -> dict[str, bytes]:
+        """Every file to write for ingestion, by its path. Example: {"transactions.csv": b"txn_id,..."}.
+
+        取り込みのために書くファイルすべて。パスごとに。
+        """
+        main = {self.file_name: self.content.encode("utf-8")} if self.content else {}
+        return main | self.extra
 
 
 def what_it_is(report: FileReport, header: list[str], text: str) -> str | None:
@@ -100,10 +123,18 @@ def what_it_is(report: FileReport, header: list[str], text: str) -> str | None:
     レコードのファイルが、3種類のどれか。中身から決める。None: どれでもない。
     """
     names = {name.strip().lower() for name in header}
+    # Example: a JSON Lines file with "event_id", "ts", "source" and "event" -> device and gateway
+    # logs; with "complaint_id", "received_at" and "body" -> complaints.
+    # 例: "event_id"・"ts"・"source"・"event" を持つ JSON Lines → 端末とゲートウェイのログ。
+    # "complaint_id"・"received_at"・"body" を持つもの → 苦情。
     if report.kind == "csv" and {"dispute_id", "reason_code", "txn_id"} <= names:
         return CHARGEBACKS_A
     if report.kind == "xml" and SafeET.fromstring(text).tag == "ChargebackFile":
         return CHARGEBACKS_B
+    if report.kind in ("json", "jsonl") and LOG_FIELDS <= names:
+        return DEVICE_LOGS
+    if report.kind in ("json", "jsonl") and COMPLAINT_FIELDS <= names:
+        return COMPLAINTS
     if {"txn_id", "amount", "timestamp"} <= set(report.mapping):
         return TRANSACTIONS
     return None
@@ -247,4 +278,104 @@ def chargebacks_b(report: FileReport, text: str) -> Shaped:
             shaped.ids.append((item.findtext("CaseId") or "").strip())
     root.set("count", str(len(shaped.ids)))
     shaped.content = '<?xml version="1.0" encoding="utf-8"?>\n' + SafeET.tostring(root, encoding="unicode")
+    return shaped
+
+
+def _objects(kind: str, text: str) -> list[object]:
+    """The JSON values of a file in the order the inspection numbered them, with their own types.
+
+    The inspection turns every value into text to look at it; ingestion wants the numbers back.
+
+    ファイルの JSON の値を、確認が番号を付けた順に、元の型のまま。
+    確認は、見るためにすべての値を文字列にする。取り込みには、数は数のまま渡したい。
+    """
+    if kind == "json":
+        data = json.loads(text)
+        if isinstance(data, dict):
+            lists = [value for value in data.values() if isinstance(value, list) and value]
+            data = lists[0] if lists else [data]
+        return list(data)
+    found: list[object] = []
+    for line in (line for line in text.splitlines() if line.strip()):
+        try:
+            found.append(json.loads(line))
+        except ValueError:
+            found.append(None)
+    return found
+
+
+def json_records(source: str, report: FileReport, text: str, id_field: str) -> Shaped:
+    """The records of a JSON or JSON Lines file that passed, as JSON Lines, for `source`.
+
+    A record the inspection stopped, or one that is not a whole JSON object, is left out.
+    Example: device logs with 3 records, the second stopped -> 2 lines, IDs of the first and third.
+
+    JSON か JSON Lines のファイルのうち、通ったレコードを、`source` 向けの JSON Lines にする。
+    確認が止めたレコードと、JSON のオブジェクトとして欠けているものは、渡さない。
+    """
+    shaped, stopped, lines = Shaped(source), _stopped(report), []
+    for number, item in enumerate(_objects(report.kind, text), start=1):
+        if number in stopped or not isinstance(item, dict):
+            shaped.leave_out(STOPPED)
+            continue
+        lines.append(json.dumps(item, ensure_ascii=False))
+        shaped.ids.append(str(item.get(id_field, "")))
+    shaped.content = "\n".join(lines) + "\n" if lines else ""
+    return shaped
+
+
+def complaint_email(raw: bytes, digest: str) -> Shaped:
+    """One e-mail as a complaint, named by its content so that the same mail is one complaint.
+
+    The reader takes the complaint's ID from the file's name and its time from the mail's date.
+
+    メール1通を苦情にする。名前は中身から付け、同じメールは1件の苦情になるようにする。
+    読み手は、苦情の ID をファイル名から、時刻をメールの日付から取る。
+    """
+    complaint_id = f"EML-{digest[:12].upper()}"
+    return Shaped(COMPLAINTS_EML, ids=[complaint_id], extra={f"complaints/eml/{complaint_id}.eml": raw})
+
+
+def complaint_text(text: str, digest: str, received_at: str) -> Shaped:
+    """A plain text as one complaint received now, named by its content.
+
+    The first line, if short, is the subject. Example: "Card charged twice\nI was charged ..." ->
+    subject "Card charged twice".
+
+    ただの文章を、いま受け取った苦情1件にする。名前は中身から付ける。最初の行が短ければ、それが件名。
+    """
+    complaint_id = f"TXT-{digest[:12].upper()}"
+    first = text.strip().splitlines()[0].strip() if text.strip() else ""
+    record = {
+        "complaint_id": complaint_id, "channel": "text", "received_at": received_at,
+        "subject": first if 0 < len(first) <= 120 else "", "body": text.strip(),
+    }  # fmt: skip
+    shaped = Shaped(
+        COMPLAINTS, ids=[complaint_id], assumed=["the time received is the time it was handed over"]
+    )
+    shaped.content = json.dumps(record, ensure_ascii=False) + "\n"
+    return shaped
+
+
+def policy(name: str, raw: bytes, digest: str) -> Shaped:
+    """A PDF as one of our risk policies: its ID from the name if it starts with one, its title from the name.
+
+    Example: "POL-009 Refund limits.pdf" -> ID "POL-009", title "Refund limits"; "rules.pdf" ->
+    ID "POL-" and the first eight characters of the content's hash, title "rules".
+
+    PDF を、自社のリスクポリシー1本にする。ID は、名前がそれで始まれば名前から。題は名前から。
+    """
+    stem = re.sub(r"\.pdf$", "", name.rsplit("/", 1)[-1], flags=re.IGNORECASE)
+    stem = stem.split("__", 1)[-1]
+    found = POLICY_ID.match(stem)
+    policy_id = found.group(1).upper() if found else f"POL-{digest[:8].upper()}"
+    title = re.sub(r"[_\s-]+", " ", stem[found.end() :] if found else stem).strip() or policy_id
+    register = io.StringIO()
+    writer = csv.writer(register, lineterminator="\n")
+    writer.writerow(["policy_id", "title", "file_name"])
+    writer.writerow([policy_id, title, f"{policy_id}.pdf"])
+    shaped = Shaped(POLICIES, ids=[policy_id], extra={f"policies/{policy_id}.pdf": raw})
+    shaped.content = register.getvalue()
+    if not found:
+        shaped.assumed.append("the name does not start with a policy ID; one was made from the content")
     return shaped

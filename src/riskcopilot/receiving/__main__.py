@@ -141,19 +141,30 @@ def receive_bytes(
     if report.verdict == "refused":
         result.outcome, result.why = REFUSED, "; ".join(report.reasons)
         return result
-    if report.kind not in kinds.RECORDS:
-        result.outcome, result.why = HELD, f"A {report.kind} is not taken in by this command"
-        return result
     text = kinds.decode(raw) or ""
+    if report.kind not in kinds.RECORDS:
+        shaped = _document(name, raw, text, report.kind, result.sha256, now)
+        if shaped is None:
+            result.outcome = HELD
+            result.why = (
+                f"Not taken in here (kind: {report.kind}); images are evidence, submitted on their dispute"
+            )
+            return result
+        return _hand_on(result, shaped, admit)
     header, records = records_of(report.kind, text)
     what = shape.what_it_is(report, header, text)
     if what is None:
         result.outcome = HELD
         result.why = (
-            "Neither transactions (an ID, an amount and a time) nor a chargeback file of a known network"
+            "None of transactions (an ID, an amount and a time), a chargeback file of a known network, "
+            "device and gateway logs or complaints"
         )
         return result
-    if what == shape.TRANSACTIONS:
+    if what == shape.DEVICE_LOGS:
+        shaped = shape.json_records(what, report, text, "event_id")
+    elif what == shape.COMPLAINTS:
+        shaped = shape.json_records(what, report, text, "complaint_id")
+    elif what == shape.TRANSACTIONS:
         shaped = shape.transactions(report, records, holder_of)
         again = known(what, shaped.ids)
         if again:
@@ -163,7 +174,32 @@ def receive_bytes(
         shaped = shape.chargebacks_a(report, header, records)
     else:
         shaped = shape.chargebacks_b(report, text)
-    result.source, result.left_out, result.assumed = what, shaped.left_out, shaped.assumed
+    return _hand_on(result, shaped, admit)
+
+
+def _document(name: str, raw: bytes, text: str, kind: str, digest: str, now: datetime) -> shape.Shaped | None:
+    """A document that passed, shaped for ingestion: an e-mail or a text as a complaint, a PDF as a
+    policy. None for what is not taken in this way (an image).
+
+    通った文書を、取り込みの形にする: メールや文章は苦情に、PDF はポリシーに。
+    この方法で取り込まないもの（画像）は None。
+    """
+    if kind == "email":
+        return shape.complaint_email(raw, digest)
+    if kind == "text":
+        return shape.complaint_text(text, digest, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    if kind == "pdf":
+        return shape.policy(name, raw, digest)
+    return None
+
+
+def _hand_on(result: Received, shaped: shape.Shaped, admit: Callable[[shape.Shaped], RunReport]) -> Received:
+    """Hand a shaped file to ingestion and note what happened on the result. Out: the result.
+
+    形をそろえたファイルを取り込みに渡し、起きたことを結果に書く。出力: 結果。
+    """
+    result.source, result.left_out = shaped.source, shaped.left_out
+    result.assumed = [*result.assumed, *shaped.assumed]
     result.handed_on = len(shaped.ids)
     if shaped.ids:
         counts = admit(shaped)
@@ -289,7 +325,7 @@ def main() -> int:
             形をそろえたファイルに、取り込みを動かす。ほかの誰も読めないフォルダーから読ませ、あとで消す。
             """
             with tempfile.TemporaryDirectory() as folder:
-                (Path(folder) / shaped.file_name).write_text(shaped.content, encoding="utf-8")
+                write_files(Path(folder), shaped)
                 source = BY_NAME[shaped.source]
                 try:
                     return ingest_source(
@@ -313,6 +349,17 @@ def main() -> int:
                 break
             time.sleep(args.watch)
     return 1 if stopped else 0
+
+
+def write_files(folder: Path, shaped: shape.Shaped) -> None:
+    """Write the files of a shaped file under `folder`, making the folders they need.
+
+    形をそろえたファイルのファイルを `folder` の下に書く。要るフォルダーも作る。
+    """
+    for relative, content in shaped.files().items():
+        target = folder / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
 
 
 if __name__ == "__main__":
