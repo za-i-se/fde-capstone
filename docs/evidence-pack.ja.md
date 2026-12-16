@@ -17,6 +17,7 @@
 | Evidence がそろっているかの判定が、ラベルと合う | 3,000 件の dispute のうち 3,000 件 | [evidence-completeness.json](evidence/evidence-completeness.json) | `uv run python -m training.evidence_completeness` |
 | 反論文の主張は、すべて、挙げた出典の中にある | 67 通の 325 の主張のうち 325。evidence が足りない 27 件の dispute には、反論文を作らない | [draft-evaluation.json](evidence/draft-evaluation.json)。反論文の例 2 通: [CB-77812](evidence/draft-example-CB-77812.txt)、[CB-13783](evidence/draft-example-CB-13783.txt) | `uv run python -m training.draft_evaluation` |
 | Copilot が、課題文の質問例に答える | 本物のモデルでの 3 回の実行のそれぞれで、検査 12 のうち 12 | [copilot-sample-questions.json](evidence/copilot-sample-questions.json) | `uv run python -m training.copilot_evaluation` |
+| 反論文の判定モデル（2 つ目のモデル）は、信じる前に試す | わざと悪くした写しより元の反論文に高い点を付けた割合は、4 種類の組で 100%、97%、90%、89%。決まりは「どの種類でも 90%」: まだ使えない | [draft-judge.json](evidence/draft-judge.json) | `uv run python -m training.draft_judge` |
 | 検索が、正しいポリシーを見つける | 41 の質問のうち 0.98 で、上位 3 件に入る | [retrieval-quality.json](evidence/retrieval-quality.json)。順位づけの選び方: [retrieval-comparison.json](evidence/retrieval-comparison.json) | `make evaluate-search` |
 | 返金の質問には、数えて答える | 仕込んだ 2 つの加盟店を、正しい原因つきで見つけた。ふつうの 498 の加盟店には、印を付けなかった | [merchant-monitoring.json](evidence/merchant-monitoring.json) | `uv run python -m training.merchant_monitoring` |
 | Evidence のファイルを読み、保護する | 仕込んだ 970 の値のうち、PDF の文字でも OCR の文字でも、残ったものは 0 | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) | `uv run python scripts/check_evidence_ingestion.py` |
@@ -60,6 +61,7 @@
 | 課題文の平均の速さを保ち、score の遅延は 100 ms を下回る | 1 秒 289 件を 3 分間: P50 35、P95 45、P99 49 ms。52,200 件を送り、保存し、scoring した | [load-test.json](evidence/load-test.json) | `make load` |
 | Worker 1 つの限界を超える負荷でも、何も失わない | 1 秒 1,580 件を 30 秒: 終わりに 17,448 件が待ち、24 秒で解消。73,500 件のうち、失ったものも二重に保存したものも 0 | 同じ | |
 | 同時 50 人 | 2,204 リクエスト、失敗なし。答えは、中央値で 6.3 秒 | 同じ | |
+| 同時 300 人、API のプロセス 1 つ | 代役のモデルで 17,085 リクエスト、失敗なし。キューの P95 は 80 ms 未満、答えの P95 は 5.3 秒。copilot がモデルを待つあいだ接続を返すようにする前は、1,126 件のうち 194 件が失敗 | 同じ、[ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md) | `uv run python -m scripts.load_test --only chat --people 300` |
 | 本物のモデルの答えの時間 | P95 5.3 秒（目標 8 秒: 届いた。先に道具を実行する前は 9.6 秒） | 同じ | |
 | ブローカーを kill、provider を切断、ベクトルの置き場所を停止 | 失ったものも二重になったものもなし。scoring はふだんの 1.02 倍の速さ。劣化を告げる平易な答えが 0.02 秒。キーワード検索が 0.08 秒。どれも回復した | [failure-drills.json](evidence/failure-drills.json) | `make drills` |
 
@@ -68,6 +70,8 @@
 ![急増のあいだ、待っていたイベントの数](images/chart-burst-waiting.ja.svg)
 
 ![同時 50 人での copilot。データベースの接続が 8 本のときと 40 本のとき](images/chart-copilot-50-people.ja.svg)
+
+![同時 300 人での copilot。モデルを待つあいだ接続を握るときと、返すとき](images/chart-copilot-300-people.ja.svg)
 
 グラフは、`make charts` が、ファイルの数字から描きます。
 
@@ -105,4 +109,5 @@
 - **本番の設計。** [production-design.md](production-design.md) に書いたことは、どれも測っていません。
 - **事業の効果。** 計算は見せてあります。チームのいまの働き方についての数字は、仮定です（[business-case.md](business-case.ja.md)）。
 - **課題文の規模の全体。** 未検証のものの一覧は、[exceptions.md](exceptions.ja.md#4-未検証のものを1-つの一覧に) にあります。
-- **画面のキャプチャ。** リポジトリには、まだありません。console の確認の手順は、文章です。
+- **画面のキャプチャ。** console と dashboard の画像は、撮った日の画面の見た目です。頼りにする数字は、上のファイルにあります。
+- **反論文の判定モデル。** 測りましたが、自分の試験に通っていません。その点数には、何も頼っていません（[draft-judge.json](evidence/draft-judge.json)）。

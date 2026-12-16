@@ -134,12 +134,13 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 **Design.**
 - **Give the connection back while the model is asked** (built and measured).
+- **Fewer calls for simple questions** (built: the tools a question plainly needs run before the model is asked).
 - **A limit of its own for copilot answers**, so that lists and case pages never wait behind them.
 - **Show the answer as it is written.** What a person feels is the wait for the first words.
-- **Fewer calls for simple questions.** The common queue questions ("which disputes are due in 48 hours") can be answered by code from the same tool, without a model; the card-number question already is.
+- **No model for the common queue questions** ("which disputes are due in 48 hours"): code can answer them from the same tool; the card-number question already is.
 - **Several API instances** behind a load balancer. Sessions are in the database, so any instance serves any request.
 
-**Measure first.** The time to the first words; the share of questions that need no model.
+**Measure first.** 300 people with the real model, against the provider's rate limits; the time to the first words; the share of questions that need no model.
 
 ## The list of every scored transaction as it grows
 
@@ -191,7 +192,8 @@ This is a mapping of principles to what the design does. It is not a legal or co
 | PostgreSQL, Qdrant | Yes, reachable from the other containers only | Containers in the same environment |
 | Secrets | In a key vault | The containers read them as a managed identity; nothing in code, images or settings files |
 | Data | Synthetic, the full dataset: 60,000 transactions, the same numbers as on a laptop (12,515 alerts, 14.9% false positives) | Fetched from a private container by a seed job and protected, scored and indexed inside the environment with its own keys |
-| Scoring worker, event stream, dashboards | On one machine | The next part to deploy |
+| The intake and the dispute agent | Yes, reachable from inside the environment only | Container apps beside the API; the inbox is a private file share that the API and the intake mount; the agent's token and signing key are in the key vault |
+| Scoring worker, event stream, dashboards | On one machine | The next part to deploy. A handed-over file is scored in staging all the same, by the intake |
 
 **Promotion.** A push to the branch runs the three gates; only when all pass is the release built and pushed to the staging registry; a deploy job then starts it and asks the deployed API which release it is. The pipeline logs in to Azure with a short-lived token that proves which repository and branch it is. No password for Azure is stored anywhere.
 
@@ -201,16 +203,16 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## Several agents working together
 
-**What exists.** One copilot with read-only tools. It triages, investigates and drafts in one conversation.
+**What exists.** Two things. One copilot with read-only tools, which triages, investigates and drafts in one conversation. And a separate dispute agent that the fraud side tells over A2A when a case is closed as fraud ([ADR 0039](adr/0039-the-fraud-side-tells-a-separate-dispute-agent-over-a2a.md)): it serves a signed agent card, accepts a message with a token, believes the database and not the message, records a finding on the customer's open disputes, stops a representment of a dispute the network itself calls fraud, and asks the model what the fraud means for the other disputes, each claim checked against its sources. The message is written in the same transaction that closes the case and holds IDs only. Both services run in staging.
 
-**Why one, so far.** Every extra model call adds seconds (an answer already takes six), and each agent is one more thing whose statements have to be checked. One model with tools answers the brief's sample questions ([copilot-sample-questions.json](evidence/copilot-sample-questions.json)).
+**Why not more, so far.** Every extra model call adds seconds (an answer takes about four), and each agent is one more thing whose statements have to be checked. One model with tools answers the brief's sample questions ([copilot-sample-questions.json](evidence/copilot-sample-questions.json)).
 
 **When several would pay.** Work that is long, runs without a person waiting, and splits cleanly: looking into a ring of 300 customers overnight; preparing every dispute due this week.
 
-**Design.**
+**Design (not built).**
 - **Three workers with narrow tool sets**: fraud triage (cases, alerts, scores), ring investigation (links, members, timelines), dispute response (evidence, policies, drafting).
 - **They talk through records, not through chat.** One agent hands another a task as a row: what is asked, about which case or dispute, on whose behalf. The answer is a row too, with its sources. Both are kept and can be read by a person.
-- **A case contract between the fraud and the dispute side.** When a dispute's transaction belongs to a confirmed ring, the fraud side states that as a fact with its source, and the dispute side may cite it. That is the one piece of agent-to-agent communication the brief names.
+- **The case contract between the fraud and the dispute side, extended.** Built for a case closed as fraud (above). The same for a confirmed ring: when a dispute's transaction belongs to one, the fraud side states that as a fact with its source, and the dispute side may cite it.
 - **The same rules as today.** Every agent acts as the person who started the work and sees what that person may see; tools are read-only; a statement without a source is dropped; the outcome is a draft for a person.
 
 ## Watching the model for drift
@@ -248,10 +250,17 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## A model as a judge of dispute letters
 
-**What exists.** Every claim in a letter is checked by code against the source it cites; all of 325 claims passed ([draft-evaluation.json](evidence/draft-evaluation.json)).
+**What exists.** Every claim in a letter is checked by code against the source it cites; all of 325 claims passed ([draft-evaluation.json](evidence/draft-evaluation.json)). Beside that, a judge is built and measured ([training/draft_judge.py](../training/draft_judge.py), [draft-judge.json](evidence/draft-judge.json)): a second model marks each letter from 1 to 5 on three points that code cannot judge (it answers the reason code; the strongest evidence comes first; nothing unrelated is in it) and gives its reason. It never changes or stops a letter.
 
-**What code cannot judge.** Whether the letter is persuasive, complete for the reason code, and written in the right tone.
+**The judge is tested before it is believed.** Each letter is paired with a copy made worse on purpose in one of four ways, and the judge must give the original the higher mark in at least 90% of the pairs of each kind.
 
-**Design.** A second model scores each letter on a short fixed list (answers the reason code; uses the strongest evidence first; no claim beyond the evidence; tone) and gives its reason. The judge is itself checked against letters that people scored. Its score is a quality measure for the gate; it never changes a letter.
+| The copy made worse | Pairs | Original marked higher |
+|---|---|---|
+| The answer to the reason taken out | 22 | 100% |
+| The reason code of another dispute | 67 | 97% |
+| A claim of another dispute put in | 51 | 90% |
+| The answer moved to the end | 27 | 89% (24, and 2 ties) |
 
-**Why not built.** The property that matters most, that every fact is in its source, is checked exactly. A judge adds a softer measure at the cost of a second model whose own errors need watching.
+**Result: not yet usable by its own rule**, because one kind is below 90%. Judged twice, a letter got the same three marks in 31 of 67 cases, and marks within one point of each other in nearly all. 67 letters, 302 calls, 11 US cents; no sensitive value in the prompts or the answers.
+
+**Next.** Clearer instructions for the order of evidence, the judge checked against letters that people marked, and only then its mark as a threshold in the quality gate. The property that matters most, that every fact is in its source, is already checked exactly.

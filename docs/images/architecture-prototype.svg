@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 790" width="1000" height="790" role="img" aria-labelledby="t d">
 <title id="t">The prototype as built</title>
-<desc id="d">Files are ingested through a clear zone; transactions go through the event stream to the scoring worker; everything is stored protected in PostgreSQL; documents are indexed into the vector database; the API serves the console and calls the model through one gateway. All of it runs on one machine with Docker Compose.</desc>
+<desc id="d">Files are ingested through a clear zone; transactions go through the event stream to the scoring worker; everything is stored protected in PostgreSQL; documents are indexed into the vector database; the API serves the console, hands files it was given to the intake unopened, tells a separate dispute agent over A2A, and calls the model through one gateway. Metrics go to Prometheus and Grafana. All of it runs on one machine with Docker Compose; the API, the intake, the dispute agent and the two stores also run in staging on Azure.</desc>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#374151"/></marker>
 <style>text{font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic","Noto Sans JP",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
-<rect width="1000" height="640" fill="#FFFFFF"/>
+<rect width="1000" height="790" fill="#FFFFFF"/>
 <text x="24" y="30" class="head" text-anchor="start">Prototype: what is built and runs (one machine, Docker Compose)</text>
-<rect x="20" y="50" width="960" height="480" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="20" y="50" width="960" height="510" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>
 <text x="34" y="72" class="zone" fill="#6B7280">One machine</text>
 <rect x="40" y="100" width="150" height="96" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
 <text x="115.0" y="130.0" class="name" text-anchor="middle" dominant-baseline="central">Source files</text>
@@ -26,9 +26,9 @@
 <text x="650.0" y="278.0" class="sub" text-anchor="middle" dominant-baseline="central">transactions, scores, alerts, cases, disputes, documents,</text>
 <text x="650.0" y="296.0" class="sub" text-anchor="middle" dominant-baseline="central">audit log (hash chain), vault (encrypted), sessions</text>
 <rect x="240" y="240" width="170" height="76" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.2"/>
-<text x="325.0" y="260.0" class="name" text-anchor="middle" dominant-baseline="central">Evidence intake</text>
-<text x="325.0" y="278.0" class="sub" text-anchor="middle" dominant-baseline="central">reads uploads,</text>
-<text x="325.0" y="296.0" class="sub" text-anchor="middle" dominant-baseline="central">protects, deletes</text>
+<text x="325.0" y="260.0" class="name" text-anchor="middle" dominant-baseline="central">Intake</text>
+<text x="325.0" y="278.0" class="sub" text-anchor="middle" dominant-baseline="central">inspects, protects,</text>
+<text x="325.0" y="296.0" class="sub" text-anchor="middle" dominant-baseline="central">deletes the file</text>
 <rect x="240" y="360" width="170" height="60" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
 <text x="325.0" y="381.0" class="name" text-anchor="middle" dominant-baseline="central">Indexer</text>
 <text x="325.0" y="399.0" class="sub" text-anchor="middle" dominant-baseline="central">chunks + embeddings</text>
@@ -43,12 +43,18 @@
 <rect x="860" y="230" width="110" height="60" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
 <text x="915.0" y="251.0" class="name" text-anchor="middle" dominant-baseline="central">Console</text>
 <text x="915.0" y="269.0" class="sub" text-anchor="middle" dominant-baseline="central">browser</text>
+<rect x="40" y="350" width="150" height="60" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
+<text x="115.0" y="371.0" class="name" text-anchor="middle" dominant-baseline="central">Monitoring</text>
+<text x="115.0" y="389.0" class="sub" text-anchor="middle" dominant-baseline="central">Prometheus + Grafana</text>
 <rect x="40" y="440" width="150" height="60" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.2"/>
 <text x="115.0" y="461.0" class="name" text-anchor="middle" dominant-baseline="central">Phoenix</text>
 <text x="115.0" y="479.0" class="sub" text-anchor="middle" dominant-baseline="central">traces (optional)</text>
-<rect x="680" y="560" width="150" height="56" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
-<text x="755.0" y="579.0" class="name" text-anchor="middle" dominant-baseline="central">Model provider</text>
-<text x="755.0" y="597.0" class="sub" text-anchor="middle" dominant-baseline="central">outside</text>
+<rect x="850" y="480" width="122" height="60" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
+<text x="911.0" y="501.0" class="name" text-anchor="middle" dominant-baseline="central">Dispute agent</text>
+<text x="911.0" y="519.0" class="sub" text-anchor="middle" dominant-baseline="central">own service</text>
+<rect x="680" y="600" width="150" height="56" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
+<text x="755.0" y="619.0" class="name" text-anchor="middle" dominant-baseline="central">Model provider</text>
+<text x="755.0" y="637.0" class="sub" text-anchor="middle" dominant-baseline="central">outside</text>
 <path d="M190 148 L240 148" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M410 130 L470 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <text x="440" y="90" class="sub" text-anchor="middle">protected events</text>
@@ -56,7 +62,9 @@
 <path d="M755 160 L755 230" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <text x="807" y="199" class="sub" text-anchor="middle">store + score</text>
 <path d="M365 196 L365 218 L440 218 L440 248 L470 248" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
-<text x="356" y="222" class="sub" text-anchor="end">documents, disputes, vault</text>
+<text x="448" y="210" class="sub" text-anchor="start">documents, disputes, vault</text>
+<path d="M305 240 L305 196" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<text x="298" y="222" class="sub" text-anchor="end">source files</text>
 <path d="M410 278 L470 288" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M410 390 L470 390" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M500 326 L500 345 L325 345 L325 360" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
@@ -65,12 +73,18 @@
 <path d="M915 290 L915 415 L830 415" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)" marker-start="url(#head)"/>
 <text x="924" y="350" class="sub" text-anchor="start">JSON</text>
 <text x="924" y="366" class="sub" text-anchor="start">API</text>
-<path d="M755 470 L755 560" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
-<text x="817" y="519" class="sub" text-anchor="middle">tokenised text only</text>
-<path d="M680 455 L650 455 L440 455 L440 298 L410 298" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
-<text x="545" y="447" class="sub" text-anchor="middle">uploaded files (unopened)</text>
+<path d="M755 470 L755 600" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<text x="747" y="585" class="sub" text-anchor="end">tokenised text only</text>
+<path d="M680 455 L440 455 L440 298 L410 298" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<text x="545" y="447" class="sub" text-anchor="middle">files handed in (unopened)</text>
+<path d="M830 455 L842 455 L842 510 L850 510" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<text x="836" y="500" class="sub" text-anchor="end">A2A:</text>
+<text x="836" y="516" class="sub" text-anchor="end">IDs only</text>
+<path d="M911 540 L911 628 L830 628" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M680 130 L660 130 L660 62 L215 62 L215 470 L190 470" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
-<text x="40" y="560" class="sub" text-anchor="start">Solid arrows: data. Dashed: files handed over, index kept in step, spans sent.</text>
-<text x="40" y="580" class="sub" text-anchor="start">Two database roles: the owner (ingestion, intake, migrations) and the application (worker, API).</text>
-<text x="40" y="600" class="sub" text-anchor="start">Orange: the only places that see clear sensitive values. Green: stores. Blue: our processes.</text>
+<path d="M215 380 L190 380" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<text x="40" y="690" class="sub" text-anchor="start">Solid arrows: data. Dashed: files handed over, index kept in step, spans and metrics sent.</text>
+<text x="40" y="712" class="sub" text-anchor="start">Two database roles: the owner (ingestion, intake, migrations) and the application (worker, API, dispute agent).</text>
+<text x="40" y="734" class="sub" text-anchor="start">Orange: the only places that see clear sensitive values. Green: stores. Blue: our processes.</text>
+<text x="40" y="756" class="sub" text-anchor="start">Also on Azure (staging), deployed by the pipeline: the API with the console, the intake, the dispute agent, PostgreSQL, Qdrant.</text>
 </svg>

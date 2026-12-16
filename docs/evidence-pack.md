@@ -17,6 +17,7 @@ The six parts the brief asks for are sections 1 to 6. The pipeline's runs are li
 | Evidence is judged complete or not as labelled | 3,000 of 3,000 disputes | [evidence-completeness.json](evidence/evidence-completeness.json) | `uv run python -m training.evidence_completeness` |
 | Every claim in a drafted letter is in the source it cites | 325 of 325 claims in 67 letters; 27 disputes with missing evidence get no letter | [draft-evaluation.json](evidence/draft-evaluation.json), two letters: [CB-77812](evidence/draft-example-CB-77812.txt), [CB-13783](evidence/draft-example-CB-13783.txt) | `uv run python -m training.draft_evaluation` |
 | The copilot answers the brief's sample questions | 12 of 12 checks in each of three runs with the real model | [copilot-sample-questions.json](evidence/copilot-sample-questions.json) | `uv run python -m training.copilot_evaluation` |
+| A second model as a judge of letters is tested before it is believed | It gave the original the higher mark than a copy made worse on purpose in 100%, 97%, 90% and 89% of the pairs of four kinds; the rule asks 90% in each: not yet usable | [draft-judge.json](evidence/draft-judge.json) | `uv run python -m training.draft_judge` |
 | Search finds the right policy | In the first three hits for 0.98 of 41 questions | [retrieval-quality.json](evidence/retrieval-quality.json), how the ranking was chosen: [retrieval-comparison.json](evidence/retrieval-comparison.json) | `make evaluate-search` |
 | The refund question is answered by counting | Both planted merchants found with the right cause; none of 498 ordinary ones flagged | [merchant-monitoring.json](evidence/merchant-monitoring.json) | `uv run python -m training.merchant_monitoring` |
 | Evidence files are read and protected | 0 of 970 planted values left, in PDF text and in OCR text | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) | `uv run python scripts/check_evidence_ingestion.py` |
@@ -60,6 +61,7 @@ Read in full in [load-test.md](load-test.md).
 | The brief's average rate is held, and the delay of a score is under 100 ms | 289 a second for three minutes: P50 35, P95 45, P99 49 ms; 52,200 sent, stored and scored | [load-test.json](evidence/load-test.json) | `make load` |
 | More load than one worker can take loses nothing | 1,580 a second for 30 seconds: 17,448 waiting at the end, cleared in 24 seconds; 0 of 73,500 lost or stored twice | the same | |
 | 50 people at once | 2,204 requests, none failed; an answer in 6.3 seconds at the median | the same | |
+| 300 people at once on one API process | 17,085 requests, none failed, with a stand-in model; queues P95 under 80 ms, answers P95 5.3 seconds. Before the copilot gave its database connection back while the model thinks: 194 of 1,126 failed | the same, [ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md) | `uv run python -m scripts.load_test --only chat --people 300` |
 | The real model's answer time | P95 5.3 seconds (target 8: met; 9.6 before the lookahead) | the same | |
 | The broker killed, the provider cut off, the vector store stopped | Nothing lost or doubled; scoring at 1.02 times its usual rate; a plain degraded answer in 0.02 seconds; keyword search in 0.08 seconds; each recovered | [failure-drills.json](evidence/failure-drills.json) | `make drills` |
 
@@ -68,6 +70,8 @@ Read in full in [load-test.md](load-test.md).
 ![Events waiting during the burst](images/chart-burst-waiting.svg)
 
 ![The copilot with 50 people, with 8 and with 40 database connections](images/chart-copilot-50-people.svg)
+
+![The copilot with 300 people, with the connection held and given back while the model thinks](images/chart-copilot-300-people.svg)
 
 The charts are drawn from the file's numbers by `make charts`.
 
@@ -105,4 +109,5 @@ Decisions: [ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-das
 - **The production design.** Nothing in [production-design.md](production-design.md) was measured.
 - **The business case.** Its arithmetic is laid out; the figures about how the team works today are assumptions ([business-case.md](business-case.md)).
 - **Anything at the brief's full scale.** The list of what is untested is in [exceptions.md](exceptions.md#4-everything-that-is-untested-in-one-list).
-- **Screenshots.** There are none in the repository yet; the console walk-through is text.
+- **Screenshots.** The pictures of the console and the dashboards show what a screen looked like on the day they were taken; the numbers to rely on are in the files above.
+- **The judge of dispute letters.** It was measured and did not pass its own test, so nothing rests on its marks ([draft-judge.json](evidence/draft-judge.json)).

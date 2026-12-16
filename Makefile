@@ -125,7 +125,7 @@ drill-release: migrate ## The bad-release drill with two releases the pipeline b
 traces: ## Start the trace viewer at http://127.0.0.1:6006; processes started with TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces send their spans there / トレースの画面を http://127.0.0.1:6006 で起動する。TRACE_ENDPOINT=http://127.0.0.1:6006/v1/traces を付けて起動したプロセスが、そこへスパンを送る
 	docker compose --profile observability up -d phoenix --wait
 
-demo-up: ## Start everything a demonstration needs (five containers, the API with the console, a worker), check it and print the addresses to open / デモに要るものを全部起動する（コンテナ5つ、コンソールつきの API、worker）。確認して、開くアドレスを表示する
+demo-up: ## Start everything a demonstration needs (five containers, the API with the console, a worker, the intake, the dispute agent), check it and print the addresses to open / デモに要るものを全部起動する（コンテナ5つ、コンソールつきの API、worker、intake、dispute のエージェント）。確認して、開くアドレスを表示する
 	uv run python -m scripts.demo up
 
 demo-check: ## Ask every part whether it is ready for a demonstration; changes nothing / デモの準備ができているかを、すべての部品に尋ねる。何も変えない

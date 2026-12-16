@@ -4,13 +4,14 @@
     uv run python -m scripts.demo check   # or: make demo-check
     uv run python -m scripts.demo down    # or: make demo-down
 
-A demonstration needs five containers and two processes in the right order: PostgreSQL, Redpanda,
-Qdrant, Prometheus and Grafana, then the API with the console, then a scoring worker that keeps
-running. Typed by hand in front of people that is seven commands and an order to remember.
+A demonstration needs five containers and four processes in the right order: PostgreSQL, Redpanda,
+Qdrant, Prometheus and Grafana, then the API with the console, a scoring worker that keeps running,
+the intake and the dispute agent. Typed by hand in front of people that is nine commands and an order
+to remember.
 
 `up` starts what is not running yet, brings the database up to date, waits until everything
 answers, and prints the addresses to open. `check` asks each part whether it is ready and
-whether the data a demonstration shows is there; it changes nothing. `down` stops the two
+whether the data a demonstration shows is there; it changes nothing. `down` stops the four
 processes; the containers and their data stay (`make down` stops those).
 
 It starts no data loading: the dataset is ingested once with the steps of the README.
@@ -18,13 +19,13 @@ The processes write their logs to .cache/demo/, which is not committed.
 
 1台の機械でのデモに要るものを、起動・確認・停止する。それぞれ、コマンド1つで。
 
-デモには、5つのコンテナと2つのプロセスが、正しい順番で要る: PostgreSQL、Redpanda、Qdrant、Prometheus、
-Grafana。次に、コンソールつきの API。その次に、動き続ける採点の worker。人前で手で打つと、コマンドは
-7つで、順番も覚えていなければならない。
+デモには、5つのコンテナと4つのプロセスが、正しい順番で要る: PostgreSQL、Redpanda、Qdrant、Prometheus、
+Grafana。次に、コンソールつきの API、動き続ける採点の worker、intake、dispute のエージェント。人前で手で
+打つと、コマンドは9つで、順番も覚えていなければならない。
 
 `up` は、まだ動いていないものを起動し、データベースを最新にし、全部が応えるまで待ち、開くアドレスを表示する。
 `check` は、それぞれの部品に、準備ができているか、デモで見せるデータがあるかを尋ねる。何も変えない。
-`down` は、2つのプロセスを止める。コンテナとそのデータは残す（止めるのは `make down`）。
+`down` は、4つのプロセスを止める。コンテナとそのデータは残す（止めるのは `make down`）。
 
 データの読み込みは始めない: データセットは、README の手順で1回だけ取り込む。
 プロセスのログは .cache/demo/ に書く。ここは commit しない。

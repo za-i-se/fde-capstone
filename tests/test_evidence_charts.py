@@ -44,19 +44,21 @@ def test_line_has_a_point_for_every_second_and_names_the_highest():
 
 
 def test_charts_show_the_numbers_of_the_evidence_file_in_both_languages():
-    """Three charts in each language, with the measured delays and failures on them, not typed-in ones.
+    """Four charts in each language, with the measured delays and failures on them, not typed-in ones.
 
-    言語ごとに3つのグラフ。載っているのは、測った遅延と失敗の数で、手で打った数字ではない。
+    言語ごとに4つのグラフ。載っているのは、測った遅延と失敗の数で、手で打った数字ではない。
     """
     english, japanese = evidence_charts.charts(RESULT, "en"), evidence_charts.charts(RESULT, "ja")
     before = RESULT["steady_before_the_fix"]["delay"]["p99_ms"]
     failed = RESULT["copilot_with_people_at_once_before_the_fix"]["all requests"]["failed"]
 
-    assert (
-        set(english)
-        == set(japanese)
-        == {"chart-scoring-delay", "chart-burst-waiting", "chart-copilot-50-people"}
-    )
+    stems = {"chart-scoring-delay", "chart-burst-waiting", "chart-copilot-50-people"}
+    stems.add("chart-copilot-300-people")
+    assert set(english) == set(japanese) == stems
+    held = RESULT["copilot_with_300_people_on_one_process"]["all requests"]["failed"]
+    assert f">{held}<" in english["chart-copilot-300-people"]
+    assert "ADR 0042" in english["chart-copilot-300-people"]
+    assert "接続を返す" in japanese["chart-copilot-300-people"]
     for drawn in (*english.values(), *japanese.values()):
         ElementTree.fromstring(drawn)  # noqa: S314 - the chart we have just drawn
     assert (
@@ -68,9 +70,9 @@ def test_charts_show_the_numbers_of_the_evidence_file_in_both_languages():
 
 
 def test_charts_are_written_as_files_for_both_languages(tmp_path, monkeypatch):
-    """The command writes six files: three charts, each in English and in Japanese.
+    """The command writes eight files: four charts, each in English and in Japanese.
 
-    コマンドは、6つのファイルを書く: 3つのグラフを、英語と日本語で。
+    コマンドは、8つのファイルを書く: 4つのグラフを、英語と日本語で。
     """
     monkeypatch.setattr("sys.argv", ["evidence_charts", "--out", str(tmp_path)])
 
@@ -78,6 +80,8 @@ def test_charts_are_written_as_files_for_both_languages(tmp_path, monkeypatch):
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "chart-burst-waiting.ja.svg",
         "chart-burst-waiting.svg",
+        "chart-copilot-300-people.ja.svg",
+        "chart-copilot-300-people.svg",
         "chart-copilot-50-people.ja.svg",
         "chart-copilot-50-people.svg",
         "chart-scoring-delay.ja.svg",

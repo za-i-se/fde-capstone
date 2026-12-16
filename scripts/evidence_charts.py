@@ -8,6 +8,7 @@ is written twice, with English and with Japanese labels, into docs/images/:
     chart-scoring-delay       the delay of a score before and after the worker's commit got a time limit
     chart-burst-waiting       events waiting, second by second, in the burst above one worker's limit
     chart-copilot-50-people   failed requests and the answer time with 8 and with 40 database connections
+    chart-copilot-300-people  failed requests and the waits with the connection held or given back
 
 SVG, because it shows as it is on GitHub, in a browser and in a slide, and needs no library.
 
@@ -56,6 +57,12 @@ WORDS = {
         "list": "queue of cases, P50 (seconds)",
         "before_pool": "before: 8 database connections",
         "after_pool": "after: 40 database connections",
+        "many_title": "The copilot with 300 people at once, on one API process",
+        "many_note": "Two minutes; 40 database connections; a stand-in model that waits like the real one",
+        "answer_p95": "answer, P95 (seconds)",
+        "list_p95": "queue of cases, P95 (seconds)",
+        "before_lent": "before: the connection held while the model thinks",
+        "after_lent": "after: the connection given back (ADR 0042)",
     },
     "ja": {
         "delay_title": "1 秒 290 件での score の遅延（ミリ秒）",
@@ -74,6 +81,12 @@ WORDS = {
         "list": "case のキュー P50（秒）",
         "before_pool": "直す前: データベースの接続 8 本",
         "after_pool": "直した後: データベースの接続 40 本",
+        "many_title": "同時 300 人での copilot（API のプロセス 1 つ）",
+        "many_note": "2 分間。データベースの接続 40 本。モデルは、本物と同じだけ待つ代役",
+        "answer_p95": "答え P95（秒）",
+        "list_p95": "case のキュー P95（秒）",
+        "before_lent": "直す前: モデルを待つあいだも接続を握る",
+        "after_lent": "直した後: 接続を返す（ADR 0042）",
     },
 }
 
@@ -181,9 +194,9 @@ def line(title: str, note: str, values: list[float], shaded: tuple[int, int], wo
 
 
 def charts(result: dict, language: str) -> dict[str, str]:
-    """The three charts of the load test in one language. Out: file stem to SVG text.
+    """The four charts of the load test in one language. Out: file stem to SVG text.
 
-    負荷テストの3つのグラフを、1つの言語で作る。出力: ファイル名（拡張子なし）から SVG の文への対応。
+    負荷テストの4つのグラフを、1つの言語で作る。出力: ファイル名（拡張子なし）から SVG の文への対応。
     """
     words = WORDS[language]
     before, after = result["steady_before_the_fix"]["delay"], result["steady"]["delay"]
@@ -217,7 +230,24 @@ def charts(result: dict, language: str) -> dict[str, str]:
         ],
         (words["before_pool"], words["after_pool"]),
     )
-    return {"chart-scoring-delay": delay, "chart-burst-waiting": waiting, "chart-copilot-50-people": copilot}
+    held = result["copilot_with_300_people_on_one_process"]
+    lent = result["copilot_with_300_people_on_one_process_after_giving_the_connection_back"]
+    many = bars(
+        words["many_title"],
+        words["many_note"],
+        [
+            (words["failed"], held["all requests"]["failed"], lent["all requests"]["failed"]),
+            (words["answer_p95"], *(run["copilot answer"]["p95_ms"] / 1000 for run in (held, lent))),
+            (words["list_p95"], *(run["queue of cases"]["p95_ms"] / 1000 for run in (held, lent))),
+        ],
+        (words["before_lent"], words["after_lent"]),
+    )
+    return {
+        "chart-scoring-delay": delay,
+        "chart-burst-waiting": waiting,
+        "chart-copilot-50-people": copilot,
+        "chart-copilot-300-people": many,
+    }
 
 
 def main() -> int:
