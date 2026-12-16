@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 16:50 UTC, on commit `acb6b81`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 17:57 UTC, on commit `67d5cce`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 467 | 467 | 0 | 0 | 0 | 447 |
-| Security gate | 333 | 333 | 0 | 0 | 0 | 228 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 60 |
-| **All** | **820** | **820** | **0** | **0** | **0** | **735** |
+| Functional gate | 470 | 470 | 0 | 0 | 0 | 442 |
+| Security gate | 333 | 333 | 0 | 0 | 0 | 231 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 62 |
+| **All** | **823** | **823** | **0** | **0** | **0** | **735** |
 
 ## Functional gate
 
@@ -44,6 +44,7 @@ Written by `make test-report` on 2026-12-16 16:50 UTC, on commit `acb6b81`. The 
 | [tests/retrieval/test_comparison.py](../../tests/retrieval/test_comparison.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py) | 28 | 28 | 0 | 0 | 0 |
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 16 | 16 | 0 | 0 | 0 |
+| [tests/scoring/test_worker_idle.py](../../tests/scoring/test_worker_idle.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/stream/test_stream.py](../../tests/stream/test_stream.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_attack_pack.py](../../tests/test_attack_pack.py) | 3 | 3 | 0 | 0 | 0 |
