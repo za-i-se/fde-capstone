@@ -124,6 +124,8 @@ async def file_body(request: Request, user_id: User) -> bytes | None:
 FileBody = Annotated[bytes | None, Depends(file_body)]
 Shared = Annotated[Services, Depends(services_of)]
 Changing = Depends(from_console)
+# An ID in a path: of a person, of a transaction. / パスの中の ID: 利用者の、取引の。
+PathId = Annotated[str, Path(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]+$")]
 
 # --- session / セッション ---
 
@@ -240,7 +242,7 @@ def reference(user_id: User) -> dict:
 # --- cases and rings / ケースと不正グループ ---
 
 
-CaseSort = Literal["score", "alerts", "amount", "last_alert", "opened", "closed"]
+CaseSort = Literal["score", "alerts", "amount", "risk_amount", "last_alert", "opened", "closed"]
 
 
 @router.get("/cases")
@@ -586,6 +588,63 @@ def conversation(conversation_id: str, user_id: User, connection: Db, services: 
     return memory.history(connection, services.access, user_id, conversation_id)
 
 
+# --- transactions / 取引 ---
+
+Band = Literal["none", "review", "high"]
+Found = Annotated[str | None, Query(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]+$")]
+
+
+@router.get("/transactions")
+def transactions(
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    band: Band | None = None,
+    find: Found = None,
+    sort: Literal["occurred", "score", "amount"] = "occurred",
+    order: Literal["asc", "desc"] = "desc",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> list[dict]:
+    """Every scored transaction, also those below the alert threshold, sorted and narrowed as asked.
+
+    スコアの付いた取引すべて。アラートのしきい値より下のものも含む。頼まれたとおりに並べ、絞り込む。
+    """
+    return views.list_transactions(
+        connection, services.access, user_id, band=band, find=find, sort=sort, descending=order == "desc",
+        limit=limit, offset=offset,
+    )  # fmt: skip
+
+
+@router.get("/transactions/summary")
+def transactions_summary(
+    user_id: User, connection: Db, services: Shared, band: Band | None = None, find: Found = None
+) -> dict:
+    """How many transactions were scored, by band and matching the filters, with the thresholds in force.
+
+    スコアの付いた取引の件数。band ごとと、絞り込みに合うもの。いま効いているしきい値も返す。
+    """
+    model = services.scorer_model
+    return views.transaction_summary(
+        connection,
+        services.access,
+        user_id,
+        model.review_threshold,
+        model.high_threshold,
+        band=band,
+        find=find,
+    )
+
+
+@router.get("/transactions/{txn_id}")
+def transaction(txn_id: PathId, user_id: User, connection: Db, services: Shared) -> dict:
+    """One transaction with its risk score, reasons, alert, case and disputes.
+
+    取引1件と、そのリスクスコア、理由、アラート、ケース、異議。
+    """
+    return views.transaction_detail(connection, services.access, user_id, txn_id)
+
+
 # --- unmask and audit / マスクの解除と監査ログ ---
 
 
@@ -640,8 +699,6 @@ def audit_log(
 
 # --- users and roles / 利用者と役割 ---
 
-PersonId = Annotated[str, Path(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]+$")]
-
 
 @router.get("/users")
 def people(user_id: User, connection: Db, services: Shared) -> dict:
@@ -653,7 +710,7 @@ def people(user_id: User, connection: Db, services: Shared) -> dict:
 
 
 @router.post("/users/{person_id}/roles", dependencies=[Changing])
-def grant(person_id: PersonId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
+def grant(person_id: PathId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
     """Give a person a role. The rules (an administrator, never to themselves) are in `access.users`.
 
     人に役割を付ける。決まり（管理者だけ、自分には付けられない）は `access.users` にある。
@@ -663,7 +720,7 @@ def grant(person_id: PersonId, body: RoleIn, user_id: User, connection: Db, serv
 
 
 @router.post("/users/{person_id}/roles/revoke", dependencies=[Changing])
-def revoke(person_id: PersonId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
+def revoke(person_id: PathId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
     """Take a role away from a person. It holds from that person's next request on.
 
     人から役割を外す。その人の次のリクエストから効く。

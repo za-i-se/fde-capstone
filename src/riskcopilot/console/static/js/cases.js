@@ -29,6 +29,16 @@ function tone(value) {
 }
 
 /**
+ * A score with the band it falls in, as text. A case exists only from the review threshold on.
+ * Example: 1 -> "1.000 · High"; 0.15 -> "0.150 · Review".
+ *
+ * スコアと、その band を、文字で。ケースがあるのは、review のしきい値から上だけ。
+ */
+export function scoreWithBand(value) {
+  return `${score(value)} · ${Number(value) >= 0.9 ? "High" : "Review"}`;
+}
+
+/**
  * The two buttons that close a case, for the person it is assigned to. A closed case cannot be opened
  * again, so the first press only asks, in the message line of the page; the second one closes.
  *
@@ -106,10 +116,11 @@ function summary(found, me, reload) {
     { class: "panel", "aria-label": `Case ${found.case_id}` },
     h("h3", null, `Case ${found.case_id} `, outcomeBadge(found)),
     h("p", { class: "hint" }, h("code", null, found.customer_ref), found.assigned_to ? ` · assigned to ${found.assigned_to}` : " · unassigned"),
-    scoreBar(percent(found.max_score), score(found.max_score), tone(found.max_score)),
+    scoreBar(percent(found.max_score), scoreWithBand(found.max_score), tone(found.max_score)),
     facts([
       ["Alerts", found.alerts],
       ["Amount in alerts", money(found.alert_amount, "INR")],
+      ["Risk-weighted amount", money(found.risk_amount, "INR")],
       ["Ring", found.ring_id ? h("a", { href: `#rings/${found.ring_id}` }, found.ring_id) : "none"],
       ["Opened", when(found.opened_at)],
       ["Last alert", when(found.last_alert_at)],
@@ -170,9 +181,10 @@ async function list(main, me, params) {
             row.assigned_to ? h("span", { class: "person" }, row.assigned_to) : null,
           ),
       },
-      { title: sortable("Score", "score"), cell: (row) => scoreBar(percent(row.max_score), score(row.max_score), tone(row.max_score)) },
+      { title: sortable("Score", "score"), cell: (row) => scoreBar(percent(row.max_score), scoreWithBand(row.max_score), tone(row.max_score)) },
       { title: sortable("Alerts", "alerts"), class: "number", cell: (row) => row.alerts },
       { title: sortable("Amount in alerts", "amount"), class: "number strong", cell: (row) => money(row.alert_amount) },
+      { title: sortable("Risk-weighted", "risk_amount"), class: "number", cell: (row) => money(row.risk_amount) },
       { title: sortable("Last alert", "last_alert"), cell: (row) => moment(shortWhen(row.last_alert_at), when(row.last_alert_at)) },
     ],
     cases,
@@ -297,7 +309,7 @@ async function detail(main, me, caseId, note = "") {
       { class: "columns" },
       section(
         "Overview",
-        scoreBar(percent(found.max_score), score(found.max_score), tone(found.max_score)),
+        scoreBar(percent(found.max_score), scoreWithBand(found.max_score), tone(found.max_score)),
         facts([
           ["Customer", h("code", null, found.customer_ref)],
           ["Alerts", found.alerts],

@@ -304,6 +304,7 @@ tr.selected .person, tr:hover .person { background: var(--panel); }
 .role .remove:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .said { position: sticky; top: 0.5rem; z-index: 2; }
 .said .confirm { margin: 0.6rem 0; padding: 0.5rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--bad); box-shadow: var(--shadow); }
+.toolbar .inline-form input { width: 14rem; padding: 0.25rem 0.5rem; }
 .give { flex-wrap: nowrap; }
 .give select { padding: 0.15rem 0.4rem; font-size: 0.84rem; width: auto; }
 time { color: var(--muted); }

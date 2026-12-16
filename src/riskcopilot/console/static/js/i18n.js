@@ -268,6 +268,22 @@ const JA = new Map(
     Fraud: "不正",
     "False alarm": "誤検知",
 
+    "Risk-weighted": "リスク加重",
+    "Risk-weighted amount": "リスク加重金額",
+
+    // transactions / 取引
+    Scored: "Scoring 済み",
+    "every transaction": "すべての取引",
+    "No alert": "Alert なし",
+    Band: "Band",
+    Find: "探す",
+    Clear: "消す",
+    "Transaction, customer or merchant ID": "取引・顧客・加盟店の ID",
+    "No transaction matches.": "条件に合う取引はありません。",
+    "Why the score is what it is": "このスコアになった理由",
+    Purchase: "購入",
+    Transfer: "送金",
+
     // unmask / マスクの解除
     Show: "表示",
     "Reason (kept in the audit log)": "理由（監査ログに残ります）",
@@ -499,6 +515,13 @@ const JA = new Map(
 // （状態、Evidence の種類）なら、それも訳す。
 const JA_PATTERNS = [
   [/^Case (\d+)$/, "Case $1"],
+  [/^Transaction (\S+)$/, "取引 $1"],
+  [/^score below ([\d.]+)$/, "スコア $1 未満"],
+  [/^from ([\d.]+)$/, "$1 以上"],
+  [/^Below ([\d.]+): no alert was raised\.$/, "$1 未満: Alert は出ていません。"],
+  [/^From ([\d.]+) to below ([\d.]+): an alert for review\.$/, "$1 以上 $2 未満: Review の Alert。"],
+  [/^At or above ([\d.]+): an alert in the high band\.$/, "$1 以上: High の Alert。"],
+  [/^([\d,]+) transactions match\. Select a column title to sort\.$/, "$1 件の取引が該当。列の名前を押すと並べ替えます。"],
   [/^(\S+) · (.+)$/, "$1 · $2"],
   [/^([\d.]+) \((high|review|none)\)$/, "$1（$2）"],
   [/^(.+) \((\w+), read by (\w+)\)$/, "$1（$2、読み取り: $3）"],

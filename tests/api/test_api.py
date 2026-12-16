@@ -41,7 +41,7 @@ from tests.api.conftest import LOCKED_OUT, PASSWORD
 
 GET_ROUTES = (
     "/api/me", "/api/cases", "/api/cases/1", "/api/rings", "/api/rings/R", "/api/disputes", "/api/disputes/D",
-    "/api/merchants/M", "/api/actions", "/api/actions/A", "/api/audit", "/api/users",
+    "/api/merchants/M", "/api/actions", "/api/actions/A", "/api/audit", "/api/users", "/api/transactions",
 )  # fmt: skip
 
 
@@ -361,6 +361,67 @@ def test_customer_messages_reach_staff_without_a_card_number_and_never_a_merchan
         assert message["body"] and message["channel"] and message["received_at"]
         assert not re.search(r"\d{13,19}|[\w.+-]+@[\w-]+\.\w+", message["body"] + (message["subject"] or ""))
     assert "messages" not in own and own["evidence"] is None
+
+
+def test_transactions_below_the_alert_threshold_are_listed_and_only_for_those_who_read_transactions(site):
+    """An analyst lists every scored transaction, narrows to those that raised no alert, and finds one by ID.
+
+    The "none" band holds only scores below the review threshold and no alert; the bands add up
+    to all. A support agent and a merchant user are refused (recorded). A sort or band outside
+    the fixed names is 422. A card is never more than its first six and last four digits.
+
+    アナリストは、スコアの付いた取引すべてを一覧にし、アラートにならなかったものに絞り、ID で1件を探せる。
+
+    "none" の band にあるのは、review のしきい値より下のスコアだけで、アラートはない。band の件数を足すと、
+    全体になる。サポート担当と加盟店ユーザーは断られる（記録される）。
+    決まった名前以外の並べ替えや band は 422。
+    カードは、先頭6桁と下4桁より多くは出ない。
+    """
+    analyst = site.login(ANALYST_1)
+    numbers = analyst.get("/api/transactions/summary").json()
+    quiet = analyst.get("/api/transactions?band=none&sort=score&order=desc&limit=20").json()
+    alerted = analyst.get("/api/transactions?band=high&limit=5").json()
+    one = analyst.get(f"/api/transactions?find={quiet[0]['txn_id']}").json()
+    detail = analyst.get(f"/api/transactions/{alerted[0]['txn_id']}").json()
+    narrowed = analyst.get("/api/transactions/summary?band=none").json()
+
+    assert numbers["all"] == numbers["none"] + numbers["review"] + numbers["high"] == numbers["matching"]
+    assert numbers["none"] > 0 and narrowed["matching"] == numbers["none"]
+    assert (numbers["review_threshold"], numbers["high_threshold"]) == (0.15, 0.9)
+    assert quiet and all(row["band"] == "none" and row["case_id"] is None for row in quiet)
+    assert all(float(row["score"]) < numbers["review_threshold"] for row in quiet)
+    assert [float(row["score"]) for row in quiet] == sorted(
+        (float(row["score"]) for row in quiet), reverse=True
+    )
+    assert all(row["band"] == "high" and row["case_id"] for row in alerted)
+    assert [row["txn_id"] for row in one] == [quiet[0]["txn_id"]]
+    assert detail["risk"]["band"] == "high" and detail["risk"]["case_id"] == alerted[0]["case_id"]
+    for row in [*quiet, *alerted, detail]:
+        assert "card_number" not in row and not re.search(r"\d{13,19}", str(row))
+    assert analyst.get("/api/transactions?sort=t.amount;--").status_code == 422
+    assert analyst.get("/api/transactions?band=low").status_code == 422
+    assert analyst.get("/api/transactions?find=a b").status_code == 422
+    for person in (SUPPORT, MERCHANT_A_USER):
+        refused = site.login(person)
+        assert refused.get("/api/transactions").status_code == 403
+        assert refused.get("/api/transactions/summary").status_code == 403
+        assert last_audit(site, person)[:3] == ("read_transactions", "denied", "transactions")
+
+
+def test_case_list_carries_the_risk_weighted_amount_and_sorts_by_it(site):
+    """Each case has its alert amounts weighted by their scores; it is never more than the plain amount.
+
+    Cases with the same score differ by it, and the list can be sorted by it.
+
+    どのケースにも、アラートの金額にスコアで重みを付けた合計が付く。素の合計を超えることはない。
+    スコアが同じケースにも、これで差がつき、一覧をこれで並べ替えられる。
+    """
+    cases = site.login(ANALYST_1).get("/api/cases?sort=risk_amount&order=desc&limit=50").json()
+    weighted = [float(case["risk_amount"]) for case in cases]
+
+    assert cases and weighted == sorted(weighted, reverse=True)
+    assert all(0 <= float(case["risk_amount"]) <= float(case["alert_amount"]) + 0.01 for case in cases)
+    assert len({case["risk_amount"] for case in cases}) > len({case["max_score"] for case in cases})
 
 
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):

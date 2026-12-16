@@ -31,6 +31,7 @@ from riskcopilot.disputes.deadlines import now_for
 from riskcopilot.llm.gateway import LlmGateway, build_gateway
 from riskcopilot.protection.tokens import Kind
 from riskcopilot.retrieval.search import Retriever
+from riskcopilot.scoring.model import LinearModel
 
 _LOCK = threading.Lock()
 # Tokens (EML_xxxxxxxxxxxxxxxx) and record IDs (CB-77812, M-20431, CUST-55099697, RING-97ec3f5705).
@@ -157,6 +158,14 @@ class Services:
             return any(span.kind == Kind.NAME for span in detector.detect(plain))
 
         return holds_a_name
+
+    @cached_property
+    def scorer_model(self) -> LinearModel:
+        """The fraud model of this release, for its thresholds (read once from its file).
+
+        このリリースの不正検知モデル。しきい値を知るために使う（ファイルから1回だけ読む）。
+        """
+        return LinearModel.load()
 
     @cached_property
     def copilot(self) -> Copilot:

@@ -69,6 +69,7 @@ CASE_SORTS = {
     "score": "c.max_score",
     "alerts": "c.alerts",
     "amount": "alert_amount",
+    "risk_amount": "risk_amount",
     "last_alert": "c.last_alert_at",
     "opened": "c.opened_at",
     "closed": "c.closed_at",
@@ -102,7 +103,9 @@ def list_cases(
     In: how many and from which position; what to sort by (a name of `CASE_SORTS`) and in which
     direction; filters: only mine, only cases in a ring, only unassigned ones, only cases with a
     high-band alert. Out: the cases, each with the total amount of its alerted transactions
-    (`alert_amount`) and up to three reason codes (`reasons`): rules that fired first, then the
+    (`alert_amount`), the same amounts each weighted by the alert's risk score (`risk_amount`:
+    a certain alert counts in full, a doubtful one in part, so cases with the same score still
+    differ) and up to three reason codes (`reasons`): rules that fired first, then the
     most frequent ones; the code that only names the type of transaction is left out.
     Example: sort="amount", in_ring=True -> the ring cases with the most money at stake first.
 
@@ -112,7 +115,9 @@ def list_cases(
 
     入力: 件数と開始位置、並べ替えの項目（`CASE_SORTS` の名前）と向き、絞り込み（自分の担当だけ、
     不正グループに属するものだけ、担当がいないものだけ、high のアラートがあるものだけ）。
-    出力: ケース。それぞれに、アラートが出た取引の金額の合計（`alert_amount`）と、
+    出力: ケース。それぞれに、アラートが出た取引の金額の合計（`alert_amount`）、
+    同じ金額にアラートのリスクスコアで重みを付けた合計（`risk_amount`: 確かなアラートは全額、
+    疑わしいだけのアラートは一部として数える。スコアが同じケースにも、差がつく）と、
     理由コードを 3 つまで（`reasons`）付ける: 当たったルールが先、そのあとは多い順。
     取引の種類を言うだけのコードは、入れない。
     """
@@ -126,12 +131,13 @@ def list_cases(
         "SELECT c.case_id, c.customer_ref, c.status, c.opened_at, c.last_alert_at, "  # noqa: S608
         "c.alerts, c.max_score, "
         "c.ring_id, c.assigned_to, c.outcome, c.closed_at, c.closed_by, "
-        "coalesce(s.amount, 0) AS alert_amount, "
+        "coalesce(s.amount, 0) AS alert_amount, coalesce(s.weighted, 0) AS risk_amount, "
         "(SELECT coalesce(array_agg(code ORDER BY rule DESC, n DESC, code), '{}') FROM ("
         " SELECT r AS code, count(*) AS n, r LIKE 'R\\_%%' AS rule FROM alerts a, unnest(a.reason_codes) r "
         " WHERE a.case_id = c.case_id AND r <> 'M_TRANSACTION_TYPE' "
         " GROUP BY r ORDER BY rule DESC, n DESC, r LIMIT 3) top) AS reasons "
-        "FROM cases c LEFT JOIN (SELECT a.case_id, sum(t.amount) AS amount FROM alerts a "
+        "FROM cases c LEFT JOIN (SELECT a.case_id, sum(t.amount) AS amount, "
+        " round(sum(a.score::numeric * t.amount), 2) AS weighted FROM alerts a "
         " JOIN transactions t USING (txn_id) GROUP BY a.case_id) s USING (case_id) "
         f"WHERE {_CASE_FILTER} "
         f"ORDER BY {CASE_SORTS[sort]} {direction}, c.max_score DESC, c.last_alert_at DESC, c.case_id "
@@ -555,6 +561,94 @@ def transaction_detail(connection: psycopg.Connection, access: Access, user_id: 
     )
     disputes = _rows(connection, "SELECT dispute_id, status FROM disputes WHERE txn_id = %s", (txn_id,))
     return transaction | {"risk": scored[0] if scored else None, "disputes": disputes}
+
+
+# What the list of transactions can be sorted by, and the bands it can be narrowed to. Only these
+# names reach the query.
+# 取引の一覧を並べ替えられる項目と、絞り込める band。問い合わせに入るのは、この名前だけ。
+TRANSACTION_SORTS = {"occurred": "t.occurred_at", "score": "s.score", "amount": "t.amount"}
+BANDS = ("none", "review", "high")
+_TRANSACTION_FILTER = (
+    "(%(band)s::text IS NULL OR s.band = %(band)s) AND (%(find)s::text IS NULL "
+    "OR t.txn_id = %(find)s OR t.customer_ref = %(find)s OR t.merchant_id = %(find)s)"
+)
+
+
+def list_transactions(
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    *,
+    band: str | None = None,
+    find: str | None = None,
+    sort: str = "occurred",
+    descending: bool = True,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict]:
+    """Every scored transaction, also those that raised no alert, for staff who read transactions.
+
+    In: a band to narrow to ("none": below the review threshold, so no alert), an ID to find (of
+    a transaction, a customer or a merchant, matched exactly), what to sort by and where to start.
+    Out: the transactions with their risk score, band, reasons and the case of their alert (if any).
+    The card is given as its first six and last four digits, like everywhere else.
+    Example: band="none", sort="score" -> the transactions closest to an alert that did not raise one.
+
+    スコアの付いた取引すべて。アラートにならなかったものも含む。取引を読める社員向け。
+
+    入力: 絞り込む band（"none": review のしきい値より下で、アラートにならなかったもの）、探す ID
+    （取引・顧客・加盟店の ID。完全一致）、並べ替えの項目、開始位置。
+    出力: 取引と、そのリスクスコア、band、理由、アラートのケース（あれば）。
+    カードは、ほかの場所と同じく、先頭6桁と下4桁だけ。
+    """
+    access.require(connection, user_id, READ_TRANSACTIONS, "transactions")
+    if sort not in TRANSACTION_SORTS or band not in (None, *BANDS):
+        raise ValueError(f"unknown sort or band: {sort!r}, {band!r}")
+    direction = "DESC" if descending else "ASC"
+    # The only parts of this text that vary are the fixed filter and a column of `TRANSACTION_SORTS`.
+    # この文の中で変わるのは、固定の絞り込みの文と、`TRANSACTION_SORTS` の列の名前だけ。
+    query = (
+        "SELECT t.txn_id, t.occurred_at, t.amount, t.currency, t.payment_method, t.txn_kind, "  # noqa: S608
+        "t.merchant_id, t.customer_ref, t.card_bin, t.card_last4, s.score, s.band, s.reason_codes, a.case_id "
+        "FROM transactions t JOIN scores s USING (txn_id) LEFT JOIN alerts a USING (txn_id) "
+        f"WHERE {_TRANSACTION_FILTER} "
+        f"ORDER BY {TRANSACTION_SORTS[sort]} {direction}, t.occurred_at DESC, t.txn_id "
+        "LIMIT %(limit)s OFFSET %(offset)s"
+    )
+    return _rows(connection, query, {"band": band, "find": find or None, "limit": limit, "offset": offset})
+
+
+def transaction_summary(
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    review_threshold: float,
+    high_threshold: float,
+    *,
+    band: str | None = None,
+    find: str | None = None,
+) -> dict:
+    """How many transactions were scored, by band, how many match the filters, and the thresholds.
+
+    Out: {"all", "none", "review", "high", "matching", "review_threshold", "high_threshold"}.
+
+    スコアの付いた取引の件数。band ごと、絞り込みに合うもの、そして、しきい値。
+    """
+    access.require(connection, user_id, READ_TRANSACTIONS, "transactions")
+    if band not in (None, *BANDS):
+        raise ValueError(f"unknown band: {band!r}")
+    counted = dict(connection.execute("SELECT band, count(*) FROM scores GROUP BY band").fetchall())
+    matching = connection.execute(
+        f"SELECT count(*) FROM transactions t JOIN scores s USING (txn_id) WHERE {_TRANSACTION_FILTER}",  # noqa: S608
+        {"band": band, "find": find or None},
+    ).fetchone()[0]
+    return {
+        "all": sum(counted.values()),
+        **{name: counted.get(name, 0) for name in BANDS},
+        "matching": matching,
+        "review_threshold": review_threshold,
+        "high_threshold": high_threshold,
+    }
 
 
 def device_history(connection: psycopg.Connection, access: Access, user_id: str, device_token: str) -> dict:

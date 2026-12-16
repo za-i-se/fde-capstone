@@ -183,6 +183,7 @@ export async function busy(button, status, work) {
 const ICONS = {
   overview: [["path", { d: "M4 20V10M10 20V4M16 20v-7M21 20H3" }]],
   cases: [["path", { d: "M4 6h16M4 12h16M4 18h10" }]],
+  transactions: [["path", { d: "M4 8h13l-3-3M20 16H7l3 3" }]],
   rings: [
     ["circle", { cx: 6, cy: 12, r: 2.5 }],
     ["circle", { cx: 18, cy: 6, r: 2.5 }],

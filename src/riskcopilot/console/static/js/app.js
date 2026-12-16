@@ -25,6 +25,7 @@ import { parseAddress } from "./listing.js";
 import * as overview from "./overview.js";
 import * as reference from "./reference.js";
 import * as rings from "./rings.js";
+import * as transactions from "./transactions.js";
 import { hideAll } from "./unmask.js";
 import * as users from "./users.js";
 
@@ -35,6 +36,7 @@ import * as users from "./users.js";
 const SCREENS = [
   { id: "overview", title: "Overview", needs: ["read_cases"], render: overview.render },
   { id: "cases", title: "Cases", needs: ["read_cases"], render: cases.render, badge: (o) => (o.cases ? [o.cases.open, ""] : null) },
+  { id: "transactions", title: "Transactions", needs: ["read_transactions"], render: transactions.render },
   { id: "rings", title: "Fraud rings", needs: ["read_cases"], render: rings.render },
   {
     id: "disputes",
