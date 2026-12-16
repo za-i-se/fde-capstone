@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 16:04 UTC, on commit `384df4e`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 16:50 UTC, on commit `acb6b81`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 463 | 463 | 0 | 0 | 0 | 451 |
-| Security gate | 330 | 330 | 0 | 0 | 0 | 230 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 62 |
-| **All** | **813** | **813** | **0** | **0** | **0** | **743** |
+| Functional gate | 467 | 467 | 0 | 0 | 0 | 447 |
+| Security gate | 333 | 333 | 0 | 0 | 0 | 228 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 60 |
+| **All** | **820** | **820** | **0** | **0** | **0** | **735** |
 
 ## Functional gate
 
@@ -47,6 +47,7 @@ Written by `make test-report` on 2026-12-16 16:04 UTC, on commit `384df4e`. The 
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/stream/test_stream.py](../../tests/stream/test_stream.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_attack_pack.py](../../tests/test_attack_pack.py) | 3 | 3 | 0 | 0 | 0 |
+| [tests/test_azure_scripts.py](../../tests/test_azure_scripts.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_ci_scope.py](../../tests/test_ci_scope.py) | 25 | 25 | 0 | 0 | 0 |
 | [tests/test_demo.py](../../tests/test_demo.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/test_evidence_charts.py](../../tests/test_evidence_charts.py) | 4 | 4 | 0 | 0 | 0 |
@@ -66,7 +67,7 @@ Written by `make test-report` on 2026-12-16 16:04 UTC, on commit `384df4e`. The 
 | [tests/access/test_a2a.py](../../tests/access/test_a2a.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
-| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 10 | 10 | 0 | 0 | 0 |
+| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 13 | 13 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
