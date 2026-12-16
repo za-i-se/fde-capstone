@@ -286,7 +286,7 @@ function files(found, me, reload) {
     const [look, text] = FILE_STATUS[file.status] || ["badge", words(file.status)];
     return h(
       "details",
-      { class: "customer-message" }
+      { class: "customer-message" },
       h("summary", null, h("span", { class: look }, text), ` ${words(file.kind)} · ${file.format.toUpperCase()} · ${when(file.received_at)} · ${file.uploaded_by}`),
       file.body ? h("pre", null, file.body) : h("p", { class: "hint" }, file.detail || "The text appears here once the file is read."),
     );

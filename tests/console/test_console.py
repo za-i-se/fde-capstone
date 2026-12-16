@@ -225,3 +225,28 @@ def test_the_logic_of_the_page_passes_its_own_tests():
 
     assert tests
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
+
+
+def test_every_script_of_the_page_can_be_loaded(tmp_path):
+    """Every script of the console parses as a module.
+
+    One script that does not parse leaves the whole page empty: the browser loads none of them.
+    A script without a test of its own was once committed with a comma missing, and no test saw it.
+    They are checked in Node. Without Node this is skipped, unless REQUIRE_NODE=1 (set in CI).
+
+    コンソールのスクリプトは、すべてモジュールとして解析できる。解析できないスクリプトが1つあると、ブラウザはどれも読み込まず、ページ全体が
+    空になる。自分のテストを持たないスクリプトが、カンマが1つ抜けたまま commit され、どのテストも
+    気づかなかったことがある。Node で確かめる。Node がなければ飛ばす。ただし REQUIRE_NODE=1（CI で
+    設定する）のときは、失敗にする。
+    """
+    node = shutil.which("node")
+    if node is None:
+        if os.environ.get("REQUIRE_NODE") == "1":
+            pytest.fail("REQUIRE_NODE=1 but node is not installed")
+        pytest.skip("node is not installed")
+    assert SCRIPTS
+    for script in SCRIPTS:
+        copy = tmp_path / f"{script.stem}.mjs"
+        copy.write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
+        done = subprocess.run([node, "--check", str(copy)], capture_output=True, text=True, timeout=60)  # noqa: S603
+        assert done.returncode == 0, f"{script.name} does not parse: {done.stderr[-600:]}"
