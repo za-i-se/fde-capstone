@@ -117,10 +117,10 @@ function summary(found, me, reload) {
     h("h3", null, `Case ${found.case_id} `, outcomeBadge(found)),
     h("p", { class: "hint" }, h("code", null, found.customer_ref), found.assigned_to ? ` · assigned to ${found.assigned_to}` : " · unassigned"),
     scoreBar(percent(found.max_score), scoreWithBand(found.max_score), tone(found.max_score)),
+    h("p", { class: "hint" }, "Highest score among the alerts"),
     facts([
       ["Alerts", found.alerts],
       ["Amount in alerts", money(found.alert_amount, "INR")],
-      ["Risk-weighted amount", money(found.risk_amount, "INR")],
       ["Ring", found.ring_id ? h("a", { href: `#rings/${found.ring_id}` }, found.ring_id) : "none"],
       ["Opened", when(found.opened_at)],
       ["Last alert", when(found.last_alert_at)],
@@ -181,10 +181,9 @@ async function list(main, me, params) {
             row.assigned_to ? h("span", { class: "person" }, row.assigned_to) : null,
           ),
       },
-      { title: sortable("Score", "score"), cell: (row) => scoreBar(percent(row.max_score), scoreWithBand(row.max_score), tone(row.max_score)) },
+      { title: sortable("Highest score", "score"), cell: (row) => scoreBar(percent(row.max_score), scoreWithBand(row.max_score), tone(row.max_score)) },
       { title: sortable("Alerts", "alerts"), class: "number", cell: (row) => row.alerts },
       { title: sortable("Amount in alerts", "amount"), class: "number strong", cell: (row) => money(row.alert_amount) },
-      { title: sortable("Risk-weighted", "risk_amount"), class: "number", cell: (row) => money(row.risk_amount) },
       { title: sortable("Last alert", "last_alert"), cell: (row) => moment(shortWhen(row.last_alert_at), when(row.last_alert_at)) },
     ],
     cases,
@@ -202,6 +201,7 @@ async function list(main, me, params) {
   fill(
     main,
     h("h2", null, "Cases"),
+    h("p", { class: "hint" }, "Each transaction is scored on its own. One that reaches the review threshold raises an alert, and a case collects the alerts of one customer. The score shown for a case is the highest among its alerts."),
     tiles([
       { label: "Open", value: count(numbers.open), href: "#cases", on: none },
       { label: "High risk", value: count(numbers.high), tone: "bad", href: address("cases", params, { high: 1 }), on: Boolean(params.get("high")) },

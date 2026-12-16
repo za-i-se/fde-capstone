@@ -253,7 +253,7 @@ def reference(user_id: User) -> dict:
 # --- cases and rings / ケースと不正グループ ---
 
 
-CaseSort = Literal["score", "alerts", "amount", "risk_amount", "last_alert", "opened", "closed"]
+CaseSort = Literal["score", "alerts", "amount", "last_alert", "opened", "closed"]
 
 
 @router.get("/cases")

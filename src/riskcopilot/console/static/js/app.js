@@ -36,8 +36,8 @@ import * as users from "./users.js";
 // （注意が要る数字には、色を付ける）。
 const SCREENS = [
   { id: "overview", title: "Overview", needs: ["read_cases"], render: overview.render },
-  { id: "cases", title: "Cases", needs: ["read_cases"], render: cases.render, badge: (o) => (o.cases ? [o.cases.open, ""] : null) },
   { id: "transactions", title: "Transactions", needs: ["read_transactions"], render: transactions.render },
+  { id: "cases", title: "Cases", needs: ["read_cases"], render: cases.render, badge: (o) => (o.cases ? [o.cases.open, ""] : null) },
   { id: "rings", title: "Fraud rings", needs: ["read_cases"], render: rings.render },
   {
     id: "disputes",

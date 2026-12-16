@@ -268,8 +268,10 @@ const JA = new Map(
     Fraud: "不正",
     "False alarm": "誤検知",
 
-    "Risk-weighted": "リスク加重",
-    "Risk-weighted amount": "リスク加重金額",
+    "Highest score": "最高スコア",
+    "Highest score among the alerts": "Alert の中の最高スコア",
+    "Each transaction is scored on its own. One that reaches the review threshold raises an alert, and a case collects the alerts of one customer. The score shown for a case is the highest among its alerts.":
+      "Scoring は、取引1件ごとに行います。Review のしきい値に届いた取引が Alert になり、Case は、1人の顧客の Alert をまとめたものです。Case に出しているスコアは、その Alert の中でいちばん高いものです。",
 
     // transactions / 取引
     Scored: "Scoring 済み",

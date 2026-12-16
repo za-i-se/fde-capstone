@@ -69,7 +69,6 @@ CASE_SORTS = {
     "score": "c.max_score",
     "alerts": "c.alerts",
     "amount": "alert_amount",
-    "risk_amount": "risk_amount",
     "last_alert": "c.last_alert_at",
     "opened": "c.opened_at",
     "closed": "c.closed_at",
@@ -103,9 +102,7 @@ def list_cases(
     In: how many and from which position; what to sort by (a name of `CASE_SORTS`) and in which
     direction; filters: only mine, only cases in a ring, only unassigned ones, only cases with a
     high-band alert. Out: the cases, each with the total amount of its alerted transactions
-    (`alert_amount`), the same amounts each weighted by the alert's risk score (`risk_amount`:
-    a certain alert counts in full, a doubtful one in part, so cases with the same score still
-    differ) and up to three reason codes (`reasons`): rules that fired first, then the
+    (`alert_amount`) and up to three reason codes (`reasons`): rules that fired first, then the
     most frequent ones; the code that only names the type of transaction is left out.
     Example: sort="amount", in_ring=True -> the ring cases with the most money at stake first.
 
@@ -115,9 +112,7 @@ def list_cases(
 
     入力: 件数と開始位置、並べ替えの項目（`CASE_SORTS` の名前）と向き、絞り込み（自分の担当だけ、
     不正グループに属するものだけ、担当がいないものだけ、high のアラートがあるものだけ）。
-    出力: ケース。それぞれに、アラートが出た取引の金額の合計（`alert_amount`）、
-    同じ金額にアラートのリスクスコアで重みを付けた合計（`risk_amount`: 確かなアラートは全額、
-    疑わしいだけのアラートは一部として数える。スコアが同じケースにも、差がつく）と、
+    出力: ケース。それぞれに、アラートが出た取引の金額の合計（`alert_amount`）と、
     理由コードを 3 つまで（`reasons`）付ける: 当たったルールが先、そのあとは多い順。
     取引の種類を言うだけのコードは、入れない。
     """
@@ -131,13 +126,12 @@ def list_cases(
         "SELECT c.case_id, c.customer_ref, c.status, c.opened_at, c.last_alert_at, "  # noqa: S608
         "c.alerts, c.max_score, "
         "c.ring_id, c.assigned_to, c.outcome, c.closed_at, c.closed_by, "
-        "coalesce(s.amount, 0) AS alert_amount, coalesce(s.weighted, 0) AS risk_amount, "
+        "coalesce(s.amount, 0) AS alert_amount, "
         "(SELECT coalesce(array_agg(code ORDER BY rule DESC, n DESC, code), '{}') FROM ("
         " SELECT r AS code, count(*) AS n, r LIKE 'R\\_%%' AS rule FROM alerts a, unnest(a.reason_codes) r "
         " WHERE a.case_id = c.case_id AND r <> 'M_TRANSACTION_TYPE' "
         " GROUP BY r ORDER BY rule DESC, n DESC, r LIMIT 3) top) AS reasons "
-        "FROM cases c LEFT JOIN (SELECT a.case_id, sum(t.amount) AS amount, "
-        " round(sum(a.score::numeric * t.amount), 2) AS weighted FROM alerts a "
+        "FROM cases c LEFT JOIN (SELECT a.case_id, sum(t.amount) AS amount FROM alerts a "
         " JOIN transactions t USING (txn_id) GROUP BY a.case_id) s USING (case_id) "
         f"WHERE {_CASE_FILTER} "
         f"ORDER BY {CASE_SORTS[sort]} {direction}, c.max_score DESC, c.last_alert_at DESC, c.case_id "

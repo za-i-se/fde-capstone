@@ -453,22 +453,6 @@ def test_transactions_below_the_alert_threshold_are_listed_and_only_for_those_wh
         assert last_audit(site, person)[:3] == ("read_transactions", "denied", "transactions")
 
 
-def test_case_list_carries_the_risk_weighted_amount_and_sorts_by_it(site):
-    """Each case has its alert amounts weighted by their scores; it is never more than the plain amount.
-
-    Cases with the same score differ by it, and the list can be sorted by it.
-
-    どのケースにも、アラートの金額にスコアで重みを付けた合計が付く。素の合計を超えることはない。
-    スコアが同じケースにも、これで差がつき、一覧をこれで並べ替えられる。
-    """
-    cases = site.login(ANALYST_1).get("/api/cases?sort=risk_amount&order=desc&limit=50").json()
-    weighted = [float(case["risk_amount"]) for case in cases]
-
-    assert cases and weighted == sorted(weighted, reverse=True)
-    assert all(0 <= float(case["risk_amount"]) <= float(case["alert_amount"]) + 0.01 for case in cases)
-    assert len({case["risk_amount"] for case in cases}) > len({case["max_score"] for case in cases})
-
-
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):
     """A support agent reads the case queue; notes are withheld, and other screens answer 403.
 
