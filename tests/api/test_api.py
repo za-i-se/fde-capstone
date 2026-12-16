@@ -510,6 +510,8 @@ def test_an_analyst_attaches_a_file_to_a_case_and_others_cannot_attach_or_read_i
     assert wrong.status_code == 422 and "Only PDF, PNG and JPEG" in wrong.json()["error"]
     site.world.owner.execute("DELETE FROM case_files")
     site.world.owner.commit()
+    for left in site.services.settings.upload_inbox_dir.glob("case-*"):
+        left.unlink()
 
 
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):

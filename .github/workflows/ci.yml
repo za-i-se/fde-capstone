@@ -324,7 +324,7 @@ jobs:
           echo "the migration did not finish within ten minutes"; exit 1
       - name: Start the release in the container apps that exist
         run: |
-          for app in api worker; do
+          for app in api worker intake; do
             if az containerapp show --resource-group "$GROUP" --name "$app" --output none 2>/dev/null; then
               az containerapp update --resource-group "$GROUP" --name "$app" \
                 --image "$REGISTRY.azurecr.io/riskcopilot:$GITHUB_SHA" --output none
