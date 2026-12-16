@@ -26,6 +26,7 @@ For the intake: always through the stream, or a setting. A setting was chosen, b
 - **The API, the worker and the broker open their numbers inside the environment only.**
 - **In staging the intake publishes handed-over transactions to the stream** (`SOURCE_FILES_TO_STREAM`), and the worker scores them. The file's row says how many events the broker acknowledged. Without the setting the intake scores at once, as before.
 - **A broker that does not answer fails that file, not the intake.** Nothing is reported as published that was not acknowledged; the file can be handed over again.
+- **An idle worker asks the database a one-word question every 30 seconds** (found on the first run, below).
 
 ## Checked (2026-12-16)
 
@@ -34,6 +35,16 @@ For the intake: always through the stream, or a setting. A setting was chosen, b
 - Grafana provisioned both datasources and both dashboards from the files; its alert rules query the database with success.
 - From outside: Grafana's health answers; its API answers 401 without a login; plain HTTP is redirected to HTTPS; the API's metrics port does not answer.
 - The API still says it is the release the pipeline deployed.
+- A file of six payments (card testing) handed over in the console: six events published, six transactions scored by the worker, five alerts raised; the Operations dashboard showed the six events waiting and then stored.
+
+## Found on the first run, and fixed
+
+The six events were stored 35 to 60 seconds after they were published, not within a second.
+
+- **What happened.** The worker had waited 14 minutes for its first event. In that time the network of the environment dropped its database connection, on which nothing had travelled. The first event found the connection gone (`server closed the connection unexpectedly`), and the worker ended. It was started again ten seconds later, and the broker kept the partition for the worker that had gone for 45 seconds more (the wait the bad-release drill had measured).
+- **Nothing was lost.** An offset is committed only after its transaction is stored, so the new worker read the six events again and scored them.
+- **Seen twice.** The second time with the log open: the same error, again after 14 idle minutes. The API, the intake and the dispute agent showed no such error; none of them waits on a silent connection.
+- **The fix.** While nothing arrives, the worker asks the database `SELECT 1` every 30 seconds. Something travels on the connection, and a connection that is gone is found while no event waits. It cannot happen on one machine, which is why no test had found it.
 
 ## Trade-offs
 
@@ -51,4 +62,5 @@ For the intake: always through the stream, or a setting. A setting was chosen, b
 - [ops/prometheus/prometheus.staging.yml](../../ops/prometheus/prometheus.staging.yml); the dashboards and their provisioning in [ops/grafana](../../ops/grafana)
 - [src/riskcopilot/receiving/console.py](../../src/riskcopilot/receiving/console.py): `take_in_source_files` (`stream`), `Counted`; [src/riskcopilot/ingestion/intake.py](../../src/riskcopilot/ingestion/intake.py): `main`; [src/riskcopilot/config.py](../../src/riskcopilot/config.py): `source_files_to_stream`
 - [src/riskcopilot/console/static/js/sources.js](../../src/riskcopilot/console/static/js/sources.js): `afterOf`
+- [src/riskcopilot/worker.py](../../src/riskcopilot/worker.py): `run` (`ping_every`), `PING_EVERY`; [tests/scoring/test_worker_idle.py](../../tests/scoring/test_worker_idle.py)
 - [tests/test_azure_scripts.py](../../tests/test_azure_scripts.py), [tests/access/test_source_files.py](../../tests/access/test_source_files.py)

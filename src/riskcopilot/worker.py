@@ -73,6 +73,14 @@ GROUP = "scoring-worker"
 # （docs/evidence/load-test.json）: 上限がないと、1秒 290 件のとき、取引は 500 件のまとまりが埋まるのを、
 # 中央値で 0.9 秒待った。
 MAX_WAIT = 0.02
+# How many idle seconds pass before the worker asks the database a one-word question. In staging
+# the connection of a worker that waited 14 minutes for its first event was gone when the event
+# came: the worker ended, and the event waited 45 seconds for the next one (ADR 0043). Well below
+# the four minutes after which Azure drops a connection nothing travels on.
+# 何も来ないまま何秒たったら、ワーカーがデータベースにひとこと尋ねるか。staging で、最初のイベントを
+# 14 分待ったワーカーの接続は、イベントが来たときには切れていた: ワーカーは終わり、イベントは次の
+# ワーカーを 45 秒待った（ADR 0043）。何も流れない接続を Azure が切る 4 分より、十分に短い。
+PING_EVERY = 30.0
 logger = logging.getLogger("riskcopilot.worker")
 
 
@@ -104,6 +112,7 @@ def run(
     max_wait: float | None = MAX_WAIT,
     dead_letter_topic: str = TRANSACTIONS_DEAD_LETTERS,
     metrics: WorkerMetrics | None = None,
+    ping_every: float | None = PING_EVERY,
 ) -> WorkerReport:
     """Consume transaction events, score them and store them until stopped or idle.
 
@@ -123,6 +132,9 @@ def run(
     test measures from it how long a transaction waited for its score to be stored).
 
     `metrics` is told about every event and every commit, for Prometheus to collect.
+    `ping_every` is how many idle seconds pass before the worker asks the database a one-word
+    question (None: never). A network between the worker and the database may drop a connection
+    nothing was said on; the next event then found a dead connection (staging, 2026-12-16; ADR 0043).
     Out: the counts of this run.
 
     取引のイベントを受け取って保存する。止められるか、メッセージが来なくなるまで続ける。
@@ -142,6 +154,9 @@ def run(
     保存されるまでの待ち時間を、ここから測る）。
 
     `metrics` には、イベントと確定のたびに知らせる。Prometheus が集めるため。
+    `ping_every` は、何も来ないまま何秒たったら、データベースにひとこと尋ねるか（None なら尋ねない）。
+    ワーカーとデータベースのあいだのネットワークは、何も流れていない接続を切ることがある。そうなると、
+    次のイベントは、切れた接続に当たる（staging、2026-12-16。ADR 0043）。
     出力: この実行での件数。
     """
     report = WorkerReport()
@@ -173,7 +188,7 @@ def run(
     last: Message | None = None
     uncommitted = 0
     covered: list[Message] = []
-    idle_since = time.monotonic()
+    idle_since = spoke_at = time.monotonic()
     first_at = 0.0
     while True:
         # With messages waiting for their commit, wait for the next one only as long as the oldest may wait.
@@ -191,6 +206,15 @@ def run(
             commit(idle=True)
             if until_idle is not None and time.monotonic() - idle_since >= until_idle:
                 return report
+            if ping_every is not None and time.monotonic() - max(idle_since, spoke_at) >= ping_every:
+                # Something travels on the connection, so nothing between here and the database
+                # takes it for abandoned. A connection that is already gone is found now, while
+                # no event waits, and not by the next event.
+                # 接続の上を何かが流れるので、ここからデータベースまでのあいだの何ものも、放置された
+                # 接続だと見なさない。すでに切れている接続は、イベントが待っていない今、見つかる。
+                connection.execute("SELECT 1")
+                connection.commit()
+                spoke_at = time.monotonic()
             continue
         idle_since = time.monotonic()
         if not uncommitted:
