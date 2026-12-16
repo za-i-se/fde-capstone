@@ -104,6 +104,8 @@ Decisions: [ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-das
 
 ![The Operations dashboard](images/dashboard-operations.jpg)
 
+The pictures are of the local system on 2026-12-16. The Operations picture was taken while a file of 3,205 transactions was handed in at once, so that its live panels show something.
+
 ## What is not evidence
 
 - **The production design.** Nothing in [production-design.md](production-design.md) was measured.

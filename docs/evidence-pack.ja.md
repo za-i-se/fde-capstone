@@ -104,6 +104,8 @@
 
 ![Operations の dashboard](images/dashboard-operations.jpg)
 
+画像は、2026-12-16 の手元のシステムのものです。Operations の画像は、動いている数字が写るように、3,205 件の取引のファイルを一度に渡しているあいだに撮りました。
+
 ## 証拠ではないもの
 
 - **本番の設計。** [production-design.md](production-design.md) に書いたことは、どれも測っていません。

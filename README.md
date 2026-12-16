@@ -81,6 +81,10 @@ The **copilot** lies over the right side of whatever screen is open, so no list 
 
 ![The copilot opened about a case](docs/images/console-copilot.jpg)
 
+**Transactions** lists every scored transaction, also those that raised no alert, with the band next to the score. A card is shown by its last four digits; the reasons are shown for a transaction that raised an alert.
+
+![Every scored transaction, and one of them beside the list](docs/images/console-transactions.jpg)
+
 For running the service there are two Grafana dashboards:
 
 
@@ -94,6 +98,8 @@ Log in to Grafana as `admin` with the value of `GRAFANA_ADMIN_PASSWORD` in `.env
 ![The Risk dashboard](docs/images/dashboard-risk.jpg)
 
 ![The Operations dashboard](docs/images/dashboard-operations.jpg)
+
+The Operations picture was taken while a file of 3,205 transactions was handed in at once, so that its live panels show something: the events queued for a moment, which is the wait the middle panel shows.
 
 ### Run the drills and the load test again
 
