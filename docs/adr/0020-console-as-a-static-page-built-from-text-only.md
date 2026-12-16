@@ -68,6 +68,13 @@ The first version was used by its owner the same day and found wanting: every sc
 
 Checked again in a browser afterwards: [console-browser-check.md](../evidence/console-browser-check.md).
 
+## Revised after the owner used the deployed console (2026-12-16)
+
+- **The dispute screen shows what the customer wrote.** The work this console replaces was done by reading the customer's email or chat; the screen showed only the IDs of those messages, and the text had to be asked from the copilot. Staff who read disputes now see each message that names the payment or the dispute: how and when it arrived, its subject and its text. The text is the stored one, so card numbers, names, emails and phone numbers are tokens (they were replaced when the message was taken in); nothing clear reaches the page. A merchant user does not get these messages: they are what the customer told the operator.
+- **A question in the copilot wraps.** The bubble of a question shared the class name `person` with the small mark for a person's ID, which keeps its text on one line; a long question ran out of the panel and the whole transcript scrolled sideways. The bubble has its own class now, and the transcript is one column that cannot grow past the panel, so a long ID or word breaks.
+- **The numbers at the top of the Overview stand in one line.** One label wrapped and one number was larger, so the eight tiles had three heights. Labels stay on one line, every number has one size (the first is marked by colour), and the tiles of the three groups share one height.
+- **The side menu stands above the screen** with a light edge and a shadow.
+
 ## Trade-offs
 
 - **Not compared with a framework by building both.** The numbers above are for this console only. The choice rests on having nothing to build, nothing from outside, and one place that decides access.

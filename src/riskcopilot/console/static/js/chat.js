@@ -216,7 +216,7 @@ function build() {
     event.preventDefault();
     const question = input.value.trim();
     if (!question) return;
-    add(h("div", { class: "bubble person" }, h("p", null, question)));
+    add(h("div", { class: "bubble asked" }, h("p", null, question)));
     input.value = "";
     const body = {
       message: question,

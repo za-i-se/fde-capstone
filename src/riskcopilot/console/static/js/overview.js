@@ -161,14 +161,14 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
         {
           label: "Alert precision",
           value: positives.rate === null ? rate(null) : rate(1 - positives.rate),
-          note: "of judged alerts were fraud",
+          note: "fraud among judged alerts",
           lead: true,
         },
         { label: "Alerts", value: count(alerts.total), note: `${count(alerts.high)} high, ${count(alerts.review)} review` },
         {
-          label: "False positive rate",
+          label: "False positives",
           value: rate(positives.rate),
-          note: "of judged alerts were false alarms",
+          note: "false alarms among judged",
           tone: positives.rate !== null && positives.rate >= 0.35 ? "bad" : positives.rate >= 0.2 ? "warn" : "",
         },
       ]),
@@ -178,7 +178,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       ]),
       disputes
         ? group("Disputes", [
-            { label: "Win rate", value: rate(disputes.win_rate), note: "of the decided ones" },
+            { label: "Win rate", value: rate(disputes.win_rate), note: "of decided disputes" },
             { label: "Overdue", value: count(disputes.overdue), tone: disputes.overdue ? "bad" : "", href: "#disputes?bucket=overdue", note: "past the deadline" },
             { label: "Due in 48 h", value: count(disputes.due_soon), tone: disputes.due_soon ? "warn" : "", href: "#disputes?bucket=due_soon", note: "respond first" },
           ])

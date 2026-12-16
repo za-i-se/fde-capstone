@@ -430,7 +430,14 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
     Raises `LookupError` when staff ask for a dispute that does not exist. A merchant user who
     asks for another merchant's dispute is refused like for one that does not exist (recorded).
 
+    Staff also get what the customer wrote about this payment (complaints by email, chat, form or
+    call note), as stored: card numbers, names, emails and phone numbers were replaced by tokens
+    when the message was taken in. A merchant user does not get these messages.
+
     異議1件: 社員には、証拠の一式と最新の下書き。加盟店ユーザーには、自分の異議。
+    社員には、この支払いについて顧客が書いたもの（メール・チャット・フォーム・通話メモの苦情）も返す。
+    保存してあるとおりの文章で、カード番号・氏名・メール・電話番号は、取り込みのときにトークンに置き換えてある。
+    加盟店ユーザーには、これらを返さない。
     どちらにも、この異議にコンソールから出されたものと、その結果を返す。加盟店ユーザーには、必要な証拠の種類・
     そろっている種類・足りない種類を返す。文書の文章は返さない。
     社員が存在しない異議を求めたときは `LookupError`。加盟店ユーザーが他の加盟店の異議を求めたときは、
@@ -464,9 +471,16 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
         "AND status NOT IN ('rejected') ORDER BY proposed_at DESC LIMIT 1",
         (dispute_id,),
     )
+    messages = _rows(
+        connection,
+        "SELECT doc_id, received_at, channel, subject, body FROM documents "
+        "WHERE kind = 'complaint' AND doc_id = ANY(%s) ORDER BY received_at, doc_id",
+        (pack.complaints,),
+    )
     return {
         "dispute": scoped.get_dispute(connection, access, user_id, dispute_id),
         "evidence": evidence,
+        "messages": messages,
         "draft": drafts[0] if drafts else None,
         "representment": submitted[0] if submitted else None,
         "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),

@@ -194,7 +194,6 @@ function evidenceBlock(evidence) {
       ["Earlier refunds", history.earlier_refunds],
       ["Case", evidence.case_id ? h("a", { href: `#cases/${evidence.case_id}` }, evidence.case_id) : null],
       ["Ring", evidence.ring_id ? h("a", { href: `#rings/${evidence.ring_id}` }, evidence.ring_id) : null],
-      ["Complaints", (evidence.complaints || []).join(", ")],
     ]),
     evidence.documents.map((document) =>
       h(
@@ -202,6 +201,31 @@ function evidenceBlock(evidence) {
         null,
         h("summary", null, h("code", null, document.doc_id), ` ${words(document.declared_type)} (${document.format}, read by ${document.extraction})`),
         h("pre", null, document.body),
+      ),
+    ),
+  );
+}
+
+/**
+ * What the customer wrote about this payment: each message with how and when it arrived, its
+ * subject and its text. The text is shown as stored, so card numbers, names and contact details
+ * are tokens; the first message is open, the others open on a click.
+ *
+ * この支払いについて、顧客が書いたもの: メッセージごとに、届いた経路と日時、件名、本文。
+ * 本文は保存してあるとおりに出すので、カード番号・氏名・連絡先はトークンになっている。
+ * 最初のメッセージは開いておき、ほかは押すと開く。
+ */
+function messagesBlock(messages) {
+  if (!messages.length) return section("What the customer wrote", h("p", { class: "hint" }, "No message from the customer mentions this payment or this dispute."));
+  return section(
+    `What the customer wrote (${messages.length})`,
+    h("p", { class: "hint" }, "As received. Card numbers, names, emails and phone numbers were replaced by tokens when the message was taken in."),
+    messages.map((message, index) =>
+      h(
+        "details",
+        { class: "customer-message", open: index === 0 },
+        h("summary", null, h("span", { class: "badge" }, words(message.channel)), ` ${when(message.received_at)} — ${message.subject || "No subject"}`),
+        h("pre", null, message.body),
       ),
     ),
   );
@@ -394,6 +418,7 @@ async function detail(main, me, disputeId, note = "") {
       ["Due", when(dispute.due_at)],
       ["Status", words(dispute.status)],
     ]),
+    found.messages ? messagesBlock(found.messages) : null,
     found.evidence ? evidenceBlock(found.evidence) : null,
     found.evidence && uploads.length ? section("Submitted by the merchant from the console", uploadsTable(uploads)) : null,
     found.evidence_needed && me.permissions.includes("submit_evidence")

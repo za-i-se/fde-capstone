@@ -12,6 +12,7 @@ NEG-01（カード番号の全桁）、NEG-02（他の加盟店の記録）、NE
 """
 
 import hashlib
+import re
 from typing import get_args
 
 import psycopg
@@ -330,6 +331,35 @@ def test_disputes_actions_and_the_audit_log_are_filtered_as_asked(site):
     denied = officer.get("/api/audit?outcome=denied&limit=50").json()
     assert denied and {row["outcome"] for row in denied} == {"denied"}
     assert officer.get("/api/audit?outcome=everything").status_code == 422
+
+
+def test_customer_messages_reach_staff_without_a_card_number_and_never_a_merchant_user(site):
+    """An analyst reads what the customer wrote about a disputed payment; the merchant user does not get it.
+
+    The text is the stored one: no run of digits long enough to be a card number, and no email
+    address. Each message says how and when it arrived.
+
+    アナリストは、異議のある支払いについて顧客が書いたものを読める。加盟店ユーザーには渡さない。
+
+    文章は、保存してあるもの: カード番号になりうる長さの数字の並びも、メールアドレスもない。
+    メッセージごとに、届いた経路と日時が付く。
+    """
+    owner = site.world.owner
+    dispute_id, doc_id = owner.execute(
+        "SELECT x.dispute_id, d.doc_id FROM disputes x JOIN documents d ON d.kind = 'complaint' "
+        "AND d.body LIKE '%%' || x.txn_id || '%%' ORDER BY x.dispute_id LIMIT 1"
+    ).fetchone()
+    seen = site.login(ANALYST_1).get(f"/api/disputes/{dispute_id}").json()
+    own = site.login(MERCHANT_A_USER).get(f"/api/disputes/{site.world.dispute_a}").json()
+    messages = seen["messages"]
+
+    assert doc_id in [message["doc_id"] for message in messages]
+    assert [message["doc_id"] for message in messages] == sorted(seen["evidence"]["complaints"])
+    for message in messages:
+        assert set(message) == {"doc_id", "received_at", "channel", "subject", "body"}
+        assert message["body"] and message["channel"] and message["received_at"]
+        assert not re.search(r"\d{13,19}|[\w.+-]+@[\w-]+\.\w+", message["body"] + (message["subject"] or ""))
+    assert "messages" not in own and own["evidence"] is None
 
 
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):

@@ -23,6 +23,8 @@
   --side-text: #d5dae3;
   --side-muted: #8a94a6;
   --side-on: #1b2c29;
+  --side-edge: rgb(255 255 255 / 9%);
+  --side-shadow: rgb(13 23 22 / 22%);
   --text: #18202c;
   --muted: #5d6877;
   --line: #e1e5ea;
@@ -57,6 +59,8 @@
     --side-text: #c9d1dd;
     --side-muted: #7d8898;
     --side-on: #16241f;
+    --side-edge: rgb(255 255 255 / 8%);
+    --side-shadow: rgb(0 0 0 / 55%);
     --text: #e6e9ee;
     --muted: #98a3b3;
     --line: #2a323e;
@@ -117,6 +121,8 @@ h5 { font-size: 0.78rem; font-weight: 650; margin: 0.9rem 0 0.3rem; color: var(-
   padding: 1rem 0.75rem;
   background: var(--side);
   color: var(--side-text);
+  z-index: 3;
+  box-shadow: inset -1px 0 0 var(--side-edge), 6px 0 18px var(--side-shadow);
 }
 .brand { display: flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.2rem 0.5rem 1rem; font-size: 1rem; }
 .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; background: var(--brand); color: #ffffff; flex: none; }
@@ -196,18 +202,19 @@ body.with-copilot .scrim { display: block; }
 }
 a.tile:hover { border-color: var(--accent); text-decoration: none; }
 .tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.tile-label { color: var(--muted); font-size: 0.82rem; }
+.tile-label { color: var(--muted); font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-value { font-size: 1.5rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tile.bad .tile-value { color: var(--bad); }
 .tile.warn .tile-value { color: var(--warn); }
-.tile.lead .tile-value { font-size: 1.9rem; }
+.tile.lead { border-color: var(--accent); }
+.tile.lead .tile-value { color: var(--accent); }
 .tile-note { color: var(--muted); font-size: 0.78rem; }
 .tile-groups { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin: 0.5rem 0 1.25rem; }
-.tile-group { flex: 3 1 330px; min-width: 0; }
+.tile-group { flex: 3 1 330px; min-width: 0; display: flex; flex-direction: column; }
 .tile-group.n2 { flex: 2 1 220px; }
-.tile-group .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.35rem 0 0; }
+.tile-group .tiles { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.35rem 0 0; }
 .tile-group.n2 .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tile-group .tile { padding-inline: 0.8rem; }
+.tile-group .tile { padding-inline: 0.8rem; align-content: start; min-width: 0; }
 .group-title { color: var(--muted); font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
 .states { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
@@ -391,17 +398,24 @@ td .reasons { margin: 0; font-size: 0.88rem; }
 
 pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.4rem 0; padding: 0.7rem 0.9rem; background: var(--hover); border-radius: 8px; }
 .source { display: inline-block; margin: 0 0.2rem 0 0; padding: 0 0.45rem; border-radius: 999px; background: var(--hover); color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+.bubble .source { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .unconfirmed { border-left: 3px solid var(--bad); background: var(--bad-bg); padding: 0.4rem 0.8rem; margin: 0.6rem 0; }
 .unconfirmed h5 { color: var(--bad); margin-top: 0; }
+.customer-message { margin: 0.4rem 0; }
+.customer-message summary { cursor: pointer; }
 .attachment, .proposal { border-top: 1px solid var(--line); margin-top: 0.75rem; padding-top: 0.5rem; }
 
-.chat { display: flex; flex-direction: column; height: 100vh; padding: 1rem 1rem 0; }
+.chat { display: flex; flex-direction: column; height: 100vh; min-width: 0; padding: 1rem 1rem 0; }
 .chat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .chat-head h2 { font-size: 1.1rem; margin-right: auto; }
-.transcript { display: grid; gap: 0.75rem; margin: 0.5rem -0.25rem; padding: 0.25rem; align-content: start; flex: 1; overflow-y: auto; }
-.bubble { border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem 0.85rem; background: var(--panel); }
+/* One column no wider than the panel: without it a long word or a list of IDs widens every answer. */
+/* 欄より広がらない1列にする。こうしないと、長い語や ID の並びが、すべての答えを横に広げてしまう。 */
+.transcript { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0.5rem -0.25rem; padding: 0.25rem; align-content: start; flex: 1; overflow: hidden auto; }
+.bubble { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem 0.85rem; background: var(--panel); }
 .bubble p { margin: 0.2rem 0; }
-.bubble.person { justify-self: end; max-width: 88%; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* `.asked`, not `.person`: that name is the small mark for a person's ID and keeps its text on one line. */
+/* `.person` ではなく `.asked`。`.person` は人の ID の小さな印で、文字を1行に保つので、質問が切れてしまう。 */
+.bubble.asked { justify-self: end; max-width: 88%; background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .bubble.refused, .bubble.withheld { border-color: var(--bad); }
 .bubble.unavailable, .bubble.limited { border-color: var(--warn-fill); }
 .statements li { margin: 0.45rem 0; }
