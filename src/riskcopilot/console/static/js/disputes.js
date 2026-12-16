@@ -16,7 +16,7 @@
 import { get, newKey, post, sendFile } from "./api.js";
 import { proposable, sendProposal } from "./actions.js";
 import * as chat from "./chat.js";
-import { busy, chips, facts, fill, h, lead, message, moment, pager, section, sortTitle, table, tiles } from "./dom.js";
+import { busy, chips, facts, fill, h, lead, message, moment, pager, raw, section, sortTitle, table, tiles } from "./dom.js";
 import { count, describeReference, hoursLeft, money, shortWhen, when, words } from "./format.js";
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
 
@@ -234,6 +234,59 @@ function messagesBlock(messages) {
 }
 
 /**
+ * The dispute agent's own judgement on a dispute whose reason is not fraud (ADR 0039): its
+ * suggestion and the statements behind it, each with its sources. The statements are shown as the
+ * model wrote them (not translated); the decision stays with the analyst.
+ *
+ * 理由が不正ではない dispute への、dispute のエージェント自身の判断（ADR 0039）: 提案と、その根拠の文と
+ * 出典。文はモデルが書いたまま出す（翻訳しない）。決めるのはアナリスト。
+ */
+function assessmentBlock(finding) {
+  if (finding.advice !== "note") return null;
+  const found = finding.assessment;
+  if (!found) return h("p", { class: "hint" }, "The dispute agent is writing its assessment.");
+  if (found.status !== "assessed") return h("p", { class: "hint" }, `No assessment by the dispute agent: ${found.reason}`);
+  const LOOK = { accept: "badge bad", contest: "badge ok", review: "badge warn" };
+  return h(
+    "div",
+    { class: "assessment" },
+    h("p", null, h("strong", null, "The dispute agent suggests: "), h("span", { class: LOOK[found.suggestion] || "badge" }, words(found.suggestion))),
+    h("ul", null, found.claims.map((claim) => h("li", null, raw(claim.text), " ", h("span", { class: "hint" }, `(${claim.sources.join(", ")})`)))),
+    h(
+      "p",
+      { class: "hint" },
+      `A suggestion written with a model (${found.model}); each statement was checked against its sources` +
+        (found.dropped ? `, ${found.dropped} dropped.` : ".") +
+        " The decision is yours.",
+    ),
+  );
+}
+
+/**
+ * What the dispute agent recorded from the fraud side (A2A, ADR 0039): which case confirmed the
+ * fraud, on whose word, and what it means here. Nothing about the dispute was changed by it.
+ *
+ * dispute のエージェントが、不正の側から受けて記録したもの（A2A、ADR 0039）: どのケースが不正を確定したか、
+ * 誰の判断か、ここで何を意味するか。それによって、dispute の何かが変わったわけではない。
+ */
+function findingsBlock(findings) {
+  if (!findings || !findings.length) return null;
+  return section(
+    "From the fraud side",
+    findings.flatMap((finding) => [
+      message(
+        finding.advice === "do_not_contest" ? "error" : "hint",
+        finding.advice === "do_not_contest"
+          ? `Case ${finding.case_id} confirmed this payment as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Do not contest: accept the chargeback.`
+          : `Case ${finding.case_id} confirmed this payment as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Consider it before you respond.`,
+      ),
+      assessmentBlock(finding),
+    ]),
+    h("p", { class: "hint" }, "Sent by the fraud side to the dispute agent over A2A when the case was closed. The dispute's status is not changed by it."),
+  );
+}
+
+/**
  * The latest draft: the letter, and each claim with the sources that were checked for it.
  * Claims that could not be confirmed are listed apart and are not part of the letter.
  *
@@ -370,7 +423,7 @@ async function detail(main, me, disputeId, note = "") {
         type: "button",
         onclick: async () => {
           const result = await busy(write, status, () => post(`/api/disputes/${dispute.dispute_id}/draft`));
-          if (result) reload(`Draft finished: ${words(result.status)}.`);
+          if (result) reload(result.status === "not_contested" ? result.message : `Draft finished: ${words(result.status)}.`);
         },
       },
       found.draft ? "Draft again" : "Draft the representment",
@@ -420,6 +473,7 @@ async function detail(main, me, disputeId, note = "") {
       ["Due", when(dispute.due_at)],
       ["Status", words(dispute.status)],
     ]),
+    findingsBlock(found.findings),
     found.messages ? messagesBlock(found.messages) : null,
     found.evidence ? evidenceBlock(found.evidence) : null,
     found.evidence && uploads.length ? section("Submitted by the merchant from the console", uploadsTable(uploads)) : null,

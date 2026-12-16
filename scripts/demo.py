@@ -52,11 +52,20 @@ ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / ".cache" / "demo"
 CONTAINERS = ("postgres", "redpanda", "qdrant", "prometheus", "grafana")
 API, PROMETHEUS, GRAFANA = "http://127.0.0.1:8000", "http://127.0.0.1:9090", "http://127.0.0.1:3000"
-# The two processes: name, the port its own numbers are served on, and the command.
-# 2つのプロセス: 名前、自分の数字を出すポート、コマンド。
+# The processes: name, the port its own numbers are served on, and the command. The intake reads
+# what merchants and analysts upload; the dispute agent answers the fraud side over A2A (ADR 0039).
+# プロセス: 名前、自分の数字を出すポート、コマンド。intake は、加盟店とアナリストが上げたものを読む。
+# dispute のエージェントは、不正の側に A2A で答える（ADR 0039）。
 PROCESSES = (
     ("api", 9101, ("uv", "run", "uvicorn", "riskcopilot.api.main:app", "--port", "8000")),
     ("worker", 9102, ("uv", "run", "python", "-m", "riskcopilot.worker")),
+    ("intake", 9103, ("uv", "run", "python", "-m", "riskcopilot.ingestion.intake", "--watch", "2")),
+    (
+        "dispute-agent",
+        9104,
+        ("uv", "run", "uvicorn", "riskcopilot.agents.dispute_agent:create_app", "--factory")
+        + ("--port", "8010"),
+    ),
 )
 ADDRESSES = (
     ("Console", f"{API}/", "log in as u-analyst-1 with DEMO_USER_PASSWORD from .env"),
@@ -247,7 +256,7 @@ def up() -> int:
     print("\nOpen:")
     for name, address, how in ADDRESSES:
         print(f"  {name:<11} {address:<32} {how}")
-    print("\nStop the two processes with `make demo-down`; the containers with `make down`.")
+    print("\nStop the processes with `make demo-down`; the containers with `make down`.")
     return outcome
 
 

@@ -27,7 +27,9 @@ def make_env(tmp_path, monkeypatch):
         "APP_DB_PASSWORD=generated-by-make-setup\n"
         "TOKEN_HMAC_KEY=generated-by-make-setup\nVAULT_ENC_KEY=generated-by-make-setup\n"
         "DEMO_USER_PASSWORD=generated-by-make-setup\n"
-        "METRICS_DB_PASSWORD=generated-by-make-setup\nGRAFANA_ADMIN_PASSWORD=generated-by-make-setup\n",
+        "METRICS_DB_PASSWORD=generated-by-make-setup\nGRAFANA_ADMIN_PASSWORD=generated-by-make-setup\n"
+        "A2A_TOKEN=generated-by-make-setup\nA2A_SIGNING_KEY=generated-by-make-setup\n"
+        "A2A_CARD_PUBLIC_KEY=generated-by-make-setup\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(module, "EXAMPLE", example)
@@ -58,6 +60,7 @@ def test_new_env_file_gets_generated_secrets_and_none_is_printed(make_env, capsy
     assert len(values["TOKEN_HMAC_KEY"].encode()) >= 32
     assert len(base64.urlsafe_b64decode(values["VAULT_ENC_KEY"])) == 32
     assert all(values[name] not in printed for name in make_env.GENERATORS)
+    assert values["A2A_CARD_PUBLIC_KEY"] == make_env.public_key_of(values["A2A_SIGNING_KEY"])
     assert make_env.TARGET.stat().st_mode & 0o077 == 0
 
 

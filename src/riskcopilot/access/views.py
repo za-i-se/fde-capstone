@@ -231,6 +231,12 @@ def get_case(connection: psycopg.Connection, access: Access, user_id: str, case_
     case["notes"] = (
         notes.read_notes(connection, access, user_id, case_id) if actor.may(READ_RESTRICTED_NOTES) else None
     )
+    case["a2a"] = _rows(
+        connection,
+        "SELECT task_id::text, status, attempts, last_error, result, created_at, sent_at FROM a2a_outbox "
+        "WHERE case_id = %s ORDER BY created_at",
+        (case_id,),
+    )
     case["files"] = (
         case_files.files_of(connection, access, user_id, case_id)
         if actor.may(READ_RESTRICTED_NOTES)
@@ -507,10 +513,13 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
         "WHERE kind = 'complaint' AND doc_id = ANY(%s) ORDER BY received_at, doc_id",
         (pack.complaints,),
     )
+    from riskcopilot.agents.findings import findings_of
+
     return {
         "dispute": scoped.get_dispute(connection, access, user_id, dispute_id),
         "evidence": evidence,
         "messages": messages,
+        "findings": findings_of(connection, dispute_id),
         "draft": drafts[0] if drafts else None,
         "representment": submitted[0] if submitted else None,
         "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),

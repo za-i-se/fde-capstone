@@ -41,7 +41,37 @@ GENERATORS = {
     "DEMO_USER_PASSWORD": lambda: secrets.token_urlsafe(18),
     "METRICS_DB_PASSWORD": lambda: secrets.token_urlsafe(24),
     "GRAFANA_ADMIN_PASSWORD": lambda: secrets.token_urlsafe(18),
+    "A2A_TOKEN": lambda: secrets.token_urlsafe(32),
+    "A2A_SIGNING_KEY": lambda: base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
 }
+# Values made from another one: the public key that goes with the dispute agent's signing key.
+# ほかの値から作る値: dispute のエージェントの署名の鍵と組になる、公開鍵。
+DERIVED = {"A2A_CARD_PUBLIC_KEY": ("A2A_SIGNING_KEY", lambda private: public_key_of(private))}
+
+
+def public_key_of(private: str) -> str:
+    """The Ed25519 public key of a private key, both in URL-safe base64.
+
+    秘密鍵（URL-safe base64）から、Ed25519 の公開鍵（URL-safe base64）を作る。
+    """
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    key = Ed25519PrivateKey.from_private_bytes(base64.urlsafe_b64decode(private))
+    return base64.urlsafe_b64encode(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
+
+
+def with_derived(values: dict[str, str], present: dict[str, str]) -> dict[str, str]:
+    """The derived values that are missing, made from the generated or present values they come from.
+
+    足りない、ほかの値から作る値。作り元は、生成した値か、すでにある値。
+    """
+    known = present | values
+    return {
+        name: make(known[source])
+        for name, (source, make) in DERIVED.items()
+        if name not in present and source in known
+    }
 
 
 def main() -> int:
@@ -54,8 +84,12 @@ def main() -> int:
     生成したシークレットの名前は表示するが、値は決して表示しない。
     """
     if TARGET.exists():
-        present = {line.split("=", 1)[0] for line in TARGET.read_text(encoding="utf-8").splitlines()}
-        missing = [name for name in GENERATORS if name not in present]
+        present = dict(
+            line.split("=", 1) for line in TARGET.read_text(encoding="utf-8").splitlines() if "=" in line
+        )
+        made = {name: GENERATORS[name]() for name in GENERATORS if name not in present}
+        made |= with_derived(made, present)
+        missing = list(made)
         if not missing:
             print(".env already exists and is complete; left unchanged")
             return 0
@@ -65,14 +99,16 @@ def main() -> int:
         with open(TARGET, "a", encoding="utf-8") as f:
             if existing and not existing.endswith("\n"):
                 f.write("\n")
-            f.writelines(f"{name}={GENERATORS[name]()}\n" for name in missing)
+            f.writelines(f"{name}={made[name]}\n" for name in missing)
         print(f"Added to .env: {', '.join(missing)} (existing values left unchanged)")
         return 0
+    made = {name: make() for name, make in GENERATORS.items()}
+    made |= with_derived(made, {})
     lines = []
     for line in EXAMPLE.read_text(encoding="utf-8").splitlines():
         name, _, value = line.partition("=")
-        if name in GENERATORS and value == PLACEHOLDER:
-            line = f"{name}={GENERATORS[name]()}"
+        if name in made and value == PLACEHOLDER:
+            line = f"{name}={made[name]}"
         lines.append(line)
     TARGET.write_text("\n".join(lines) + "\n", encoding="utf-8")
     TARGET.chmod(0o600)

@@ -328,6 +328,32 @@ function files(found, me, reload) {
 }
 
 /**
+ * What was sent to the dispute agent when the case was closed as fraud (A2A, ADR 0039): whether it
+ * arrived, and how many disputes it told. Null when nothing was sent.
+ *
+ * ケースを不正として閉じたときに、dispute のエージェントへ送ったもの（A2A、ADR 0039）: 届いたかどうかと、
+ * いくつの dispute に伝えたか。何も送っていなければ null。
+ */
+function a2aBlock(found) {
+  if (!found.a2a || !found.a2a.length) return null;
+  const LOOK = { completed: "badge ok", pending: "badge warn", failed: "badge bad" };
+  return section(
+    "Sent to the dispute agent",
+    found.a2a.map((task) => {
+      const told = task.result && task.result.disputes ? task.result.disputes.length : 0;
+      return h(
+        "p",
+        null,
+        h("span", { class: LOOK[task.status] || "badge" }, words(task.status)),
+        " ",
+        task.status === "completed" ? `${told} ${told === 1 ? "dispute" : "disputes"} told` : task.last_error || "",
+        h("span", { class: "hint" }, ` · ${when(task.created_at)} · ${task.attempts} attempt(s)`),
+      );
+    }),
+  );
+}
+
+/**
  * One case in full. / ケース1件の全体。
  */
 async function detail(main, me, caseId, note = "") {
@@ -416,6 +442,7 @@ async function detail(main, me, caseId, note = "") {
       { class: "columns" },
       notes(found, me, reload),
       files(found, me, reload),
+      a2aBlock(found),
       section(
         "Actions on this case",
         found.events.length

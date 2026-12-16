@@ -85,7 +85,8 @@ def close_case(
     """Close a case with what was found: `fraud` or `false_alarm`. Only its assignee can.
 
     The database decides and writes (function `close_case`, migration 0018): the case and its
-    alerts are closed and an audit row is written, in one transaction. A refusal changes
+    alerts are closed and an audit row is written, in one transaction. Closed as fraud, the message
+    to the dispute agent is written to the outbox in the same transaction. A refusal changes
     nothing and is recorded as a refusal. `now` is the application's clock, the one the
     case's other times are on. Raises `LookupError` for an unknown case, `ValueError` for an
     unknown outcome, `AccessDenied` with a sentence for the person otherwise.
@@ -93,7 +94,8 @@ def close_case(
     ケースを、確かめた結果を付けて閉じる: `fraud` か `false_alarm`。閉じられるのは、担当者だけ。
 
     判断と書き込みは、データベースが行う（関数 `close_case`、migration 0018）: ケースとそのアラートを
-    閉じ、監査ログに1行書く。1つのトランザクションで行う。断ったときは、何も変えず、断ったことを
+    閉じ、監査ログに1行書く。1つのトランザクションで行う。不正として閉じたときは、dispute のエージェントへの
+    メッセージも、同じトランザクションで outbox に書く。断ったときは、何も変えず、断ったことを
     記録する。`now` は、アプリの時計。ケースのほかの時刻と同じ時計。知らないケースには `LookupError`、
     知らない outcome には `ValueError`、それ以外で断るときは、本人に見せてよい文を持った `AccessDenied`。
     """
@@ -108,6 +110,14 @@ def close_case(
         raise LookupError(f"no case {case_id}")
     if not closed:
         access.deny(connection, user_id, "case_closed", resource, why, outcome=outcome)
+    if outcome == "fraud":
+        # The dispute side is told in the same transaction: a case closed as fraud and its message
+        # to the dispute agent exist together or not at all (ADR 0039).
+        # dispute の側には、同じトランザクションで伝える: 不正として閉じたケースと、dispute のエージェントへの
+        # メッセージは、両方あるか、どちらもないか（ADR 0039）。
+        from riskcopilot.agents.outbox import enqueue
+
+        enqueue(connection, case_id, user_id, now)
 
 
 def add_note(

@@ -60,6 +60,7 @@ POLICY_PASSAGES = 4
 COMPLAINTS = 2
 COMPLAINT_CHARS = 1500
 
+NOT_CONTESTED = "not_contested"
 DRAFTED = "drafted"
 DEGRADED = "degraded"
 INSUFFICIENT = "insufficient_evidence"
@@ -104,9 +105,10 @@ class Claims(BaseModel):
 class DraftResult:
     """The outcome of one attempt to draft a representment.
 
-    `status` is "drafted", "degraded", "insufficient_evidence" or "not_found". `claims` are the
-    claims in the letter; `dropped` are those the check refused, with the reason. `message` is a
-    sentence for the analyst: what is missing, or why the draft is a degraded one.
+    `status` is "drafted", "degraded", "insufficient_evidence", "not_contested" or
+    "not_found". `claims` are the claims in the letter; `dropped` are those the check refused,
+    with the reason. `message` is a sentence for the analyst: what is missing, why the draft is a
+    degraded one, or why the dispute is not contested.
 
     反論を下書きしようとした、1回の結果。
 
@@ -310,6 +312,23 @@ def draft_representment(
     if not pack.found:
         return DraftResult(
             dispute_id, NOT_FOUND, message=f"No dispute with the ID {dispute_id} is on record."
+        )
+    confirmed = connection.execute(
+        "SELECT case_id FROM dispute_findings WHERE dispute_id = %s AND advice = 'do_not_contest' "
+        "ORDER BY recorded_at LIMIT 1",
+        (dispute_id,),
+    ).fetchone()
+    if confirmed:
+        # Our own analysts found this payment to be fraud (ADR 0039). Contesting a fraud chargeback
+        # would argue the opposite on the merchant's behalf, so no letter is drafted.
+        # 自分たちのアナリストが、この支払いを不正と認めた（ADR 0039）。不正の chargeback に反論すれば、
+        # 加盟店の代わりに、その逆を主張することになる。だから、反論文は下書きしない。
+        return DraftResult(
+            dispute_id,
+            NOT_CONTESTED,
+            message=f"Not contested: case {confirmed[0]} confirmed this payment as fraud. A representment "
+            "would argue that the cardholder made it. Accept the chargeback, or take it up with the "
+            "fraud team.",
         )
     if not pack.sufficient:
         missing = ", ".join(_words(name) for name in pack.missing) or "the list of required evidence"

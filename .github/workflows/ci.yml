@@ -308,9 +308,16 @@ jobs:
           if ! az containerapp job show --resource-group "$GROUP" --name seed --output none 2>/dev/null; then
             echo "the seed job does not exist yet: skipped"; exit 0
           fi
+          # A start with another image and command builds a new container: the job's settings are passed
+          # again, as references to its secrets (never values), or the migration has no password.
+          # 別の image とコマンドで始めると、新しいコンテナになる: job の設定を、シークレットへの参照（値ではない）
+          # として渡し直す。そうしないと、migration にパスワードがない。
+          mapfile -t settings < <(az containerapp job show --resource-group "$GROUP" --name seed \
+            --query "properties.template.containers[0].env" --output json \
+            | jq -r '.[] | if .secretRef then "\(.name)=secretref:\(.secretRef)" else "\(.name)=\(.value)" end')
           execution=$(az containerapp job start --resource-group "$GROUP" --name seed --container-name seed \
             --image "$REGISTRY.azurecr.io/riskcopilot-seed:$GITHUB_SHA" \
-            --command riskcopilot-migrate --query name --output tsv)
+            --command riskcopilot-migrate --env-vars "${settings[@]}" --query name --output tsv)
           for _ in $(seq 1 60); do
             status=$(az containerapp job execution show --resource-group "$GROUP" --name seed \
               --job-execution-name "$execution" --query properties.status --output tsv)
@@ -324,7 +331,7 @@ jobs:
           echo "the migration did not finish within ten minutes"; exit 1
       - name: Start the release in the container apps that exist
         run: |
-          for app in api worker intake; do
+          for app in api worker intake dispute-agent; do
             if az containerapp show --resource-group "$GROUP" --name "$app" --output none 2>/dev/null; then
               az containerapp update --resource-group "$GROUP" --name "$app" \
                 --image "$REGISTRY.azurecr.io/riskcopilot:$GITHUB_SHA" --output none

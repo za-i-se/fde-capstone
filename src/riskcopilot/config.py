@@ -122,6 +122,20 @@ class Settings(BaseSettings):
     # 平文のファイルが置かれる。リポジトリには含めない。
     upload_inbox_dir: Path = Path("data/uploads/inbox")
 
+    # Agent to agent (A2A, ADR 0039). When a case is closed as fraud, the fraud side asks the dispute
+    # agent, a service of its own, to bring the related disputes up to date. The address of that
+    # agent (None: nothing is sent; the requests wait in the outbox), the token both sides share,
+    # the dispute agent's private key that signs its Agent Card, and the public key the fraud side
+    # checks the card with. Each side needs only its own: the fraud side never holds the private key.
+    # エージェント同士（A2A、ADR 0039）。ケースが不正として閉じられたら、不正の側が、別のサービスである
+    # dispute のエージェントに、関係する dispute を最新にするよう頼む。そのエージェントの住所（None: 何も
+    # 送らない。依頼は outbox で待つ）、両側が共有する token、dispute のエージェントが Agent Card に署名する
+    # 秘密鍵、不正の側がカードを確かめる公開鍵。どちらの側も、自分の分だけを持つ: 不正の側は秘密鍵を持たない。
+    dispute_agent_url: str | None = None
+    a2a_token: SecretStr | None = None
+    a2a_signing_key: SecretStr | None = None
+    a2a_card_public_key: str | None = None
+
     # Tracing (see `riskcopilot.tracing`). Where spans are sent, as an OTLP/HTTP address such as
     # http://127.0.0.1:6006/v1/traces; unset: no tracing. And the share of transactions that are
     # traced from ingestion on (every transaction that raises an alert is traced in any case).

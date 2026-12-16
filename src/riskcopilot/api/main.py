@@ -21,6 +21,7 @@ HTTP API の入口。起動方法: uvicorn riskcopilot.api.main:app
 """
 
 import logging
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -68,6 +69,36 @@ def _error(status: int, message: str, **more) -> JSONResponse:
     return JSONResponse({"error": message, **more}, status_code=status)
 
 
+SEND_EVERY_SECONDS = 5.0
+_stop_sending = threading.Event()
+
+
+def start_sender(services: Services) -> threading.Thread:
+    """Send what waits in the A2A outbox every few seconds, in a thread of its own, until the app stops.
+
+    A failure of one round is logged by its kind only, and the next round tries again.
+
+    A2A の outbox で待っているものを、数秒ごとに、専用のスレッドで送る。アプリが止まるまで続ける。
+    1回の送りの失敗は、種類だけをログに出し、次の回にもう一度試す。
+    """
+    from riskcopilot.agents.outbox import deliver
+
+    def loop() -> None:
+        """One round after another. / 1回ずつ、繰り返す。"""
+        while not _stop_sending.wait(SEND_EVERY_SECONDS):
+            try:
+                with services.pool.connection() as connection:
+                    sent = deliver(connection, services.settings)
+                if sent["completed"] or sent["failed"]:
+                    logger.info("a2a outbox: %s", sent)
+            except Exception as error:  # noqa: BLE001 - the next round tries again
+                logger.warning("a2a outbox round failed (%s)", type(error).__name__)
+
+    thread = threading.Thread(target=loop, name="a2a-outbox", daemon=True)
+    thread.start()
+    return thread
+
+
 def create_app(services: Services | None = None) -> FastAPI:
     """Build the FastAPI application and register its routes.
 
@@ -87,6 +118,7 @@ def create_app(services: Services | None = None) -> FastAPI:
         アプリが止まるときに、接続のプールを閉じる。
         """
         yield
+        _stop_sending.set()
         if isinstance(app.state.services, Services):
             app.state.services.close()
 
@@ -111,6 +143,10 @@ def create_app(services: Services | None = None) -> FastAPI:
         settings = app.state.services.settings
         if metrics.serve(settings.metrics_port, settings.metrics_host):
             metrics.running("api", commit=(app.state.release or {}).get("commit", ""))
+        # And so does the sender of the outbox to the dispute agent (ADR 0039).
+        # dispute のエージェントへの outbox の送る係も同じ（ADR 0039）。
+        if settings.dispute_agent_url:
+            start_sender(app.state.services)
     app.include_router(router)
 
     @app.middleware("http")
