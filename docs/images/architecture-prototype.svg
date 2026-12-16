@@ -86,5 +86,5 @@
 <text x="40" y="690" class="sub" text-anchor="start">Solid arrows: data. Dashed: files handed over, index kept in step, spans and metrics sent.</text>
 <text x="40" y="712" class="sub" text-anchor="start">Two database roles: the owner (ingestion, intake, migrations) and the application (worker, API, dispute agent).</text>
 <text x="40" y="734" class="sub" text-anchor="start">Orange: the only places that see clear sensitive values. Green: stores. Blue: our processes.</text>
-<text x="40" y="756" class="sub" text-anchor="start">Also on Azure (staging), deployed by the pipeline: the API with the console, the intake, the dispute agent, PostgreSQL, Qdrant.</text>
+<text x="40" y="756" class="sub" text-anchor="start">Also on Azure (staging), deployed by the pipeline: every part above except tracing. Grafana is behind a login.</text>
 </svg>

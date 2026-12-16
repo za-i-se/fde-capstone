@@ -17,7 +17,7 @@ Four rules shape everything else:
 
 ![The prototype as built](images/architecture-prototype.svg)
 
-One codebase, a handful of processes, three stores, all on one machine under Docker Compose ([ADR 0006](adr/0006-docker-compose-local-stack.md)). The API with the console, the intake, the dispute agent and the two stores also run as a staging environment on Azure, where the pipeline deploys every release that passed its gates ([ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)); the scoring worker with the event stream, and the dashboards, run on the one machine only.
+One codebase, a handful of processes, three stores, all on one machine under Docker Compose ([ADR 0006](adr/0006-docker-compose-local-stack.md)). The same parts also run as a staging environment on Azure, where the pipeline deploys every release that passed its gates ([ADR 0036](adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)): the API with the console, the intake, the event stream, the scoring worker, the dispute agent, the two stores, and the dashboards behind a login ([ADR 0043](adr/0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.md)).
 
 | Part | What it does | Code | Decision |
 |---|---|---|---|

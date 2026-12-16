@@ -7,7 +7,7 @@
 
 The sources of the brief (transactions, chargeback files of two networks, device logs, complaints, policies) could be taken in only from a folder, by a command or by the intake watching a file share. That is how a bank's file transfer arrives, but in a demonstration, and for a team without a shell on the servers, a file must be handed over where the work is done: in the console. The same file must still meet the inspection of ADR 0037: a file with a card number in the wrong place, active content or a program is refused whole, a bad row is stopped.
 
-On staging there is no event stream and no worker (ADR 0036): transactions published to a stream would never be scored.
+On staging there was no event stream and no worker (ADR 0036): transactions published to a stream would never have been scored. Since 2026-12-16 staging has both, and there the intake publishes to the stream ([ADR 0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.md)); scoring in the intake stays the default everywhere else.
 
 ## Options considered
 

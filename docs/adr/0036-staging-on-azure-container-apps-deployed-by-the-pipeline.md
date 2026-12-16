@@ -54,9 +54,9 @@ Until now staging's database got new migrations only when the seed job ran, so a
 
 ## Trade-offs
 
-- **Staging holds the console and its stores, not the stream.** The scoring worker, the event stream and the dashboards run on one machine; the seed job scores the dataset in memory with the same worker code.
+- **Staging held the console and its stores, not the stream.** Changed on 2026-12-16: the event stream, the scoring worker and the dashboards run in staging too ([ADR 0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.md)). The seed job still scores the dataset in memory with the same worker code.
 - **A restart brings the stores back to the last backup, not to the last second.** The backup is taken by hand (`ops/azure/backup.py <suffix> run`); what was written after it is lost with the container. A managed database is the answer where the subscription allows one.
-- **Evidence uploaded in staging is stored and not yet read.** The process that reads uploads (`make intake`) runs on a laptop only, like the scoring worker.
+- **Evidence uploaded in staging was stored and not read.** Changed: the intake runs in staging ([intake.py](../../ops/azure/intake.py)), and so does the scoring worker (ADR 0043).
 - **The 20 scanned evidence files of the first seeding are registered as unreadable** (20 chunks fewer than on the laptop), because the images had no text recognition then. Both images carry Tesseract now; the next seeding reads them.
 - **The seed job takes about an hour on the full dataset**, most of it protecting free text and embedding 28,000 chunks on two processor cores.
 - **One demo password for all demo users**, handed out by the owner.

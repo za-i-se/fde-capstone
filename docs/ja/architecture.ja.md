@@ -21,7 +21,7 @@
 
 図の読み方: 実線はデータの流れ、破線は「ファイルの受け渡し」「索引の同期」「trace と metrics の送信」です。オレンジは、平文の機密の値に触れる唯一の場所。緑はデータの置き場所、青は私たちのプロセスです。
 
-1 つのコードベース、数個のプロセス、3 つのデータの置き場所。すべて 1 台の機械の Docker Compose の上で動きます（[ADR 0006](../adr/0006-docker-compose-local-stack.md)）。このうち、console つきの API、intake、dispute の agent、2 つのデータの置き場所は、Azure の staging 環境でも動きます。pipeline が、gate を通った release をそこに配備します（[ADR 0036](../adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)）。scoring worker と event stream、dashboard は、1 台の機械の上だけです。
+1 つのコードベース、数個のプロセス、3 つのデータの置き場所。すべて 1 台の機械の Docker Compose の上で動きます（[ADR 0006](../adr/0006-docker-compose-local-stack.md)）。同じ部品が、Azure の staging 環境でも動きます。pipeline が、gate を通った release をそこに配備します（[ADR 0036](../adr/0036-staging-on-azure-container-apps-deployed-by-the-pipeline.md)）: console つきの API、intake、event stream、scoring worker、dispute の agent、2 つのデータの置き場所、そしてログインの要る dashboard（[ADR 0043](../adr/0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.md)）。
 
 | 部品 | すること | コード | 決定 |
 |---|---|---|---|

@@ -86,5 +86,5 @@
 <text x="40" y="690" class="sub" text-anchor="start">実線: データ。破線: ファイルの受け渡し、索引の同期、span と metrics の送信。</text>
 <text x="40" y="712" class="sub" text-anchor="start">データベースの役割は 2 つ: owner（ingestion、intake、migration）と application（worker、API、dispute の agent）。</text>
 <text x="40" y="734" class="sub" text-anchor="start">オレンジ: 平文の機密の値に触れる唯一の場所。緑: データの置き場所。青: 私たちのプロセス。</text>
-<text x="40" y="756" class="sub" text-anchor="start">Azure（staging）にも、pipeline が配備: console つきの API、intake、dispute の agent、PostgreSQL、Qdrant。</text>
+<text x="40" y="756" class="sub" text-anchor="start">Azure（staging）にも、pipeline が配備: trace を除く、上のすべての部品。Grafana はログインが必要。</text>
 </svg>
