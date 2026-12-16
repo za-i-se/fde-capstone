@@ -29,6 +29,7 @@ from riskcopilot.api.schemas import (
     ChatIn,
     CloseIn,
     DecideIn,
+    LanguageIn,
     LoginIn,
     NoteIn,
     ProposeIn,
@@ -43,6 +44,9 @@ from riskcopilot.monitoring import overview as risk_numbers
 from riskcopilot.scoring.scorer import REASONS
 
 COOKIE = "rc_session"
+LANGUAGE_COOKIE = "rc_language"
+LANGUAGES = ("en", "ja")
+YEAR = 365 * 24 * 3600
 CONSOLE_HEADER = "riskcopilot-console"
 router = APIRouter(prefix="/api")
 
@@ -150,6 +154,41 @@ def logout(response: Response, connection: Db, rc_session: Annotated[str | None,
     connection.commit()
     response.delete_cookie(COOKIE, path="/")
     return {}
+
+
+@router.get("/language")
+def language(rc_language: Annotated[str | None, Cookie()] = None) -> dict:
+    """The language this browser chose for the console; English when none was chosen.
+
+    It is asked before login, so that the login form already speaks the language. It says
+    nothing about a person: the cookie holds one of two fixed words.
+
+    このブラウザがコンソールに選んだ言語。選んでいなければ、英語。
+    ログインの前に尋ねる。ログインのフォームから、その言語で出すため。人については何も言わない:
+    Cookie に入るのは、決まった2つの語のどちらかだけ。
+    """
+    return {"language": rc_language if rc_language in LANGUAGES else "en"}
+
+
+@router.post("/language", dependencies=[Changing])
+def choose_language(body: LanguageIn, response: Response, services: Shared) -> dict:
+    """Remember the language of the console in a cookie of this browser.
+
+    Only the words on screen change. The records, search and the checks stay as they are.
+
+    コンソールの言語を、このブラウザの Cookie に覚える。
+    変わるのは、画面の言葉だけ。記録も、検索も、検査も、そのまま。
+    """
+    response.set_cookie(
+        LANGUAGE_COOKIE,
+        body.language,
+        max_age=YEAR,
+        httponly=True,
+        samesite="strict",
+        secure=services.settings.app_env not in ("local", "ci"),
+        path="/",
+    )
+    return {"language": body.language}
 
 
 @router.get("/me")
@@ -530,7 +569,7 @@ def chat(body: ChatIn, user_id: User, connection: Db, services: Shared) -> dict:
     with tracing.span("copilot.answer", prompt__version=PROMPT_VERSION) as traced:
         reply = services.copilot.answer(
             connection, user_id, body.message, now=services.now(), conversation_id=body.conversation_id,
-            subject=body.subject,
+            subject=body.subject, language=body.language,
         )  # fmt: skip
         traced.set(
             copilot__status=reply.status, copilot__rounds=len(reply.tools),

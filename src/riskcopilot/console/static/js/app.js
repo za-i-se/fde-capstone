@@ -18,8 +18,9 @@ import * as audit from "./audit.js";
 import * as cases from "./cases.js";
 import * as chat from "./chat.js";
 import * as disputes from "./disputes.js";
-import { busy, fill, h, icon, message } from "./dom.js";
+import { busy, fill, h, icon, message, raw } from "./dom.js";
 import { count, words } from "./format.js";
+import { currentLanguage, LANGUAGES, setLanguage } from "./i18n.js";
 import { parseAddress } from "./listing.js";
 import * as overview from "./overview.js";
 import * as reference from "./reference.js";
@@ -50,6 +51,52 @@ const SCREENS = [
 const root = document.getElementById("app");
 let me = null;
 let drawing = 0;
+let languageAsked = false;
+
+/**
+ * Use a language for the page and say so to the browser (for screen readers and hyphenation).
+ *
+ * ページの言語を決め、ブラウザにも伝える（スクリーンリーダーと、行の折り返しのため）。
+ */
+function speak(code) {
+  document.documentElement.setAttribute("lang", setLanguage(code));
+}
+
+/**
+ * The switch between the languages of the console. Choosing one is remembered by the server in a
+ * cookie of this browser, and the page is drawn again. Only the console's own words change.
+ *
+ * コンソールの言語の切り替え。選ぶと、サーバーがこのブラウザの Cookie に覚え、ページを描き直す。
+ * 変わるのは、コンソール自身の言葉だけ。
+ */
+function languageSwitch() {
+  const status = h("span", { class: "inline-status" });
+  return h(
+    "div",
+    { class: "language", role: "group", "aria-label": "Language" },
+    Object.entries(LANGUAGES).map(([code, name]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: `small plain${code === currentLanguage() ? " on" : ""}`,
+          "aria-pressed": String(code === currentLanguage()),
+          lang: code,
+          onclick: async (event) => {
+            if (code === currentLanguage()) return;
+            const stored = await busy(event.currentTarget, status, () => post("/api/language", { language: code }));
+            if (!stored) return;
+            speak(stored.language);
+            if (me) start();
+            else showLogin();
+          },
+        },
+        raw(name),
+      ),
+    ),
+    status,
+  );
+}
 
 /**
  * The screens this person is offered. Example: a merchant user -> only the disputes.
@@ -97,6 +144,7 @@ function showLogin(note = "") {
       brand("h1"),
       h("p", { class: "tagline" }, "Evidence-backed Fraud Detection & Dispute Resolution"),
       h("p", { class: "hint" }, "Prototype with synthetic data."),
+      languageSwitch(),
       note ? message("hint", note) : null,
       h(
         "form",
@@ -204,6 +252,13 @@ async function logout(button, status) {
  * 誰がログインしているかをサーバーに尋ね、枠を描く。誰もログインしていなければ、ログインのフォームを出す。
  */
 async function start() {
+  if (!languageAsked) {
+    // Asked once, before anything is drawn, so that the login form already speaks the language.
+    // 何かを描く前に、1回だけ尋ねる。ログインのフォームから、その言語で出すため。
+    const chosen = await get("/api/language").catch(() => null);
+    speak(chosen ? chosen.language : "en");
+    languageAsked = true;
+  }
   try {
     me = await get("/api/me");
   } catch (error) {
@@ -245,6 +300,7 @@ async function start() {
           h("span", { class: "hint" }, `${me.roles.map(words).join(", ")}${me.merchant_id ? ` · ${me.merchant_id}` : ""}`),
           leave,
           status,
+          languageSwitch(),
           running
             ? h("span", { class: "env" }, h("span", { class: "dot" }), `${running.env}${/^[0-9a-f]{40}$/.test(running.release || "") ? ` · ${running.release.slice(0, 7)}` : ""}`)
             : null,

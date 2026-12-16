@@ -25,8 +25,9 @@
 
 import { newKey, post } from "./api.js";
 import { actionCard, sendProposal } from "./actions.js";
-import { busy, fill, h, icon, message } from "./dom.js";
+import { busy, fill, h, icon, message, raw } from "./dom.js";
 import { plain, words } from "./format.js";
+import { currentLanguage, t } from "./i18n.js";
 
 // The questions of the brief, as shortcuts for a demonstration.
 // 課題文の質問。デモのための近道。
@@ -151,7 +152,7 @@ function replyBlock(reply) {
     h(
       "li",
       null,
-      statement.text,
+      raw(statement.text),
       " ",
       [...new Set(statement.sources.map((source) => sourceName(source, reply.tools)))].map((name) => h("span", { class: "source" }, name)),
     ),
@@ -216,12 +217,13 @@ function build() {
     event.preventDefault();
     const question = input.value.trim();
     if (!question) return;
-    add(h("div", { class: "bubble asked" }, h("p", null, question)));
+    add(h("div", { class: "bubble asked" }, h("p", null, raw(question))));
     input.value = "";
     const body = {
       message: question,
       ...(conversationId ? { conversation_id: conversationId } : {}),
       ...(subject ? { subject } : {}),
+      language: currentLanguage(),
     };
     const reply = await busy(send, status, () => post("/api/chat", body));
     if (!reply || turn !== generation) return;
@@ -236,7 +238,7 @@ function build() {
     { class: "starters" },
     h("p", { class: "hint" }, fitting ? "Questions to start with" : "Examples"),
     offered.map(([name, text]) =>
-      h("button", { type: "button", class: fitting ? "starter" : "small", onclick: () => { input.value = text; input.focus(); } }, name),
+      h("button", { type: "button", class: fitting ? "starter" : "small", onclick: () => { input.value = t(text); input.focus(); } }, name),
     ),
   );
   log.append(starters);

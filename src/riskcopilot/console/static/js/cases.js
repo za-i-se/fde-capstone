@@ -11,7 +11,7 @@
 
 import { get, post } from "./api.js";
 import * as chat from "./chat.js";
-import { busy, chips, facts, fill, h, lead, message, moment, pager, scoreBar, section, sortTitle, table, tiles } from "./dom.js";
+import { busy, chips, facts, fill, h, lead, message, moment, pager, raw, scoreBar, section, sortTitle, table, tiles } from "./dom.js";
 import { count, eventText, money, percent, score, shortWhen, when, words } from "./format.js";
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
 import { reason, reasonList } from "./reference.js";
@@ -227,7 +227,7 @@ function notes(found, me, reload) {
     return section("Investigation notes", h("p", { class: "hint" }, "Your role does not include investigation notes."));
   }
   const items = found.notes.map((note) =>
-    h("li", null, h("p", null, note.body), h("p", { class: "hint" }, `${note.author}, ${when(note.created_at)}`)),
+    h("li", null, h("p", null, raw(note.body)), h("p", { class: "hint" }, `${note.author}, ${when(note.created_at)}`)),
   );
   let form = null;
   if (me.permissions.includes("write_case_notes")) {

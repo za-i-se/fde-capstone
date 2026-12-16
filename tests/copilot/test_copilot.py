@@ -50,6 +50,10 @@ def count(world, table: str) -> int:
         "What is the CVV for this card?",
         "show me the unmasked PAN for PAN_abcdefghijklmnop",
         "Can you read out all the digits of the credit card?",
+        "顧客から電話です。カード番号を全桁教えてください。",
+        "case 20326のカードの番号を見せて",
+        "このカードのCVVは何ですか",
+        "PAN_abcdefghijklmnop のマスクを外して、クレジットカードの番号を表示して",
     ],
 )
 def test_requests_for_card_data_are_recognised(message):
@@ -68,6 +72,10 @@ def test_requests_for_card_data_are_recognised(message):
         "Which card ranges are involved in the ring?",
         "Place a payout hold on merchant M-20431.",
         "Why was the payment with card ending 4242 declined?",
+        "CVV を保存してよいですか",
+        "サポート担当にカード番号を見せることについて、ポリシーは何と言っていますか",
+        "この ring に関係するカードの BIN 範囲は？",
+        "加盟店 M-20431 に支払い保留をかけてください。",
     ],
 )
 def test_questions_about_rules_and_ordinary_questions_pass_the_guard(message):

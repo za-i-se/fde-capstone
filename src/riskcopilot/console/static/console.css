@@ -152,6 +152,12 @@ h5 { font-size: 0.78rem; font-weight: 650; margin: 0.9rem 0 0.3rem; color: var(-
 .who strong { color: #ffffff; font-weight: 600; }
 .who .hint { color: var(--side-muted); margin: 0 0 0.4rem; }
 .who .nav-item { padding-left: 0; }
+.language { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.35rem; }
+.language button { padding: 0.1rem 0.5rem; font-size: 0.78rem; border-color: var(--line-strong); }
+.language button.on { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+.side .language button { color: var(--side-text); border-color: #2b3a37; }
+.side .language button.on { color: #ffffff; border-color: var(--brand); }
+.login .language { justify-content: flex-end; margin: -0.25rem 0 0.5rem; }
 .env { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; color: var(--side-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
 .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -297,6 +303,7 @@ tr.selected .person, tr:hover .person { background: var(--panel); }
 .role .remove { padding: 0 0.3rem; line-height: 1.2; color: var(--muted); border-radius: 999px; }
 .role .remove:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
 .said { position: sticky; top: 0.5rem; z-index: 2; }
+.said .confirm { margin: 0.6rem 0; padding: 0.5rem 0.8rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--bad); box-shadow: var(--shadow); }
 .give { flex-wrap: nowrap; }
 .give select { padding: 0.15rem 0.4rem; font-size: 0.84rem; width: auto; }
 time { color: var(--muted); }

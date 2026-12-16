@@ -24,6 +24,7 @@ ActionType = Literal[
 Role = Literal[
     "support_agent", "analyst", "approver_l1", "approver_l2", "merchant_user", "administrator", "compliance"
 ]
+Language = Literal["en", "ja"]
 
 
 class Strict(BaseModel):
@@ -87,6 +88,7 @@ class ChatIn(Strict):
     message: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
     conversation_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f-]{36}$")] | None = None
     subject: Annotated[str, StringConstraints(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]*$")] = ""
+    language: Language = "en"
 
 
 class UnmaskIn(Strict):
@@ -101,3 +103,9 @@ class RoleIn(Strict):
     """The role an administrator gives to a person or takes away. / 管理者が、人に付ける・外す役割。"""
 
     role: Role
+
+
+class LanguageIn(Strict):
+    """The language a person chose for the console. / 利用者が選んだ、コンソールの言語。"""
+
+    language: Language

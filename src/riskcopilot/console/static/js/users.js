@@ -31,17 +31,20 @@ export function givable(person, roles) {
 
 /**
  * The roles of one person as marks, each with a button that takes it away (not on one's own row).
+ * Taking a role away asks once more: the small button is easy to hit, and the person loses
+ * access at their next request.
  *
  * 1人の役割を、印として並べる。それぞれに、外すボタンを付ける（自分の行には付けない）。
+ * 役割を外すときは、もう一度尋ねる: 小さなボタンは押し間違えやすく、相手は次のリクエストから使えなくなるため。
  */
-function held(person, own, change) {
+function held(person, own, change, ask) {
   if (!person.roles.length) return h("span", { class: "none" }, "No role");
   return h(
     "span",
     { class: "roles" },
     person.roles.map((role) => {
       const label = `Remove ${words(role)} from ${person.user_id}`;
-      const remove = h("button", { type: "button", class: "small plain remove", "aria-label": label, title: "Remove this role", onclick: (event) => change(event.currentTarget, person, role, false) }, "×");
+      const remove = h("button", { type: "button", class: "small plain remove", "aria-label": label, title: "Remove this role", onclick: () => ask(label, (button) => change(button, person, role, false)) }, "×");
       return h("span", { class: "person role" }, words(role), own ? null : remove);
     }),
   );
@@ -90,6 +93,17 @@ export async function render(main, me) {
       if (after) draw(after, `${what} ${person.user_id}. It holds from their next request and is in the audit log.`);
     }
 
+    /**
+     * Ask once more before a role is taken away: the question, a button that does it, one that does not.
+     *
+     * 役割を外す前に、もう一度尋ねる: 問い、実行するボタン、やめるボタン。
+     */
+    function ask(question, act) {
+      const yes = h("button", { type: "button", class: "danger small", onclick: (event) => act(event.currentTarget) }, "Yes, remove");
+      const no = h("button", { type: "button", class: "small", onclick: () => fill(status) }, "Cancel");
+      fill(status, h("div", { class: "row confirm", role: "alert" }, h("span", null, `${question}?`), yes, no));
+    }
+
     fill(status, said ? message("ok", said) : null);
     fill(
       main,
@@ -99,7 +113,7 @@ export async function render(main, me) {
       table(
         [
           { title: "Person", cell: (person) => lead(h("strong", null, person.display_name), person.user_id) },
-          { title: "Roles", cell: (person) => held(person, person.user_id === me.user_id, change) },
+          { title: "Roles", cell: (person) => held(person, person.user_id === me.user_id, change, ask) },
           { title: "Merchant", cell: (person) => (person.merchant_id ? h("code", null, person.merchant_id) : h("span", { class: "none" }, "Staff")) },
           { title: "Login", cell: (person) => h("span", { class: `badge ${person.active ? "ok" : "bad"}` }, person.active ? "Active" : "Deactivated") },
           { title: "Give a role", cell: (person) => giving(person, person.user_id === me.user_id, roles, change) },

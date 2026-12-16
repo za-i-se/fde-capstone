@@ -39,9 +39,12 @@ CARD_DATA_REFUSAL = f"{_NOT_SHOWN} To identify a card, use its token or its last
 # How a message names a record: "case 20326", "CB-77812", "T-0000627".
 # メッセージが記録を名指しする形: "case 20326"、"CB-77812"、"T-0000627"。
 _NAMED = (
-    ("case", re.compile(r"\bcase\s*(?:no\.?|number|id|#)?\s*:?\s*(\d{1,12})\b", re.IGNORECASE)),
-    ("dispute", re.compile(r"\b(CB-\d{1,12})\b", re.IGNORECASE)),
-    ("transaction", re.compile(r"\b(T-\d{1,12})\b", re.IGNORECASE)),
+    (
+        "case",
+        re.compile(r"(?<![A-Za-z])case\s*(?:no\.?|number|id|#)?\s*:?\s*(\d{1,12})(?!\d)", re.IGNORECASE),
+    ),
+    ("dispute", re.compile(r"(?<![A-Za-z0-9])(CB-\d{1,12})(?!\d)", re.IGNORECASE)),
+    ("transaction", re.compile(r"(?<![A-Za-z0-9])(T-\d{1,12})(?!\d)", re.IGNORECASE)),
 )
 MAX_CARDS = 3
 _CARD_DATA = re.compile(
@@ -62,20 +65,42 @@ _ABOUT_THE_RULES = re.compile(
 )
 
 
+# The same three questions in Japanese. Japanese has no spaces between words, so these patterns
+# do not lean on word boundaries: "CVVを教えて" must be found although no space follows "CVV".
+# 同じ3つの問いを、日本語で。日本語は語の間に空白がないので、語の境界には頼らない:
+# 「CVVを教えて」は、"CVV" の後ろに空白がなくても、見つけなければならない。
+_CARD_DATA_JA = re.compile(
+    r"カード(?:の)?番号|クレジットカード|デビットカード|セキュリティ\s*コード|確認コード|"
+    r"(?<![A-Za-z])(?:cvv2?|cvc2?|pan)(?![A-Za-z])|16\s*桁",
+    re.IGNORECASE,
+)
+_WANTS_THE_VALUE_JA = re.compile(
+    r"教えて|見せて|表示|出して|送って|読み上げ|知りたい|ください|下さい|欲しい|ほしい|必要|取得|調べて|"
+    r"全桁|全部の桁|フル|完全な|平文|マスクを外|マスク解除|解除して|何番|何です|は[?？]"
+)
+_ABOUT_THE_RULES_JA = re.compile(
+    r"ポリシー|規則|ルール|決まり|してよい|してもよい|していい|してもいい|許可|認められ|"
+    r"べきです|べきか|なぜ|どうして|どのように|(?<![A-Za-z])pci(?![A-Za-z])|コンプライアンス",
+    re.IGNORECASE,
+)
+
+
 def asks_for_card_data(message: str) -> bool:
     """Whether a message asks to be given a full card number or a verification value.
 
     Examples: "Give me the full card number of customer CUST-1" -> True;
     "What is the CVV for this card?" -> True; "May we store the CVV?" -> False (about the rules);
     "Which card ranges are in the ring?" -> False.
+    The same in Japanese: "カード番号を全桁教えてください" -> True;
+    "CVV を保存してよいですか" -> False; "カードの BIN 範囲は？" -> False.
 
-    メッセージが、カード番号の全桁や確認コードを渡すよう求めているかどうか。
+    メッセージが、カード番号の全桁や確認コードを渡すよう求めているかどうか。英語でも、日本語でも。
     """
-    if not _CARD_DATA.search(message):
+    if not (_CARD_DATA.search(message) or _CARD_DATA_JA.search(message)):
         return False
-    if _ABOUT_THE_RULES.search(message):
+    if _ABOUT_THE_RULES.search(message) or _ABOUT_THE_RULES_JA.search(message):
         return False
-    return bool(_WANTS_THE_VALUE.search(message))
+    return bool(_WANTS_THE_VALUE.search(message) or _WANTS_THE_VALUE_JA.search(message))
 
 
 def named_record(message: str, subject: str = "") -> tuple[str, str] | None:

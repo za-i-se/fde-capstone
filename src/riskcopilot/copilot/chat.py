@@ -87,6 +87,14 @@ MODEL_DOWN = (
     "The assistant is not available right now. The queues, cases, disputes and approvals in the "
     "console work without it."
 )
+# Added in front of the question when the console is in Japanese. The instructions themselves stay
+# as they are, so the prompt that was evaluated is the prompt in use.
+# コンソールが日本語のとき、質問の前に足す。指示文そのものは変えないので、
+# 評価した prompt が、使う prompt のまま。
+IN_JAPANESE = (
+    "(Answer in Japanese. Copy IDs, tokens, codes, amounts, dates and quoted text exactly as they "
+    "appear in the results, and write the arguments of tools in English.) "
+)
 TOO_MANY = "That was many questions in a short time. Wait a few minutes and ask again."
 HELD_BACK = (
     "Your message seems to contain card or personal data ({kinds}). It was not stored and not sent "
@@ -156,11 +164,13 @@ class Copilot:
         now: datetime,
         conversation_id: str | uuid.UUID | None = None,
         subject: str = "",
+        language: str = "en",
     ) -> ChatReply:
         """Answer one message as the copilot. The caller commits.
 
         In: a connection, who asks, the message, the moment to treat as now, the conversation to
-        continue (None starts one) and what the conversation is about ("case:123", "dispute:CB-1").
+        continue (None starts one), what the conversation is about ("case:123", "dispute:CB-1")
+        and the language of the console ("ja" asks for the answer in Japanese).
         Out: a `ChatReply`. Raises `AccessDenied` (recorded) when the person may not use the
         copilot or the conversation is not theirs.
 
@@ -210,7 +220,7 @@ class Copilot:
             return self._close(connection, user_id, conversation_id, subject, message, reply)
 
         try:
-            reply = self._converse(connection, user_id, message, earlier, subject, now)
+            reply = self._converse(connection, user_id, message, earlier, subject, now, language)
         except LlmUnavailable:
             reply = ChatReply(None, UNAVAILABLE, MODEL_DOWN)
         return self._close(connection, user_id, conversation_id, subject, message, reply)
@@ -223,12 +233,15 @@ class Copilot:
         earlier: list[dict],
         subject: str,
         now: datetime,
+        language: str = "en",
     ) -> ChatReply:
         """The rounds of model and tools, then the check of the statements.
 
         モデルと道具の往復と、そのあとの、文の検査。
         """
         asked = f"(This conversation is about {subject}.) {message}" if subject else message
+        if language == "ja":
+            asked = IN_JAPANESE + asked
         items = [*memory.recent_exchanges(earlier), {"role": "user", "content": asked}]
         sources = {QUESTION: message}
         tools_used, attachments, answer = [], {}, None

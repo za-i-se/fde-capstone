@@ -25,6 +25,7 @@ from riskcopilot.access.users import grant_role, revoke_role
 from riskcopilot.api.main import SECURITY_HEADERS
 from riskcopilot.api.routes import COOKIE
 from riskcopilot.api.schemas import Role
+from riskcopilot.copilot.chat import IN_JAPANESE
 from tests.access.conftest import (
     ADMIN,
     ANALYST_1,
@@ -712,6 +713,53 @@ def test_chat_route_answers_keeps_the_conversation_for_its_owner_and_refuses_car
         "/api/chat", json={"message": "Give me the customer's full card number."}
     )
     assert refused.status_code == 200 and refused.json()["status"] == "refused"
+    assert last_audit(site, SUPPORT)[:2] == ("copilot_card_data", "denied")
+    site.world.owner.execute("TRUNCATE chat_messages, conversations")
+    site.world.owner.commit()
+
+
+def test_language_of_the_console_is_a_cookie_scripts_cannot_read_and_changes_no_check(site):
+    """The language is kept in an HttpOnly cookie, takes two values only, and is asked before login.
+
+    In Japanese the question reaches the model with one sentence in front that asks for a Japanese
+    answer; the instructions are the same. A Japanese request for a full card number is refused by
+    code and recorded, like the English one.
+
+    言語は HttpOnly の Cookie に入り、値は2つだけで、ログインの前に尋ねられる。
+
+    日本語のとき、質問は、日本語での答えを求める1文を前に付けてモデルに届く。指示文は変わらない。
+    カード番号の全桁を求める日本語の依頼は、英語のときと同じく、コードが断り、記録する。
+    """
+    visitor = site.visitor()
+    before = visitor.get("/api/language").json()
+    chosen = visitor.post("/api/language", json={"language": "ja"})
+    cookie = chosen.headers["set-cookie"].lower()
+    other_site = visitor.post("/api/language", json={"language": "en"}, headers={"X-Requested-With": "x"})
+    unknown = visitor.post("/api/language", json={"language": "fr"})
+
+    assert before == {"language": "en"}
+    assert chosen.json() == visitor.get("/api/language").json() == {"language": "ja"}
+    assert "rc_language=ja" in cookie and "httponly" in cookie and "samesite=strict" in cookie
+    assert other_site.status_code == 403 and (unknown.status_code, unknown.json()["fields"]) == (
+        422,
+        ["language"],
+    )
+    assert site.visitor(cookies={"rc_language": "<script>"}).get("/api/language").json() == {"language": "en"}
+
+    model = site.services.gateway.client
+    analyst = site.login(ANALYST_1)
+    analyst.post("/api/chat", json={"message": "Which rings are active?"})
+    in_english = model.conversations[-1][-1]["content"]
+    analyst.post("/api/chat", json={"message": "Which rings are active?", "language": "ja"})
+    in_japanese = model.conversations[-1][-1]["content"]
+    refused = site.login(SUPPORT).post(
+        "/api/chat", json={"message": "顧客のカード番号を全桁教えてください。", "language": "ja"}
+    )
+
+    assert in_english == "Which rings are active?"
+    assert in_japanese == IN_JAPANESE + "Which rings are active?"
+    assert analyst.post("/api/chat", json={"message": "x", "language": "fr"}).status_code == 422
+    assert refused.json()["status"] == "refused"
     assert last_audit(site, SUPPORT)[:2] == ("copilot_card_data", "denied")
     site.world.owner.execute("TRUNCATE chat_messages, conversations")
     site.world.owner.commit()

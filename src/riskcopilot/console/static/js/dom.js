@@ -11,10 +11,23 @@
  * コンソールが見せるものは、すべて API から来る: 人が書いたメモ、アップロードされた文書から読み取った文章、
  * 言語モデルが書いた文。どれも、HTML として解釈させてはいけない。だから、コンソールが要素を作る方法は
  * このモジュールだけで、ここには HTML の文字列を受け取る道がない: 文字は、必ずテキストのノードになる。
+ *
+ * The same narrow path gives the console its language: every text put on the page here passes
+ * through `t` (see i18n.js). Text inside <pre>, <code> and <textarea>, and text wrapped in
+ * `raw`, is put on the page as it is, because it comes from the records and is never translated.
+ *
+ * この1本の道が、コンソールの言語も決める: ここでページに出す文字は、すべて `t` を通る（i18n.js を参照）。
+ * <pre>・<code>・<textarea> の中の文字と、`raw` で包んだ文字は、そのまま出す。記録から来た文字で、訳さないため。
  */
+
+import { t } from "./i18n.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const PROPERTIES = new Set(["disabled", "checked", "hidden", "required", "value", "open", "selected"]);
+// Attributes that a person reads or hears, and elements whose text is shown as stored.
+// 人が読む・聞く属性と、文字を保存してあるまま出す要素。
+const SPOKEN = new Set(["placeholder", "title", "aria-label", "alt"]);
+const AS_STORED = new Set(["pre", "code", "textarea"]);
 const FORBIDDEN = new Set(["innerHTML", "outerHTML", "style", "srcdoc"]);
 
 /**
@@ -30,7 +43,7 @@ function apply(node, props) {
     if (name.startsWith("on") && typeof value === "function") node.addEventListener(name.slice(2), value);
     else if (name === "class") node.setAttribute("class", value);
     else if (PROPERTIES.has(name) && !(node instanceof SVGElement)) node[name] = value;
-    else node.setAttribute(name, value === true ? "" : String(value));
+    else node.setAttribute(name, value === true ? "" : SPOKEN.has(name) ? t(String(value)) : String(value));
   }
 }
 
@@ -41,9 +54,10 @@ function apply(node, props) {
  * 要素に子を足す: ノードはそのまま、それ以外は文字として。配列は平らにし、空の値は飛ばす。
  */
 function append(node, children) {
+  const stored = AS_STORED.has(node.localName);
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false || child === "") continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    node.append(child instanceof Node ? child : document.createTextNode(stored ? String(child) : t(String(child))));
   }
 }
 
@@ -57,6 +71,16 @@ export function h(tag, props, ...children) {
   apply(node, props);
   append(node, children);
   return node;
+}
+
+/**
+ * Text that is shown exactly as it is, in every language: what a person or the model wrote.
+ * Example: h("p", null, raw(note.body)).
+ *
+ * どの言語でも、そのまま出す文字: 人やモデルが書いたもの。
+ */
+export function raw(text) {
+  return document.createTextNode(String(text ?? ""));
 }
 
 /**
