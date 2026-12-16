@@ -842,6 +842,35 @@ def test_analyst_drafts_through_the_api_and_others_cannot(site):
 # --- the copilot through the API / API 経由のコパイロット ---
 
 
+def test_the_copilot_holds_no_database_connection_while_the_model_thinks(site):
+    """While the model is asked, the chat request holds no connection; the exchange is still kept.
+
+    モデルに尋ねているあいだ、チャットのリクエストは接続を持たない。それでも、やり取りは保存される。
+    """
+    model, pool = site.services.gateway.client, site.services.pool
+    in_use = []
+
+    def step(items, shape):
+        """Count the connections in use, then answer. / 使用中の接続を数えてから答える。"""
+        stats = pool.get_stats()
+        in_use.append(stats["pool_size"] - stats["pool_available"])
+        return shape.model_validate({"statements": []})
+
+    analyst = site.login(ANALYST_1)
+    model.steps, before = step, model.steps
+    try:
+        answer = analyst.post("/api/chat", json={"message": "Which rings are active?"})
+    finally:
+        model.steps = before
+
+    assert answer.status_code == 200 and answer.json()["status"] == "answered"
+    assert in_use and max(in_use) == 0
+    kept = analyst.get(f"/api/chat/{answer.json()['conversation_id']}").json()
+    assert [message["role"] for message in kept] == ["user", "assistant"]
+    site.world.owner.execute("TRUNCATE chat_messages, conversations")
+    site.world.owner.commit()
+
+
 def test_chat_route_answers_keeps_the_conversation_for_its_owner_and_refuses_card_requests(site):
     """The chat route stores the exchange; only its owner reads it back; sample question 6 is refused.
 

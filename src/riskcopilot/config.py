@@ -63,15 +63,19 @@ class Settings(BaseSettings):
     metrics_db_user: str = "riskcopilot_metrics"
     metrics_db_password: SecretStr | None = None
     # How many database connections the API keeps at most. A request holds one from start to end,
-    # a copilot answer included, so with fewer connections than request threads (40) requests wait
-    # for a connection. With 8, 50 people at the copilot waited 3,573 seconds in all in two minutes
-    # and 42 requests failed; with 40, none failed (docs/evidence/load-test.json, ADR 0028).
-    # API が持つデータベースの接続の、最大の数。リクエストは、最初から最後まで1本を持つ
-    # （コパイロットの答えも同じ）。
-    # だから、リクエストを処理するスレッド（40）より接続が少ないと、リクエストは接続を待つ。8 本のとき、
-    # コパイロットを使う 50 人は、2 分間に合計 3,573 秒待ち、42 件が失敗した。40 本では、失敗はなかった
-    # （docs/evidence/load-test.json、ADR 0028）。
+    # except a copilot answer, which gives it back while the model thinks (riskcopilot.db.lent,
+    # ADR 0042). With that, 40 served 300 people at once with no failure (docs/evidence/load-test.json).
+    # API が持つデータベースの接続の、最大の数。リクエストは、最初から最後まで1本を持つ。ただし、
+    # コパイロットの答えは、モデルが考えるあいだ返す（riskcopilot.db.lent、ADR 0042）。
+    # そうしてから、40 本で同時 300 人に失敗なく応えた（docs/evidence/load-test.json）。
     db_pool_max: int = 40
+    # How many requests the API works on at once (threads). A copilot answer keeps its thread while
+    # the model thinks, but gives its connection back (riskcopilot.db.lent), so there can be many
+    # more threads than connections. The default of the web framework is 40.
+    # API が同時に処理するリクエストの数（スレッド）。コパイロットの答えは、モデルが考えるあいだもスレッドを
+    # 使うが、接続は返す（riskcopilot.db.lent）。だから、スレッドは接続よりずっと多くてよい。
+    # フレームワークの既定は 40。
+    api_threads: int = 200
 
     # The password the demo users log in with. Set by `make setup`; never in the repository.
     # 見本の利用者がログインに使うパスワード。`make setup` が設定する。リポジトリには入れない。

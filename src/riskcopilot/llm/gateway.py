@@ -53,6 +53,7 @@ from pydantic import BaseModel
 
 from riskcopilot import tracing
 from riskcopilot.config import Settings
+from riskcopilot.db.lent import LentConnection
 from riskcopilot.llm.client import Item, LlmClient, OpenAIClient, Turn
 from riskcopilot.llm.fake import FakeLlm
 from riskcopilot.protection.text import remaining_shapes
@@ -285,6 +286,10 @@ class LlmGateway:
             self._record(connection, purpose, subject_ref, "failed", detail="no model configured")
             raise LlmUnavailable("No language model is configured.")
         self._check_breaker(connection, purpose, subject_ref)
+        if isinstance(connection, LentConnection):
+            # Nothing is read while the model thinks: let other requests use the connection.
+            # モデルが考えるあいだは何も読まない: 接続を、ほかのリクエストに使わせる。
+            connection.give_back()
         started = time.monotonic()
         try:
             turn = self.client.converse(self.model, instructions, items, tools, shape)

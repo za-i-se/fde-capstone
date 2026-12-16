@@ -26,6 +26,8 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+import anyio
+import anyio.to_thread
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -113,10 +115,13 @@ def create_app(services: Services | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        """Close the database pool when the application stops.
+        """Set how many requests run at once; close the database pool when the application stops.
 
-        アプリが止まるときに、接続のプールを閉じる。
+        同時に処理するリクエストの数を決める。アプリが止まるときに、接続のプールを閉じる。
         """
+        if isinstance(app.state.services, Services):
+            threads = app.state.services.settings.api_threads
+            anyio.to_thread.current_default_thread_limiter().total_tokens = threads
         yield
         _stop_sending.set()
         if isinstance(app.state.services, Services):

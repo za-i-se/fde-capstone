@@ -136,12 +136,15 @@ Arithmetic from the measured point, so that the 100 ms can be judged before an e
 
 ### The copilot at 300 analysts
 
-**Measured (2026-12-16): one API process does not serve 300 people.** 300 people for two minutes on one process with 40 database connections and the stand-in model: 1,126 requests, 194 failed (17%), P95 85 seconds; signing in took 32 seconds at the median (300 password checks on one process's CPU), and 641 of 812 requests for a database connection had to wait, 4,961 seconds in all (`copilot_with_300_people_on_one_process` in [load-test.json](evidence/load-test.json)). The first bottleneck is the one named below: a copilot answer holds a connection and a thread while the model thinks. The result is the reason for the steps below, not a measurement of them.
+**Measured (2026-12-16): one API process does not serve 300 people.** 300 people for two minutes on one process with 40 database connections and the stand-in model: 1,126 requests, 194 failed (17%), P95 85 seconds; signing in took 32 seconds at the median (300 password checks on one process's CPU), and 641 of 812 requests for a database connection had to wait, 4,961 seconds in all (`copilot_with_300_people_on_one_process` in [load-test.json](evidence/load-test.json)). The bottleneck: a copilot answer held a connection and a thread while the model thought.
 
+**After the fix (same day): one process serves 300 people.** The copilot now gives its connection back while the model is asked, and the API runs 200 threads instead of 40 ([ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)). Same test, same 40 connections: **17,085 requests, none failed**; copilot answers P95 5.3 s (the stand-in's own wait), the case queue P95 79 ms, the dispute queue 56 ms, signing in 110 ms at the median; 55 of 27,975 requests for a connection waited, 0.4 seconds in all (`copilot_with_300_people_on_one_process_after_giving_the_connection_back` in [load-test.json](evidence/load-test.json)). The stand-in model waited longer than in the run before, so the comparison is not in the fix's favour.
 
-- **Give the database connection back while the model is asked**, and take one again for each tool. Then a connection is held for milliseconds, and the 40 connections serve far more than 40 people.
+What is still not shown: 300 people with the real model (the provider's rate limits, about 45 answers a second here), and more than one process.
+
+- **Give the database connection back while the model is asked** (done, [ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)).
 - **A limit of its own for copilot answers** (threads and connections), so that lists and case pages never wait behind them.
-- **The model's time is the answer's time.** Show the answer as it is written (the wait until the first words is what a person feels), allow fewer rounds of tools for simple questions, and answer the common queue questions ("which disputes are due") from code without a model. With the real model the 8 seconds at P95 are not met today.
+- **The model's time is the answer's time.** Show the answer as it is written (the wait until the first words is what a person feels), allow fewer rounds of tools for simple questions (done: [ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md), P95 5.3 s with the real model), and answer the common queue questions ("which disputes are due") from code without a model.
 - **Several API processes** behind a load balancer; sessions are in the database already, so any process can serve any request.
 
 ## What was not tested

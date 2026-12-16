@@ -40,6 +40,7 @@ from riskcopilot.api.schemas import (
 from riskcopilot.api.services import Services
 from riskcopilot.copilot import memory
 from riskcopilot.copilot.chat import PROMPT_VERSION
+from riskcopilot.db.lent import LentConnection
 from riskcopilot.monitoring import overview as risk_numbers
 from riskcopilot.scoring.scorer import REASONS
 
@@ -107,6 +108,27 @@ def user(
 
 Db = Annotated[psycopg.Connection, Depends(database)]
 User = Annotated[str, Depends(user)]
+
+
+def user_briefly(
+    services: Annotated[Services, Depends(services_of)],
+    rc_session: Annotated[str | None, Cookie()] = None,
+    x_console_watch: Annotated[str | None, Header()] = None,
+) -> str:
+    """The person who is logged in, checked on a connection that is given back at once.
+
+    For a request that waits long for something else (the copilot waits for the model), so that it
+    does not hold a connection for the whole request as `user` does.
+
+    ログインしている人。確かめた接続は、すぐに返す。
+    ほかのものを長く待つリクエスト（コパイロットはモデルを待つ）のため。`user` のように、リクエストの
+    あいだずっと接続を握らないようにする。
+    """
+    with services.pool.connection() as connection:
+        return user(connection, rc_session, x_console_watch)
+
+
+BrieflyChecked = Annotated[str, Depends(user_briefly)]
 
 
 async def file_body(request: Request, user_id: User) -> bytes | None:
@@ -604,11 +626,28 @@ def reverse(
 
 
 @router.post("/chat", dependencies=[Changing])
-def chat(body: ChatIn, user_id: User, connection: Db, services: Shared) -> dict:
+def chat(body: ChatIn, user_id: BrieflyChecked, services: Shared) -> dict:
     """Ask the copilot. It answers from the records as this person, and can change nothing.
 
+    The connection is borrowed only while records are read and written, and given back while the
+    model is waited for (`LentConnection`), so 300 people at once do not wait for connections.
+
     コパイロットに尋ねる。この人として、記録から答える。コパイロットは、何も変えられない。
+    接続は、記録を読み書きするあいだだけ借り、モデルを待つあいだは返す（`LentConnection`）。
+    だから、同時に 300 人いても、接続を待たない。
     """
+    connection = LentConnection(services.pool)
+    try:
+        reply = _answer(body, user_id, connection, services)
+    except BaseException:
+        connection.give_back(ok=False)
+        raise
+    connection.give_back()
+    return services.copilot.as_dict(reply)
+
+
+def _answer(body: ChatIn, user_id: str, connection: LentConnection, services: Services):
+    """The copilot's reply, traced. / コパイロットの答え。トレースを付ける。"""
     with tracing.span("copilot.answer", prompt__version=PROMPT_VERSION) as traced:
         reply = services.copilot.answer(
             connection, user_id, body.message, now=services.now(), conversation_id=body.conversation_id,
@@ -619,8 +658,7 @@ def chat(body: ChatIn, user_id: User, connection: Db, services: Shared) -> dict:
             copilot__statements_kept=len(reply.statements), copilot__statements_dropped=len(reply.dropped),
             copilot__has_draft=reply.draft is not None, copilot__has_proposal=reply.proposal is not None,
         )  # fmt: skip
-    connection.commit()
-    return services.copilot.as_dict(reply)
+    return reply
 
 
 @router.get("/chat/{conversation_id}")

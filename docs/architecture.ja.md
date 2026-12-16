@@ -92,7 +92,7 @@
 | Dispute と evidence | evidence のある dispute 1 件にファイル 2.1 個、文書 1 つに chunk 2.8 個、ベクトル 1 つ 1.5 KB | 週 6,000 件は年 31 万件。ファイル約 65 万個、chunk 180 万個で、**ベクトルは年 3 GB**。検索は、規模の問題にならない |
 | 反論文 | 1 通につき入力 1,923 トークン、出力 956 トークン。中央値 4.8 秒、定価で 0.0007 ドル（[draft-evaluation.json](evidence/draft-evaluation.json)） | 週 6,000 通で、**週に約 4 ドル** |
 | Copilot の答え | 1 つの答えに入力 3,000〜7,000 トークンほど、0.0007 ドル（[copilot-sample-questions.json](evidence/copilot-sample-questions.json)）。中央値 5.7〜7.1 秒（[load-test.json](evidence/load-test.json)） | 300 人が 1 日 40 問で 12,000 回答、**1 日約 8 ドル**。モデルの費用は、アナリスト 1 人の 1 時間に比べて小さい。制約になるのは、費用ではなく時間 |
-| API | 同時 50 人で、1 秒 17 リクエスト、失敗なし。プロセス 1 つ、データベースの接続 40 本（[load-test.md](load-test.md)） | 300 人なら、測った値でプロセス 6 つ。モデルを待つあいだ接続を返すようにすれば、もっと少なくて済む（[production-design.md](production-design.md#the-copilot-and-the-api-at-300-analysts)） |
+| API | 同時 50 人で、1 秒 17 リクエスト、失敗なし。プロセス 1 つ、データベースの接続 40 本（[load-test.md](load-test.md)） | 300 人: モデルを待つあいだ接続を返すようにしてから、プロセス 1 つ・接続 40 本で、失敗なし（[ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)）。可用性のために 2 つ以上 |
 
 トークンの値段は、測った日の provider の定価で、変わります。トークンの数は、私たちが測った値です。
 
@@ -156,7 +156,7 @@
 | Score は 100 ms 以内（P99） | scoring は 0.02 ms。確定は 20 ms が上限 | 1 台の機械、1 秒 289 件で P99 49 ms。**ピークでは未検証** |
 | 最初の alert から 30 秒以内に case | case は、alert と同じデータベースのトランザクションの中で開く | 一定の負荷で最大 112 ms。worker 1 つの限界を超える急増で 17 秒 |
 | Copilot の答えは 8 秒以内（P95） | ほとんどすべてが、モデルの時間。そのため、質問が明らかに必要とする道具を、モデルに尋ねる前に実行する（[ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md)） | **1 回の測定で満たした**: 20 回答で 5.3 秒（前は 9.6 秒と 11.5 秒） |
-| 加盟店 4 万、alert の種類 120 以上、dispute 週 6,000 件、アナリスト 300 人 | 設計の中に、加盟店ごとのものはない。検索と反論文は、この規模では小さい（4 章） | 同時 50 人を試した。**300 人と加盟店 4 万は未検証** |
+| 加盟店 4 万、alert の種類 120 以上、dispute 週 6,000 件、アナリスト 300 人 | 設計の中に、加盟店ごとのものはない。検索と反論文は、この規模では小さい（4 章） | 同時 300 人を、代役のモデルとプロセス 1 つで試した: 失敗なし。**加盟店 4 万と alert の種類 120 は未検証** |
 | Scoring 99.99%、copilot 99.9% | scoring の経路に、1 つしかないものを置かない。scoring は、モデルにもベクトルの置き場所にも頼らない | ブローカー、モデルの provider、ベクトルの置き場所の障害を起こして試した（[failure-drills.json](evidence/failure-drills.json)）。**長い期間での可用性は未検証** |
 | Scoring は LLM に依存しない | worker は、モデルのコードを読み込まない。読み込んだら失敗するテストがある | provider を切った状態で、scoring はふだんの 1.02 倍の速さだった |
 | プロンプト、embedding、ログに、平文のカードや口座のデータがない | ingestion での保護。出口ごとに最後の検査 | 仕込んだ値を、すべての出口で探した: 見つからなかった |

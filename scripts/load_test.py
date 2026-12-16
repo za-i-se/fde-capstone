@@ -581,15 +581,16 @@ def full_database(folder: Path, database: dict, people: int) -> str:
 class SlowModel:
     """The stand-in model for the load test: it waits as long as the real one took, then answers.
 
-    Every question costs two calls, as with the real model: one that asks for a tool and one that
-    answers from the tool's result. The waits are drawn from the seconds the real model needed for
-    whole answers in this same test, half for each call. The answer itself is one fixed sentence:
-    what is measured with it is our side of the path, not the model.
+    The waits are drawn from the seconds the real model needed for whole answers. With nothing in
+    hand it asks for a tool, then answers, half the time each. When the copilot has already run the
+    tools (ADR 0041), it answers at once and waits the whole time. The answer itself is one fixed
+    sentence: what is measured with it is our side of the path, not the model.
 
     負荷テスト用の代役のモデル: 本物がかかった時間だけ待ってから答える。
 
-    本物と同じく、質問1つにつき呼び出しは2回: 道具を頼む回と、道具の結果から答える回。待つ時間は、同じ試験で
-    本物のモデルが答え全体にかかった秒数から選び、半分ずつを各回に当てる。答えそのものは、決まった1文:
+    待つ時間は、本物のモデルが答え全体にかかった秒数から選ぶ。手元に何もなければ、道具を頼んでから答え、
+    それぞれ半分ずつ待つ。コパイロットが先に道具を動かしていれば（ADR 0041）、すぐ答え、全部の時間を待つ。
+    答えそのものは、決まった1文:
     これで測るのは、経路のうち私たちの側であって、モデルではない。
     """
 
@@ -601,9 +602,12 @@ class SlowModel:
     def __call__(self, items: list, shape: type) -> object:
         """Wait, then ask for the tool or give the answer. / 待ってから、道具を頼むか、答える。"""
         self.calls += 1
-        time.sleep(random.choice(self.whole_answers) / 2)  # noqa: S311 - a waiting time, not a secret
+        whole = random.choice(self.whole_answers)  # noqa: S311 - a waiting time, not a secret
         if not any("result" in item for item in items):
+            time.sleep(whole / 2)
             return [ToolCall("call-deadlines", "deadlines_at_risk", {})]
+        asked_before = any(item.get("result") == "call-deadlines" for item in items)
+        time.sleep(whole / 2 if asked_before else whole)
         return Reply.model_validate(
             {
                 "statements": [

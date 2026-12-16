@@ -62,7 +62,7 @@ What the budget says: the 99.99% holds if releases stay quick to undo and scorin
 | 40,000 merchants | 500 | A merchant is read by its key; the monitoring of one merchant reads that merchant's transactions (an index); the daily pass over all merchants is one aggregation over the day's transactions, so its cost follows transactions, not merchants. 40,000 rows are a few megabytes | No (untested) |
 | 120 or more alert types | 22 (4 rules, 18 model reasons) | An alert type is a reason code. Alerts store their codes as a list with no fixed set; the queue, the case and the dashboards group by code. In production the rules become data versioned in the release manifest ([ADR 0021](adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)), so a new type is a release, not code | No (untested) |
 | 6,000 disputes a week | 3,000 in all | 860 a day, one every 100 seconds; a letter takes 4.8 seconds at the median and about $0.0007 ([architecture.md](architecture.md#4-capacity-what-the-briefs-numbers-mean-in-machines-and-bytes)) | Speed of one letter only |
-| 300 analysts at once | 50 tested, 300 on one process | See [the copilot and the API at 300 analysts](#the-copilot-and-the-api-at-300-analysts) | 300 on one process: 17% failed, P95 85 s, so one process is not enough (measured); the steps there are not measured |
+| 300 analysts at once | 300 on one process | See [the copilot and the API at 300 analysts](#the-copilot-and-the-api-at-300-analysts) | 300 on one process with a stand-in model: none of 17,085 requests failed once the connection is given back while the model thinks; 17% failed before (`copilot_with_300_people_on_one_process_after_giving_the_connection_back` in [load-test.json](evidence/load-test.json)) |
 
 **Not designed here.** Maintenance windows, capacity for the loss of a whole region at the peak, and the client's own targets for recovery time and data loss.
 
@@ -130,10 +130,10 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 ## The copilot and the API at 300 analysts
 
-**What was measured.** With 50 people at once and 40 database connections, no request failed, an answer took 6.3 seconds at the median, and opening a list took 21 ms at the median but 730 ms at P95: a request holds a connection and a thread while the model thinks ([load-test.md](load-test.md)). With the real model, P95 was 9.6 and 11.5 seconds against a target of 8.
+**What was measured.** 300 people at once on one process with 40 database connections and a stand-in model: none of 17,085 requests failed, lists P95 under 80 ms, answers P95 5.3 seconds, after the connection is given back while the model thinks ([ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)); before, 17% failed. With the real model, 20 answers took P95 5.3 seconds after [ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md) ([load-test.md](load-test.md#the-copilot-at-300-analysts)).
 
 **Design.**
-- **Give the connection back while the model is asked**, and take one again for each tool. A connection is then held for milliseconds.
+- **Give the connection back while the model is asked** (built and measured).
 - **A limit of its own for copilot answers**, so that lists and case pages never wait behind them.
 - **Show the answer as it is written.** What a person feels is the wait for the first words.
 - **Fewer calls for simple questions.** The common queue questions ("which disputes are due in 48 hours") can be answered by code from the same tool, without a model; the card-number question already is.
