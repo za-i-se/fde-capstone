@@ -18,6 +18,7 @@ from typing import get_args
 import psycopg
 import pytest
 
+from riskcopilot.access import sessions
 from riskcopilot.access.roles import APPROVER_L1, ROLES
 from riskcopilot.access.roles import SUPPORT_AGENT as SUPPORT_ROLE
 from riskcopilot.access.sessions import LOCK_AFTER, LOCKED, WRONG
@@ -172,6 +173,10 @@ def test_requests_the_page_sends_by_itself_do_not_keep_a_session_alive_and_are_r
     too_late = browser.get("/api/overview", headers=watching)
 
     assert [answer.status_code for answer in watched] == [200, 200] and watched[0].json()["cases"]["open"] > 0
+    assert (
+        sessions._SEEN.split("WHERE")[1].removesuffix(" RETURNING s.user_id")
+        == sessions._READ.split("WHERE")[1]
+    )
     assert after_watching == ten_minutes_ago
     assert by_person.status_code == 200 and after_a_person > ten_minutes_ago
     assert too_late.status_code == 401

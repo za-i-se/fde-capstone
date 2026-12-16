@@ -152,14 +152,20 @@ def login(conninfo: str, user_id: str, password: str) -> str:
     return token
 
 
-# A live session of a token: read and marked as seen now, or only read. The two differ in nothing else.
-# トークンの生きているセッション: 読んで「いま見られた」と印を付けるか、読むだけか。違いは、それだけ。
-_LIVE = (
-    "s.session_hash = %s AND u.user_id = s.user_id AND u.active AND s.ended_at IS NULL "
+# A live session of a token: read and marked as seen now, or only read. The conditions are the same
+# in both; a test keeps them equal.
+# トークンの生きているセッション: 読んで「いま見られた」と印を付けるか、読むだけか。条件は、どちらも同じ。
+# テストが、同じであることを保つ。
+_SEEN = (
+    "UPDATE sessions s SET last_seen_at = now() FROM users u "
+    "WHERE s.session_hash = %s AND u.user_id = s.user_id AND u.active AND s.ended_at IS NULL "
+    "AND s.expires_at > now() AND s.last_seen_at > now() - %s RETURNING s.user_id"
+)
+_READ = (
+    "SELECT s.user_id FROM sessions s, users u "
+    "WHERE s.session_hash = %s AND u.user_id = s.user_id AND u.active AND s.ended_at IS NULL "
     "AND s.expires_at > now() AND s.last_seen_at > now() - %s"
 )
-_SEEN = "UPDATE sessions s SET last_seen_at = now() FROM users u WHERE " + _LIVE + " RETURNING s.user_id"
-_READ = "SELECT s.user_id FROM sessions s, users u WHERE " + _LIVE
 
 
 def user_of(connection: psycopg.Connection, token: str | None, *, by_person: bool = True) -> str | None:
