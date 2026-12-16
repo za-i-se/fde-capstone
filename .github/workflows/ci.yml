@@ -294,6 +294,34 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # The database first: the release may read a table or a function a migration of its own makes.
+      # The seed job holds the database's passwords, so it runs the migrations of this release with
+      # the release's seed image, and nothing else. Migrations only add, so the release before keeps
+      # working on the newer database until the step below replaces it. A failed migration stops
+      # the deployment here, before any application changes.
+      # 先にデータベース: リリースは、自分の migration が作る表や関数を読むことがある。
+      # seed のジョブはデータベースのパスワードを持つので、このリリースの seed のイメージで、このリリースの
+      # migration だけを動かす。migration は足すだけなので、前のリリースは、下の手順で置き換わるまで、新しい
+      # データベースの上でも動き続ける。migration が失敗したら、アプリを何も変えずに、ここで配備を止める。
+      - name: Bring the staging database up to the release's migrations
+        run: |
+          if ! az containerapp job show --resource-group "$GROUP" --name seed --output none 2>/dev/null; then
+            echo "the seed job does not exist yet: skipped"; exit 0
+          fi
+          execution=$(az containerapp job start --resource-group "$GROUP" --name seed --container-name seed \
+            --image "$REGISTRY.azurecr.io/riskcopilot-seed:$GITHUB_SHA" \
+            --command riskcopilot-migrate --query name --output tsv)
+          for _ in $(seq 1 60); do
+            status=$(az containerapp job execution show --resource-group "$GROUP" --name seed \
+              --job-execution-name "$execution" --query properties.status --output tsv)
+            echo "migration $execution: $status"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "the migration did not finish within ten minutes"; exit 1
       - name: Start the release in the container apps that exist
         run: |
           for app in api worker; do

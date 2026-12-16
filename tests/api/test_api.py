@@ -453,6 +453,35 @@ def test_transactions_below_the_alert_threshold_are_listed_and_only_for_those_wh
         assert last_audit(site, person)[:3] == ("read_transactions", "denied", "transactions")
 
 
+def test_open_disputes_a_customer_wrote_about_can_be_listed_alone(site):
+    """The filter "customer wrote" keeps exactly the open disputes whose transaction or ID a complaint names.
+
+    The link is read from the references written down when the complaints were taken in; here it
+    is compared with a search of the complaints' full text, which gives the same disputes.
+
+    「顧客の問い合わせあり」の絞り込みに残るのは、苦情がその取引か ID を名指ししている、開いている異議だけ。
+
+    結び付きは、苦情を取り込んだときに書き出した参照から読む。ここでは、苦情の全文を探した結果と比べ、
+    同じ異議になることを確かめる。
+    """
+    analyst = site.login(ANALYST_1)
+    expected = {
+        row[0]
+        for row in site.world.owner.execute(
+            "SELECT x.dispute_id FROM disputes x WHERE x.status = 'open' AND EXISTS ("
+            "SELECT 1 FROM documents d WHERE d.kind = 'complaint' AND (d.body ~ ('\\m' || x.txn_id || '\\M') "
+            "OR d.body ~ ('\\m' || x.dispute_id || '\\M')))"
+        )
+    }
+    listed = analyst.get("/api/disputes?written=true&limit=2000").json()
+    numbers = analyst.get("/api/disputes/summary?written=true").json()
+    one = analyst.get(f"/api/disputes/{sorted(expected)[0]}").json() if expected else None
+
+    assert expected and {row["dispute_id"] for row in listed} == expected
+    assert numbers["written"] == numbers["matching"] == len(expected) < numbers["open"]
+    assert one["messages"] and one["evidence"]["complaints"]
+
+
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):
     """A support agent reads the case queue; notes are withheld, and other screens answer 403.
 

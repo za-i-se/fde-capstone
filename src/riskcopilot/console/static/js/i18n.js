@@ -291,6 +291,11 @@ const JA = new Map(
     "Reason (kept in the audit log)": "理由（監査ログに残ります）",
     "Show for 5 minutes": "5分間表示",
     "Hide now": "いま隠す",
+    "An analyst sees the contact details of a customer on a case assigned to them only. Take the case first, then show the value.":
+      "アナリストが見られるのは、自分が担当している Case の顧客の連絡先だけです。先に Case を担当してから、表示してください。",
+    "An analyst may see a customer's name, email or phone number only. Other values are shown to a level 2 approver.":
+      "アナリストが見られるのは、顧客の氏名・メール・電話番号だけです。それ以外の値は、承認者 L2 が表示できます。",
+    "This role may not unmask this value.": "この役割では、この値のマスクを解除できません。",
 
     // rings / Fraud ring
     "Shared device": "共有端末",
@@ -344,6 +349,7 @@ const JA = new Map(
     "Earlier purchases at this merchant": "この加盟店での過去の購入",
     "Earlier refunds": "過去の返金",
     "What the customer wrote": "顧客が書いたもの",
+    "Customer wrote": "顧客の問い合わせあり",
     "No message from the customer mentions this payment or this dispute.": "この支払いや Dispute に触れた、顧客からのメッセージはありません。",
     "As received. Card numbers, names, emails and phone numbers were replaced by tokens when the message was taken in.":
       "届いたままの文章です。カード番号・氏名・メール・電話番号は、取り込みのときに token に置き換えてあります。",

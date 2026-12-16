@@ -411,7 +411,12 @@ def test_analyst_unmasks_only_the_contact_details_of_a_case_assigned_to_them(db,
 def test_neg_06_unmasking_without_the_entitlement_is_refused_and_recorded(db, audit_of):
     """NEG-06: a support agent, a merchant user and an analyst without the case get no value.
 
+    The analyst is told what would make it possible (taking the case); the others are told that
+    their role may not.
+
     NEG-06: サポート担当、加盟店ユーザー、そのケースを担当していないアナリストは、値を得られない。
+
+    アナリストには、何をすれば見られるか（ケースを担当する）を伝える。ほかの人には、その役割ではできないと伝える。
     """
     for person in (SUPPORT, MERCHANT_A_USER, ANALYST_1, COMPLIANCE, "u-does-not-exist"):
         before = len(audit_of(person, "unmask"))
@@ -419,7 +424,13 @@ def test_neg_06_unmasking_without_the_entitlement_is_refused_and_recorded(db, au
             unmask.unmask(db.conninfo, VAULT_KEY, person, db.email_token, "I need to see it", db.case_id)
         action, outcome, resource, detail = audit_of(person, "unmask")[before:][0]
 
-        assert refused.value.reason == "This role may not unmask this value."
+        expected = (
+            "An analyst sees the contact details of a customer on a case assigned to them only. "
+            "Take the case first, then show the value."
+            if person == ANALYST_1
+            else "This role may not unmask this value."
+        )
+        assert refused.value.reason == expected
         assert (outcome, resource, detail["why"]) == ("denied", db.email_token, refused.value.reason)
 
 

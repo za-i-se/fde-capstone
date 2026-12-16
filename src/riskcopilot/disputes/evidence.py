@@ -214,9 +214,9 @@ def assemble(connection: psycopg.Connection, dispute_id: str) -> EvidencePack:
         pack.complaints = [
             row["doc_id"]
             for row in cursor.execute(
-                "SELECT doc_id FROM documents WHERE kind = 'complaint' "
-                "AND (body LIKE %(txn)s OR body LIKE %(dispute)s) ORDER BY doc_id",
-                {"txn": f"%{pack.txn_id}%", "dispute": f"%{dispute_id}%"},
+                "SELECT DISTINCT doc_id FROM complaint_references "
+                "WHERE reference IN (%(txn)s, %(dispute)s) ORDER BY doc_id",
+                {"txn": pack.txn_id, "dispute": dispute_id},
             )
         ]
         case = cursor.execute(

@@ -48,6 +48,10 @@ For how the release gets there:
 - Fetching the snapshot over the environment's internal HTTP route arrived cut short (111 of 128 MB, twice), so Qdrant writes its snapshots straight to the share.
 - The daily limit: with a limit of two, the third call is not sent to the model and is recorded as "daily limit reached".
 
+## Added on 2026-12-16: the deployment brings the database up to the release
+
+Until now staging's database got new migrations only when the seed job ran, so a release that reads a new table would have answered errors. The deploy job now runs the release's migrations first, in the seed job (which holds the database's passwords), with the release's own seed image and the command `riskcopilot-migrate`, and waits for it. Migrations only add, so the release before keeps working until the next step replaces it; a failed migration stops the deployment before any application changes. A plain command name is used because the Azure CLI reads `-m` (of `python -m`) as one of its own options; a first try with `-m` was refused by the CLI and ran nothing.
+
 ## Trade-offs
 
 - **Staging holds the console and its stores, not the stream.** The scoring worker, the event stream and the dashboards run on one machine; the seed job scores the dataset in memory with the same worker code.

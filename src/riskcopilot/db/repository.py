@@ -11,6 +11,7 @@ a network sends a known dispute again with a new status, the status is updated (
 きたときは、状態を更新する（ポリシー POL-002）。
 """
 
+import re
 from typing import Literal
 
 import psycopg
@@ -41,6 +42,11 @@ UPDATES: dict[type[Model], tuple[str, ...]] = {
 }
 
 
+# The IDs of ours that a complaint can name: a transaction or a dispute (see migration 0023).
+# 苦情が名指しできる、こちらの ID: 取引か異議（migration 0023 を参照）。
+COMPLAINT_REFERENCE = re.compile(r"\b(T-\d+|CB-\d+)\b")
+
+
 def store(connection: psycopg.Connection, model: Model) -> Outcome:
     """Write one model to its table and say what happened.
 
@@ -66,6 +72,15 @@ def store(connection: psycopg.Connection, model: Model) -> Outcome:
     replaceable = UPDATES.get(type(model), ())
     if not replaceable or (isinstance(model, Document) and model.kind != "policy"):
         cursor = connection.execute(statement + sql.SQL("DO NOTHING"), list(row.values()))
+        if cursor.rowcount == 1 and isinstance(model, Document) and model.kind == "complaint":
+            # The transactions and disputes the complaint names, for the link to its disputes.
+            # 苦情が名指しする取引と異議。異議との結び付きのため。
+            for reference in sorted(set(COMPLAINT_REFERENCE.findall(model.body))):
+                connection.execute(
+                    "INSERT INTO complaint_references (doc_id, reference) VALUES (%s, %s) "
+                    "ON CONFLICT DO NOTHING",
+                    (model.doc_id, reference),
+                )
         return "inserted" if cursor.rowcount == 1 else "duplicate"
     # `xmax = 0` is true for a row this statement inserted and false for one it updated.
     # `xmax = 0` は、この文が挿入した行では真、更新した行では偽になる。

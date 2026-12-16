@@ -25,6 +25,11 @@ dependencies = [
     "uvicorn[standard]>=0.56.0",
 ]
 
+# A command for the migrations, so that a container can run them without "-m", which the Azure CLI
+# reads as one of its own options (see the deploy job in .github/workflows/ci.yml).
+[project.scripts]
+riskcopilot-migrate = "riskcopilot.db.migrate:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

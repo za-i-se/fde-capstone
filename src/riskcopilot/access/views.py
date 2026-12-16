@@ -314,15 +314,35 @@ DISPUTE_SORTS = ("urgency", "due", "amount", "merchant")
 DISPUTE_BUCKETS = ("overdue", "due_soon", "later")
 
 
-def _queue(connection: psycopg.Connection, now: datetime, bucket: str | None, incomplete: bool) -> list:
-    """The open disputes in urgency order, narrowed to a bucket and to those with missing evidence.
+def _written_about(connection: psycopg.Connection) -> set[str]:
+    """The open disputes a customer wrote about: a complaint names the dispute or its transaction.
 
-    開いている異議を、急ぐ順に。区分と、証拠が足りないものに絞る。
+    顧客が書いてきた、開いている異議: 苦情が、その異議か、その取引を名指ししている。
     """
+    return {
+        row[0]
+        for row in connection.execute(
+            "SELECT x.dispute_id FROM disputes x WHERE x.status = 'open' AND EXISTS ("
+            "SELECT 1 FROM complaint_references r WHERE r.reference IN (x.txn_id, x.dispute_id))"
+        )
+    }
+
+
+def _queue(
+    connection: psycopg.Connection, now: datetime, bucket: str | None, incomplete: bool, written: bool = False
+) -> list:
+    """The open disputes in urgency order, narrowed to a bucket, to those with missing evidence, and
+    to those a customer wrote about.
+
+    開いている異議を、急ぐ順に。区分、証拠が足りないもの、顧客が書いてきたものに絞る。
+    """
+    about = _written_about(connection) if written else set()
     return [
         item
         for item in work_queue(connection, now)
-        if (bucket is None or item.bucket == bucket) and (not incomplete or not item.evidence_complete)
+        if (bucket is None or item.bucket == bucket)
+        and (not incomplete or not item.evidence_complete)
+        and (not written or item.dispute_id in about)
     ]
 
 
@@ -337,12 +357,14 @@ def dispute_queue(
     descending: bool = False,
     bucket: str | None = None,
     incomplete: bool = False,
+    written: bool = False,
 ) -> list[dict]:
     """The open disputes, sorted and filtered as asked; by default the most urgent first.
 
     In: the moment to treat as now; `only_at_risk` for those overdue or due within 48 hours; what
     to sort by (a name of `DISPUTE_SORTS`) and the direction; a bucket ("overdue", "due_soon",
-    "later"); `incomplete` for those with required evidence missing.
+    "later"); `incomplete` for those with required evidence missing; `written` for those a
+    customer wrote about.
     A merchant user gets the disputes of their own merchant instead (without deadline buckets).
 
     開いている異議を、頼まれたとおりに並べ、絞り込んで返す。既定は、急ぐものから。
@@ -353,7 +375,7 @@ def dispute_queue(
         return scoped.list_disputes(connection, access, user_id)
     if sort not in DISPUTE_SORTS or (bucket is not None and bucket not in DISPUTE_BUCKETS):
         raise ValueError("unknown sort or bucket")
-    items = _queue(connection, now, bucket, incomplete)
+    items = _queue(connection, now, bucket, incomplete, written)
     if only_at_risk:
         items = [item for item in items if item.bucket != "later"]
     keys = {"due": lambda i: i.due_at, "amount": lambda i: i.amount, "merchant": lambda i: i.merchant_id}
@@ -375,12 +397,14 @@ def dispute_summary(
     *,
     bucket: str | None = None,
     incomplete: bool = False,
+    written: bool = False,
 ) -> dict:
-    """How many open disputes there are: in all, by deadline bucket, with missing evidence, and matching.
+    """How many open disputes there are: in all, by deadline bucket, with missing evidence, written
+    about by a customer, and matching.
 
-    Out: {"open", "overdue", "due_soon", "later", "incomplete", "matching"}.
+    Out: {"open", "overdue", "due_soon", "later", "incomplete", "written", "matching"}.
 
-    開いている異議の件数: 全体、期限の区分ごと、証拠が足りないもの、絞り込みに合うもの。
+    開いている異議の件数: 全体、期限の区分ごと、証拠が足りないもの、顧客が書いてきたもの、絞り込みに合うもの。
     """
     access.require(connection, user_id, READ_DISPUTES, "disputes")
     everything = work_queue(connection, now)
@@ -389,7 +413,8 @@ def dispute_summary(
         "open": len(everything),
         **counts,
         "incomplete": sum(1 for item in everything if not item.evidence_complete),
-        "matching": len(_queue(connection, now, bucket, incomplete)),
+        "written": len(_written_about(connection)),
+        "matching": len(_queue(connection, now, bucket, incomplete, written)),
     }
 
 

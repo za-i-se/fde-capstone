@@ -364,6 +364,7 @@ def disputes(
     services: Shared,
     at_risk: bool = False,
     incomplete: bool = False,
+    written: bool = False,
     bucket: DisputeBucket | None = None,
     sort: DisputeSort = "urgency",
     order: Literal["asc", "desc"] = "asc",
@@ -372,14 +373,15 @@ def disputes(
 ) -> list[dict]:
     """The dispute queue, sorted and filtered as asked.
 
-    With `at_risk`, what is overdue or due within 48 hours.
+    With `at_risk`, what is overdue or due within 48 hours; with `written`, what a customer wrote about.
 
     異議のキュー。頼まれたとおりに並べ、絞り込む。
     `at_risk` を付けると、期限切れか、48 時間以内に期限が来るもの。
+    `written` を付けると、顧客が書いてきたもの。
     """
     found = views.dispute_queue(
         connection, services.access, user_id, services.now(), at_risk, sort=sort,
-        descending=order == "desc", bucket=bucket, incomplete=incomplete,
+        descending=order == "desc", bucket=bucket, incomplete=incomplete, written=written,
     )  # fmt: skip
     return found[offset : offset + limit]
 
@@ -390,6 +392,7 @@ def disputes_summary(
     connection: Db,
     services: Shared,
     incomplete: bool = False,
+    written: bool = False,
     bucket: DisputeBucket | None = None,
 ) -> dict:
     """How many open disputes there are, by deadline and matching the filters.
@@ -397,8 +400,9 @@ def disputes_summary(
     開いている異議の件数。期限の区分ごとと、絞り込みに合うもの。
     """
     return views.dispute_summary(
-        connection, services.access, user_id, services.now(), bucket=bucket, incomplete=incomplete
-    )
+        connection, services.access, user_id, services.now(), bucket=bucket, incomplete=incomplete,
+        written=written,
+    )  # fmt: skip
 
 
 @router.get("/disputes/{dispute_id}")
