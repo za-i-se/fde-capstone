@@ -516,6 +516,7 @@ const JA = new Map(
 const JA_PATTERNS = [
   [/^Case (\d+)$/, "Case $1"],
   [/^Transaction (\S+)$/, "取引 $1"],
+  [/^([\d,]+) new — show$/, "新着 $1 件 — 表示"],
   [/^score below ([\d.]+)$/, "スコア $1 未満"],
   [/^from ([\d.]+)$/, "$1 以上"],
   [/^Below ([\d.]+): no alert was raised\.$/, "$1 未満: Alert は出ていません。"],

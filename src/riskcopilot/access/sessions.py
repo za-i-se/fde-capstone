@@ -152,24 +152,33 @@ def login(conninfo: str, user_id: str, password: str) -> str:
     return token
 
 
-def user_of(connection: psycopg.Connection, token: str | None) -> str | None:
+# A live session of a token: read and marked as seen now, or only read. The two differ in nothing else.
+# トークンの生きているセッション: 読んで「いま見られた」と印を付けるか、読むだけか。違いは、それだけ。
+_LIVE = (
+    "s.session_hash = %s AND u.user_id = s.user_id AND u.active AND s.ended_at IS NULL "
+    "AND s.expires_at > now() AND s.last_seen_at > now() - %s"
+)
+_SEEN = "UPDATE sessions s SET last_seen_at = now() FROM users u WHERE " + _LIVE + " RETURNING s.user_id"
+_READ = "SELECT s.user_id FROM sessions s, users u WHERE " + _LIVE
+
+
+def user_of(connection: psycopg.Connection, token: str | None, *, by_person: bool = True) -> str | None:
     """The user a session token belongs to, or None when there is no live session for it.
 
     A live session is one that was not ended, is younger than 8 hours, saw a request in the last
-    30 minutes and belongs to an active user. Each call counts as a request.
+    30 minutes and belongs to an active user. A call counts as a request when a person caused it.
+    With `by_person=False` (the page asking again by itself for the numbers it shows) the session
+    is read and not touched, so that an open page at an empty desk still ends after 30 minutes.
 
     セッションのトークンが属する利用者。生きているセッションがなければ None。
     生きているセッションとは: 終わらされておらず、8 時間たっておらず、直近 30 分にリクエストがあり、
-    有効な利用者のもの。呼び出し1回が、リクエスト1回として数えられる。
+    有効な利用者のもの。人が起こした呼び出しは、リクエスト1回として数える。
+    `by_person=False`（ページが、出している数字を自分で尋ね直すとき）は、セッションを読むだけで、触らない。
+    誰もいない席で開いたままのページも、30 分で終わるようにするため。
     """
     if not token:
         return None
-    row = connection.execute(
-        "UPDATE sessions s SET last_seen_at = now() FROM users u "
-        "WHERE s.session_hash = %s AND u.user_id = s.user_id AND u.active AND s.ended_at IS NULL "
-        "AND s.expires_at > now() AND s.last_seen_at > now() - %s RETURNING s.user_id",
-        (_hash(token), SESSION_IDLE),
-    ).fetchone()
+    row = connection.execute(_SEEN if by_person else _READ, (_hash(token), SESSION_IDLE)).fetchone()
     return None if row is None else row[0]
 
 

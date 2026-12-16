@@ -125,13 +125,13 @@ This is a mapping of principles to what the design does. It is not a legal or co
 **What does not hold at volume.**
 - The list sorts by time without an index on it, and counts every row for the four numbers above it. At millions of rows both become scans.
 - Pages are cut by position ("from row 51"). While transactions arrive, a row can show up again on the next page.
-- The screen does not refresh by itself.
+- The screen asks for the counts again every five seconds. With 300 analysts that is 60 requests a second for numbers that seldom change.
 
 **Design.**
 - **A period in every request** (the last day, 7, 30 or 90 days, like the Overview), with a partition of the table by day, so that a list never reads more than its period.
 - **An index on the time of the transaction**, and pages cut after the last row seen (its time and ID) instead of by position; new rows then never shift a page.
 - **Counts by band from a small table kept by the worker** as it scores, not from a count at each request.
-- **A line "n new since you opened this"** that the person presses, in place of a list that moves under the cursor.
+- **One connection per screen on which the server sends a count when it changes** (server-sent events), in place of asking every five seconds. The button "n new" stays: the list is read again when the person presses it.
 
 **Measure first.** The time of the list and of the four counts at 1, 10 and 100 million rows, with and without the period.
 

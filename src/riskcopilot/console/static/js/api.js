@@ -106,6 +106,18 @@ export function get(path) {
 }
 
 /**
+ * Read from the API as the page itself, not as the person: for the numbers that are asked again
+ * every few seconds. The server answers as usual but does not count it as the person being there,
+ * so a page left open still reaches the end of its session.
+ *
+ * 人としてではなく、ページ自身として API から読む: 数秒ごとに尋ね直す数字のため。サーバーは、ふつうに答えるが、
+ * 本人がそこにいる、とは数えない。だから、開いたままのページも、セッションの終わりに行き着く。
+ */
+export function watch(path) {
+  return call("GET", path, undefined, { "X-Console-Watch": "numbers" });
+}
+
+/**
  * Send a change to the API. / API に、変更を送る。
  */
 export function post(path, body = {}, extra = {}) {

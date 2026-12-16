@@ -12,7 +12,7 @@
  * どの画面も API を通して読み、API は、呼び出しのたびに、その人をもう一度確かめる。
  */
 
-import { get, onSignedOut, post } from "./api.js";
+import { get, onSignedOut, post, watch } from "./api.js";
 import * as actions from "./actions.js";
 import * as audit from "./audit.js";
 import * as cases from "./cases.js";
@@ -22,6 +22,7 @@ import { busy, fill, h, icon, message, raw } from "./dom.js";
 import { count, words } from "./format.js";
 import { currentLanguage, LANGUAGES, setLanguage } from "./i18n.js";
 import { parseAddress } from "./listing.js";
+import * as live from "./live.js";
 import * as overview from "./overview.js";
 import * as reference from "./reference.js";
 import * as rings from "./rings.js";
@@ -131,6 +132,7 @@ function brand(tag) {
  */
 function showLogin(note = "") {
   me = null;
+  live.stop();
   hideAll();
   chat.unmount();
   reference.clear();
@@ -170,14 +172,16 @@ function showLogin(note = "") {
 }
 
 /**
- * Fetch the numbers next to the menu and write them. A failure leaves the menu without numbers.
+ * Fetch the numbers next to the menu and write them. A failure leaves the menu as it is.
+ * In: how to read (`get` when the person went to a screen, `watch` when the page asks by itself).
  *
- * メニューの横の数字を取ってきて、書く。失敗したら、数字なしのメニューのままにする。
+ * メニューの横の数字を取ってきて、書く。失敗したら、メニューはそのままにする。
+ * 入力: 読み方（本人が画面を移ったときは `get`、ページが自分で尋ねるときは `watch`）。
  */
-async function refreshBadges() {
+async function refreshBadges(read = get) {
   let overview;
   try {
-    overview = await get("/api/overview");
+    overview = await read("/api/overview");
   } catch {
     return;
   }
@@ -206,6 +210,7 @@ async function refreshBadges() {
 async function route() {
   if (!me) return;
   hideAll();
+  live.offScreen();
   const screens = offered();
   const { id, rest, params } = parseAddress(location.hash);
   if (id === "chat") {
@@ -313,6 +318,10 @@ async function start() {
       drawer,
     ),
   );
+  // From here on the numbers next to the menu are asked again every few seconds.
+  // ここから先、メニューの横の数字を、数秒ごとに尋ね直す。
+  live.onFrame(() => refreshBadges(watch));
+  live.start();
   route();
 }
 

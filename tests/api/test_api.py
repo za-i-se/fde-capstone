@@ -137,6 +137,46 @@ def test_session_ends_on_logout_idle_time_age_and_deactivation(site):
     assert last_audit(site, ANALYST_1)[:2] == ("login", "done")
 
 
+def test_requests_the_page_sends_by_itself_do_not_keep_a_session_alive_and_are_refused_after_it(site):
+    """The numbers asked again every few seconds are answered, but the idle time keeps running.
+
+    A request of a person moves the moment the session was last seen; one that says it only
+    watches does not. After 30 minutes without a person, the watching request gets 401 like any
+    other. Without this, an open page at an empty desk would never be logged out.
+
+    数秒ごとに尋ね直す数字には答えるが、操作のない時間は進み続ける。
+
+    人のリクエストは、セッションが最後に見られた時刻を動かす。見ているだけだと名乗るリクエストは、動かさない。
+    人がいないまま 30 分たつと、見ているだけのリクエストも、ほかと同じく 401 になる。
+    これがないと、誰もいない席で開いたままのページは、いつまでもログアウトされない。
+    """
+    owner, watching = site.world.owner, {"X-Console-Watch": "numbers"}
+    browser = site.login(ANALYST_1)
+
+    def last_seen():
+        """When the analyst's session was last seen. / アナリストのセッションが最後に見られた時刻。"""
+        owner.rollback()
+        return owner.execute(
+            "SELECT max(last_seen_at) FROM sessions WHERE user_id = %s AND ended_at IS NULL", (ANALYST_1,)
+        ).fetchone()[0]
+
+    owner.execute("UPDATE sessions SET last_seen_at = now() - interval '10 minutes'")
+    owner.commit()
+    ten_minutes_ago = last_seen()
+    watched = [browser.get(path, headers=watching) for path in ("/api/overview", "/api/transactions/summary")]
+    after_watching = last_seen()
+    by_person = browser.get("/api/overview")
+    after_a_person = last_seen()
+    owner.execute("UPDATE sessions SET last_seen_at = now() - interval '31 minutes'")
+    owner.commit()
+    too_late = browser.get("/api/overview", headers=watching)
+
+    assert [answer.status_code for answer in watched] == [200, 200] and watched[0].json()["cases"]["open"] > 0
+    assert after_watching == ten_minutes_ago
+    assert by_person.status_code == 200 and after_a_person > ten_minutes_ago
+    assert too_late.status_code == 401
+
+
 def test_database_holds_the_hash_of_the_session_token_not_the_token(site):
     """What is in the cookie is not in the table; its SHA-256 is.
 

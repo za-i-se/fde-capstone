@@ -12,10 +12,11 @@
  * ある支払いが、なぜ通されたのかを、人が確かめられるようにするため。
  */
 
-import { get } from "./api.js";
+import { get, watch } from "./api.js";
 import { chips, facts, fill, h, lead, message, moment, pager, scoreBar, sortTitle, table, tiles } from "./dom.js";
 import { count, money, percent, shortWhen, when, words } from "./format.js";
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
+import { onScreen } from "./live.js";
 import { reason, reasonList } from "./reference.js";
 
 const BANDS = ["none", "review", "high"];
@@ -103,10 +104,8 @@ async function summary(panel, row, limits) {
 export async function render(main, me, rest, params = new URLSearchParams()) {
   const band = BANDS.includes(params.get("band")) ? params.get("band") : "";
   const find = (params.get("find") || "").trim();
-  const [rows, numbers] = await Promise.all([
-    get(`/api/transactions?${apiQuery(params, ["band", "find", "sort", "order"])}`),
-    get(`/api/transactions/summary?${apiQuery(params, ["band", "find"], 0)}`),
-  ]);
+  const counting = `/api/transactions/summary?${apiQuery(params, ["band", "find"], 0)}`;
+  const [rows, numbers] = await Promise.all([get(`/api/transactions?${apiQuery(params, ["band", "find", "sort", "order"])}`), get(counting)]);
   const current = { sort: params.get("sort") || "occurred", order: params.get("order") || "desc" };
   const page = pageOf(params);
   const panel = h("div", { class: "split-side" });
@@ -140,6 +139,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
     h("button", { type: "submit", class: "small" }, "Find"),
     find ? h("a", { class: "button small", href: address("transactions", params, { find: null, page: null }) }, "Clear") : null,
   );
+  const fresh = h("span", { class: "fresh", role: "status" });
   const listing = table(
     [
       {
@@ -189,6 +189,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       ]),
       search,
       h("span", { class: "hint" }, `${count(numbers.matching)} transactions match. Select a column title to sort.`),
+      fresh,
     ),
     h("div", { class: "split" }, h("div", { class: "split-main" }, listing), panel),
     pager(
@@ -199,4 +200,20 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
   );
   if (rows.length) select(rows[0]);
   else fill(panel);
+
+  // While this list is on screen, its four numbers follow the server. The rows stay as they are:
+  // when more transactions match than the list was drawn with, a button says how many, and the
+  // person decides when the list is read again.
+  // この一覧が出ているあいだ、上の4つの数字はサーバーに合わせて変わる。行は、そのままにする:
+  // 一覧を描いたときより多くの取引が合うようになったら、ボタンが件数を知らせ、読み直す時は本人が決める。
+  const values = [...main.querySelectorAll(".tile-value")];
+  onScreen(async () => {
+    if (!main.isConnected) return;
+    const now = await watch(counting);
+    [now.all, now.none, now.review, now.high].forEach((value, index) => fill(values[index], count(value)));
+    const arrived = now.matching - numbers.matching;
+    if (arrived > 0) {
+      fill(fresh, h("button", { type: "button", class: "small primary", onclick: () => render(main, me, rest, params) }, `${count(arrived)} new — show`));
+    }
+  });
 }

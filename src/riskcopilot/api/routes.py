@@ -48,6 +48,7 @@ LANGUAGE_COOKIE = "rc_language"
 LANGUAGES = ("en", "ja")
 YEAR = 365 * 24 * 3600
 CONSOLE_HEADER = "riskcopilot-console"
+WATCHING = "numbers"
 router = APIRouter(prefix="/api")
 
 
@@ -82,12 +83,22 @@ def from_console(x_requested_with: Annotated[str | None, Header()] = None) -> No
 def user(
     connection: Annotated[psycopg.Connection, Depends(database)],
     rc_session: Annotated[str | None, Cookie()] = None,
+    x_console_watch: Annotated[str | None, Header()] = None,
 ) -> str:
     """The ID of the person who is logged in, or the answer 401.
 
+    A request the page sends by itself to keep its numbers current says so in a header. Such a
+    request is answered like any other but does not count as the person being there, so the
+    session of an unattended page still ends. Leaving the header out can only keep one's own
+    session alive, which every request of a person does anyway.
+
     ログインしている人の ID。ログインしていなければ、401 を返す。
+
+    ページが、数字を新しく保つために自分で送るリクエストは、ヘッダーでそう名乗る。答えはほかと同じだが、
+    本人がそこにいる、とは数えない。だから、誰も見ていないページのセッションも、終わる。
+    ヘッダーを付けなくても、自分のセッションが続くだけで、それは人のリクエストがいつもしていること。
     """
-    user_id = sessions.user_of(connection, rc_session)
+    user_id = sessions.user_of(connection, rc_session, by_person=x_console_watch != WATCHING)
     if user_id is None:
         raise HTTPException(status_code=401, detail="Log in first.")
     tracing.annotate(user__id=user_id)
