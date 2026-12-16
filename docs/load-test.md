@@ -60,7 +60,8 @@ How the scoring path is loaded: real events (the small dataset through ingestion
 | Requests that waited for a database connection | – | 302 of 304 | 456 of 2,154 |
 | Seconds waited for a connection, in all | – | 5,147 | 33 |
 
-- **The real model does not meet the design target** of 8 seconds at P95: 9.6 seconds in this run and 11.5 in an earlier one the same day (20 answers each). Nearly all of an answer's time is the model's: several calls for one question (one for each round of tools, one for the answer).
+- **The real model did not meet the design target** of 8 seconds at P95: 9.6 seconds in this run and 11.5 in an earlier one the same day (20 answers each). Nearly all of an answer's time is the model's: several calls for one question (one for each round of tools, one for the answer).
+- **After the fix it does** ([ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md)): the tools a question plainly needs now run before the model is first asked, so most answers take one round. 20 answers with the real model: P95 5.3 s, P50 3.7 s, slowest 6.5 s (`copilot_with_the_real_model_after_the_lookahead` in [load-test.json](evidence/load-test.json)).
 - With 50 people and the stand-in, our side adds little to the model's time once the fix is in: 6.3 s at P50 against 5.7 s for the model alone.
 
 ## The first bottleneck, and why
@@ -104,16 +105,39 @@ How the scoring path is loaded: real events (the small dataset through ingestion
 A design, not a measurement. What was measured is the starting point: one worker, about 1,000 a second, limited by round trips to the database; scoring itself takes 0.02 ms ([scoring-latency.json](evidence/scoring-latency.json)).
 
 1. **Fewer round trips for a transaction.** Send the batch's statements together (the driver's pipeline mode, or one statement for many rows) and read back which rows were new. The profile says four fifths of the worker's time is there, so this is the largest single step for one worker. By how much has to be measured.
-2. **Several workers on a partitioned topic.** The topic is keyed by customer already, so one customer's transactions stay in order on one partition. With 16 partitions and workers that each do 1,000 a second or more, the peak of 10,000 has room to spare; at the measured rate alone it would be 10 to 13 workers with none.
+2. **Several workers on a partitioned topic.** The topic is keyed by customer already, so one customer's transactions stay in order on one partition. The peak of 10,000 needs 10 to 13 workers at the measured rate with no room for the queue; for the 100 ms the estimate below takes 24 partitions and 24 workers.
 3. **The history the score needs must be shared.** Today each worker keeps the recent history (per customer, device, merchant) in its own memory. Per customer it stays correct with partitioning by customer. Per device and per merchant it does not: those need a shared store that answers in under a millisecond (Redis or similar), read and updated by every worker. This is the hard part of the design and the first thing to prototype.
 4. **Give the score before it is stored.** The 100 ms is for the score. Scoring takes microseconds once the history is at hand; the wait is for the commit. Publishing the score to the payment path first and storing it right after, from the same message, takes the database out of the 100 ms. The limit of 20 ms on the commit stays as the bound for what is stored.
 5. **The database at 10,000 rows a second.** Tables partitioned by day, batch writes, a replica for the console's reads so that analysts' lists do not compete with scoring. One primary handles this rate with batched writes; its failover time is what the 99.99% for scoring depends on, which is why item 4 matters.
 6. **A burst.** A queue that grows is the designed behaviour: nothing is lost (measured here). What bounds the delay is how fast workers are added when the number waiting grows; scale on that number, not on CPU, which stayed at a fifth of a core throughout.
 7. **The broker.** Three nodes with every message on all three before it is confirmed (the producer already waits for that). The loss of a broker machine was not tried here (one node).
 
-**What to measure first in an environment like production**: the per-worker rate after item 1; the latency of the shared history (item 3) at 10,000 lookups a second; the delay at P99 with 16 partitions during a rebalance.
+**What to measure first in an environment like production**: the per-worker rate after item 1; the latency of the shared history (item 3) at 10,000 lookups a second; the delay at P99 with 24 partitions during a rebalance.
+
+### Estimate: the P99 at the production peak (not measured)
+
+Arithmetic from the measured point, so that the 100 ms can be judged before an environment like production exists. Untested; the inputs are the measurements above.
+
+- **Measured point.** One worker, steady 290 a second, P99 49 ms. The same worker stored up to 800 to 1,053 a second, so it was busy about 30% of the time (290 out of about 960).
+- **Assumption.** The wait grows like one queue's: P99 ≈ 49 ms × (1 − 0.30) / (1 − busy share). Each worker owns one partition, so each is its own queue. The production network adds an allowance of 15 ms (three brokers confirming a message, a managed database in the same zone).
+- **Load per worker.** The peak of 10,000 a second spread over the partitions; the brief's average (25 million a day, 289 a second) is far lighter.
+
+| Workers (one per partition) | Rate of one worker | Busy share at the peak | Estimated P99 at the peak | Within 100 ms |
+|---|---|---|---|---|
+| 16 | 1,053 a second (best measured) | 59% | 84 ms + 15 ms = 99 ms | Only just |
+| 16 | 800 a second (worst measured) | 78% | 157 ms + 15 ms = 172 ms | No |
+| 24 | 800 a second (worst measured) | 52% | 72 ms + 15 ms = 87 ms | Yes |
+| 32 | 800 a second (worst measured) | 39% | 56 ms + 15 ms = 71 ms | Yes |
+| 24 | at the average of 289 a second | 2% | 35 ms + 15 ms = 50 ms | Yes |
+
+**What the estimate says.** 16 partitions are not enough at the worst measured rate; the design takes **24 partitions and 24 workers** for the peak, which leaves the target with 13 ms to spare at the worst rate. Item 4 (the score published before it is stored) takes the database out of the 100 ms altogether and would widen that margin; it is not counted here.
+
+**Where it does not hold.** A burst above what the workers can do (the measured burst: P99 16.8 s until the queue was cleared), and the seconds of a rebalance when a worker stops or starts. Both exceed 100 ms by design; the score is late, never lost. They are bounded by adding workers on the number of events waiting (item 6).
 
 ### The copilot at 300 analysts
+
+**Measured (2026-12-16): one API process does not serve 300 people.** 300 people for two minutes on one process with 40 database connections and the stand-in model: 1,126 requests, 194 failed (17%), P95 85 seconds; signing in took 32 seconds at the median (300 password checks on one process's CPU), and 641 of 812 requests for a database connection had to wait, 4,961 seconds in all (`copilot_with_300_people_on_one_process` in [load-test.json](evidence/load-test.json)). The first bottleneck is the one named below: a copilot answer holds a connection and a thread while the model thinks. The result is the reason for the steps below, not a measurement of them.
+
 
 - **Give the database connection back while the model is asked**, and take one again for each tool. Then a connection is held for milliseconds, and the 40 connections serve far more than 40 people.
 - **A limit of its own for copilot answers** (threads and connections), so that lists and case pages never wait behind them.

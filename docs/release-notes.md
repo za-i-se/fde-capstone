@@ -82,7 +82,7 @@ All commands run from the repository's folder after the setup in the README. "Ev
 
 In the order in which a client would feel them. The full list with reasons and plans is [exceptions.md](exceptions.md); the risks are in [risks.md](risks.md).
 
-1. **A copilot answer takes too long.** P95 was 9.6 and 11.5 seconds with the real model, against a target of 8.
+1. **The copilot's 8 seconds rest on a small sample.** P95 5.3 seconds in one run of 20 answers with the real model (9.6 and 11.5 before the tools a question plainly needs ran ahead of the model); a question that names nothing the lookahead knows still takes two or three rounds.
 2. **One scoring worker is the limit**: about 1,000 transactions a second, because it waits for the database one statement at a time.
 3. **The alert rules send no message.** Four rules are evaluated every minute and shown in Grafana; no contact point is set.
 4. **Staging holds the console, not the whole pipeline.** The API with the console, the database and the search store are deployed; the scoring worker with the event stream and the dashboards run on one machine. Staging's database is a container; after a restart it loads its last backup by itself (about ten seconds, measured), so what was written after that backup is lost.
@@ -91,7 +91,7 @@ In the order in which a client would feel them. The full list with reasons and p
 7. **Merchant monitoring covers refunds only**, not declines or chargebacks.
 8. **The health check of a release runs when asked**, and sees only a release that raises more alerts.
 9. **Long conversations are cut to the last four exchanges** without a summary.
-10. **Three of 10,000 planted names were left in part** in complaints. Name detection is for English.
+10. **Name detection is for English.** None of the planted names is left in the dataset (0 of 10,000 in complaints, 0 of 188 in merchant evidence); a name the case does not know, written in another language, depends on the detector alone.
 11. **With 50 people, some list requests wait behind copilot answers**: the queue of cases took 730 ms at P95.
 12. **The failure drills and the trace evidence script leave their topics on the local broker.** The tests and the load test remove theirs.
 13. **Connections are not encrypted** on the one machine, and only the vault's values are encrypted at rest.

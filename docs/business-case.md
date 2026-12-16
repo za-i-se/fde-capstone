@@ -86,7 +86,7 @@ The scoring path uses no language model at all. A score costs 0.02 milliseconds 
 | Seconds from the first alert to an open case | 0.1 steady; 17 in a burst above the limit | 30 | [load-test.json](evidence/load-test.json) |
 | Fraud recall at the alert budget | 0.916 | 0.80 or more | [scoring-evaluation.json](evidence/scoring-evaluation.json) |
 | Share of alerts that analysts confirm | Countable since cases are closed with an outcome ([ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)); the outcomes in the demo data are simulated, so there is no real value yet | Reported | Needs outcomes given by analysts |
-| Copilot answer, P95 | 9.6 to 11.5 seconds | 8 | [load-test.json](evidence/load-test.json) |
+| Copilot answer, P95 | 5.3 seconds (9.6 to 11.5 before the lookahead) | 8 | [load-test.json](evidence/load-test.json) |
 | Sentences the check dropped from answers and letters | 0 of 325 claims in letters | Reported | The drafts and chat tables |
 | Model cost for a letter and for an answer | $0.0007 each | Reported | The record of model calls |
 | Unmasks by person and week; refused attempts | Recorded | Reported, with an alert on the unusual | The audit log |

@@ -17,14 +17,14 @@
 |---|---|---|---|---|
 | 1 日 2,500 万件の取引 | その量では **UNTESTED** | そこから出る平均の速さ（1 秒 289 件）を、ノート PC 1 台で 3 分間保った: 52,200 件、失ったものなし（[load-test.json](evidence/load-test.json)） | 機械が 1 台。この速さの 1 日分は 30 GB | 本番に近い環境で、1 秒 289 件を丸 1 日流す |
 | ピークは 1 秒 10,000 件 | **UNTESTED**。worker 1 つでは、その約 10 分の 1 | worker 1 つで 1 秒 800〜1,053 件。1 秒 1,580 件の急増では 17,448 件がたまり、失ったものはなかった | worker は、データベースの返事を 1 文ずつ待つ（時間の 81%）。partition 1 つ、worker 1 つ | [戦略](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99) の 1〜7 を、1 つずつ測りながら |
-| Fraud の score は 100 ms 以内（P99） | 1 台の機械、1 秒 289 件では **Met**。ピークでは **UNTESTED** | イベントを送る予定の時刻から、score が確定するまで: P99 49 ms、最悪 112 ms | worker 1 つの限界を超えると、遅延は、たまった列の長さになる: 急増で 17 秒 | score を保存の前に配る。待ちの件数で worker を増やす |
+| Fraud の score は 100 ms 以内（P99） | 1 台の機械、1 秒 289 件では **Met**。ピークでは **UNTESTED** | イベントを送る予定の時刻から、score が確定するまで: P99 49 ms、最悪 112 ms | worker 1 つの限界を超えると、遅延は、たまった列の長さになる: 急増で 17 秒 | partition と worker を 24 にする: 測った点からの試算で、ピークの P99 は約 87 ms（[estimate](load-test.md#estimate-the-p99-at-the-production-peak-not-measured)）。score を保存の前に配る。待ちの件数で worker を増やす |
 | 最初の alert から 30 秒以内に case | 行ったテストでは **Met** | case は、alert と同じデータベースのトランザクションで開く: 一定の負荷で最大 112 ms、急増で 17 秒 | 試したより長い急増では、列がもっと長くなる。worker 1 つでは、上限がない | 上と同じ |
-| Copilot の答えは 8 秒以内（P95） | **Not met** | 本物のモデルで、20 回答ずつの 2 回: 9.6 秒と 11.5 秒。中央値は 5.7 秒と 7.1 秒 | ほとんどすべてが、モデルの時間: tool の往復ごとに 1 回、答えに 1 回、モデルを呼ぶ | 答えを、書かれるそばから見せる。よくあるキューの質問は、コードで答える。簡単な質問では往復を減らす（[production-design.md](production-design.md#the-copilot-and-the-api-at-300-analysts)） |
+| Copilot の答えは 8 秒以内（P95） | **20 回答の 1 回で満たした** | 質問が明らかに必要とする道具をモデルより先に実行するようにして、本物のモデルで 5.3 秒、中央値 3.7 秒（[ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md)）。前は 9.6 秒と 11.5 秒 | P95 に対して 20 回答は少ない標本。先に実行する仕組みが見分けられない質問は、今も 2〜3 往復かかる | 答えを、書かれるそばから見せる。よくあるキューの質問は、コードで答える。簡単な質問では往復を減らす（[production-design.md](production-design.md#the-copilot-and-the-api-at-300-analysts)） |
 | 加盟店 4 万 | **UNTESTED** | データセットの加盟店は 500 | 課題文が、データセットを約 10 万件と定めている | 設計の中に、加盟店ごとのものはない。顧客の加盟店の一覧で試す |
 | Alert の種類 120 以上 | その幅では **Not built** | 4 つのルールと、reason code を出すモデル | 試作が見せているのは仕組みで、顧客のルール一式ではない | 顧客のルールを、1 つずつテストつきで移す |
 | Dispute は週 6,000 件 | 速さとしては **UNTESTED** | dispute は全部で 3,000 件。反論文 1 通は、中央値で 4.8 秒 | データセットの大きさ | 反論文は 1 通ずつ、互いに関係なく下書きする。1 週間の量は、数個のプロセスでさばける仕事の列 |
-| 同時に 300 人のアナリスト | **UNTESTED**。50 人を試した | 50 人で 2 分間: 2,204 リクエスト、失敗なし。モデルは、本物と同じだけ待つ代役 | リクエストは、モデルが考えているあいだ、データベースの接続とスレッドを握る | モデルを待つあいだ接続を返す。API のインスタンスを複数にする |
-| Scoring の可用性 99.99% | **UNTESTED**。試作では満たせない | どの部品も 1 つしかない。ブローカー、provider、ベクトルの置き場所の障害を起こし、回復を確かめた（[failure-drills.json](evidence/failure-drills.json)） | 機械が 1 台 | [production-design.md](production-design.md#availability) |
+| 同時に 300 人のアナリスト | **API 1 つでは満たさない**。設計の 6 つは UNTESTED | 50 人: 2,204 リクエスト、失敗なし。300 人を API 1 つで: 1,126 リクエストのうち 194 が失敗、P95 85 秒（[load-test.json](evidence/load-test.json) の `copilot_with_300_people_on_one_process`）。モデルは、本物と同じだけ待つ代役 | リクエストは、モデルが考えているあいだ、データベースの接続とスレッドを握る | モデルを待つあいだ接続を返す。API のインスタンスを複数にする |
+| Scoring の可用性 99.99% | **UNTESTED**。試作では満たせない | どの部品も 1 つしかない。ブローカー、provider、ベクトルの置き場所の障害を起こし、回復を確かめた（[failure-drills.json](evidence/failure-drills.json)） | 機械が 1 台 | 停止時間の見積もりで、1 年に許される 53 分のうち約 17 分。実測した時間と、仮定した頻度から（[production-design.md](production-design.md#availability)） |
 | Copilot の可用性 99.9% | **UNTESTED** | provider を切ると、人は 0.02 秒で平易な文を受け取り、ほかはすべて動き続ける | 機械が 1 台。provider が 1 つ | 2 つめのモデルの endpoint。同じ breaker |
 | Scoring は LLM に依存しない | **Met** | worker は、モデルのコードを読み込まない（読み込めば失敗するテストがある）。provider を切った状態で、scoring はふだんの 1.02 倍の速さだった | | |
 | プロンプト、embedding、ログに、平文のカードや口座のデータがない | **Met** | 仕込んだ 410 の値を、すべての出口で探した: 見つからなかった | | |
@@ -56,7 +56,7 @@
 | **アップロードされたファイルを、マルウェアの検査にかけていない** | 試作に、検査の道具がない | 先頭のバイトで判定した 3 つの形式、5 MB、dispute 1 件に 1 時間 10 個。API はファイルを開かない。intake は文字を取り出して、ファイルを消す | intake の前に、検査の道具 |
 | **コンテナのイメージを scan していない** | pipeline が scan するのは、依存とシークレット。イメージではない | 依存は版を固定し、security gate で scan する | security gate に、イメージの scan |
 | **API に、全体の rate limit がない** | 必要だった所にだけ入れた | copilot は 1 人 10 分に 30 問まで。ログインはロックする。アップロードには上限がある | load balancer での rate limit |
-| **氏名の検出は英語向け。** 仕込んだ 10,000 の氏名のうち 3 つが、一部残った | データセットの苦情は英語 | case から分かっている氏名は、正確に消す。それ以外は、検出器が見つける（[text-protection-leak-rate.json](evidence/text-protection-leak-rate.json)） | 顧客が書く言語のための検出 |
+| **氏名の検出は英語向け。** データセットでは、仕込んだ氏名は1つも残らない（苦情 10,000 のうち 0、加盟店の evidence 188 のうち 0）。分かっている氏名の各語も単独で消すようにしたあとの値。case が知らない氏名が英語以外で書かれた場合は、検出器だけが頼り | データセットの苦情は英語 | case から分かっている氏名（差出人、異議の口座名義、evidence のパックでラベルの付いた氏名）は、丸ごとと1語ずつの両方で、正確に消す。それ以外は、検出器が見つける（[text-protection-leak-rate.json](evidence/text-protection-leak-rate.json)） | 顧客が書く言語のための検出 |
 | **Release の健康の検査は、尋ねられたときに動く。見張ってはいない。** 見つけるのは、alert を増やす release だけ | 訓練のために作った | 毎秒尋ねたとき、悪い release を 6 秒で見つけた | 定期的に動かす、人を呼び出す、逆向きの検査 |
 | **仕込まれた脆弱性を、まだ修正していない** | 審査側の seed pack は、発表のときに渡される | scan、手順書、報告のひな形は用意してある（[docs/vuln](vuln/playbook.ja.md)） | 当日に行い、報告にまとめる |
 

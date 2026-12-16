@@ -86,7 +86,7 @@ Scoring の経路は、言語モデルをまったく使いません。score 1 �
 | 最初の alert から、case が開くまでの秒数 | 一定の負荷で 0.1。限界を超える急増で 17 | 30 | [load-test.json](evidence/load-test.json) |
 | 決めた alert の件数での fraud の recall | 0.916 | 0.80 以上 | [scoring-evaluation.json](evidence/scoring-evaluation.json) |
 | アナリストが fraud と確認した alert の割合 | case を outcome 付きで閉じるようになったので、数えられる（[ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)）。デモ用のデータの outcome は模擬なので、本物の値はまだない | 報告する | アナリストが付けた outcome が要る |
-| Copilot の答えの P95 | 9.6〜11.5 秒 | 8 | [load-test.json](evidence/load-test.json) |
+| Copilot の答えの P95 | 5.3 秒（先に道具を実行する前は 9.6〜11.5 秒） | 8 | [load-test.json](evidence/load-test.json) |
 | 検査が、答えと反論文から落とした文 | 反論文の主張 325 のうち 0 | 報告する | 下書きとチャットの表 |
 | 反論文 1 通、答え 1 つあたりのモデルの費用 | どちらも 0.0007 ドル | 報告する | モデルの呼び出しの記録 |
 | 人ごと・週ごとの unmask の件数。拒否された試み | 記録している | 報告し、異常なら知らせる | audit log |

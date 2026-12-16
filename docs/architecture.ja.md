@@ -86,7 +86,7 @@
 | 平均の速さ | | 25,000,000 ÷ 86,400 = **1 秒 289 件**。ピークはその 35 倍 |
 | Stream | 届いたままのイベントは 0.5 KB。保護すると約 0.9 KB | 1 日 22 GB。3 つの複製を 7 日保持すると、**約 470 GB**。ピークでは 1 秒に 9 MB が届く |
 | データベースの行 | 取引 1 件（score、alert、case を含む）で 1.2 KB（53,500 件で 64 MB。[load-test.json](evidence/load-test.json)） | **1 日 30 GB**、1 か月 0.9 TB。だから、表を日ごとに分割し、データベースには 90 日分（2.7 TB）、それより古い日は object storage にファイルとして置く |
-| Scoring worker | worker 1 つで、1 秒 800〜1,050 件を保存して scoring する。限界を決めているのは CPU ではなく、データベースとの往復（[load-test.md](load-test.md)） | 平均には worker 1 つで足りる。**ピークには、測った値で 10〜13 個。書き込みをまとめたうえで、16 の partition を計画**（ピークの最中に worker が 1 つ落ちてもよいように） |
+| Scoring worker | worker 1 つで、1 秒 800〜1,050 件を保存して scoring する。限界を決めているのは CPU ではなく、データベースとの往復（[load-test.md](load-test.md)） | 平均には worker 1 つで足りる。**ピークには、測った値で 10〜13 個。24 の partition と worker を計画**（測った中で最も遅い速さでも P99 を 100 ms 以内に収め、ピークの最中に worker が 1 つ落ちてもよいように。[試算](load-test.md#estimate-the-p99-at-the-production-peak-not-measured)） |
 | Scoring そのもの | score 1 つに 0.02 ms（[scoring-latency.json](evidence/scoring-latency.json)） | どの速さでも、CPU は限界にならない。限界は、データベースとの往復と、共有する履歴 |
 | Score の遅延 | ノート PC 1 台、1 秒 289 件で P99 が 49 ms | 100 ms の目標は、1 台の機械で平均の速さなら満たす。ピークでは、[戦略](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99) の 1〜4 しだい |
 | Dispute と evidence | evidence のある dispute 1 件にファイル 2.1 個、文書 1 つに chunk 2.8 個、ベクトル 1 つ 1.5 KB | 週 6,000 件は年 31 万件。ファイル約 65 万個、chunk 180 万個で、**ベクトルは年 3 GB**。検索は、規模の問題にならない |
@@ -155,7 +155,7 @@
 | 1 日 2,500 万件、ピーク 1 秒 10,000 件 | partition と、それぞれの worker。書き込みをまとめる。score を保存の前に配る | 平均の速さ（1 秒 289 件）を、ノート PC で 3 分間保った。**ピークは未検証** |
 | Score は 100 ms 以内（P99） | scoring は 0.02 ms。確定は 20 ms が上限 | 1 台の機械、1 秒 289 件で P99 49 ms。**ピークでは未検証** |
 | 最初の alert から 30 秒以内に case | case は、alert と同じデータベースのトランザクションの中で開く | 一定の負荷で最大 112 ms。worker 1 つの限界を超える急増で 17 秒 |
-| Copilot の答えは 8 秒以内（P95） | ほとんどすべてが、モデルの時間 | **満たしていない**: 20 回答ずつの 2 回で、9.6 秒と 11.5 秒 |
+| Copilot の答えは 8 秒以内（P95） | ほとんどすべてが、モデルの時間。そのため、質問が明らかに必要とする道具を、モデルに尋ねる前に実行する（[ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md)） | **1 回の測定で満たした**: 20 回答で 5.3 秒（前は 9.6 秒と 11.5 秒） |
 | 加盟店 4 万、alert の種類 120 以上、dispute 週 6,000 件、アナリスト 300 人 | 設計の中に、加盟店ごとのものはない。検索と反論文は、この規模では小さい（4 章） | 同時 50 人を試した。**300 人と加盟店 4 万は未検証** |
 | Scoring 99.99%、copilot 99.9% | scoring の経路に、1 つしかないものを置かない。scoring は、モデルにもベクトルの置き場所にも頼らない | ブローカー、モデルの provider、ベクトルの置き場所の障害を起こして試した（[failure-drills.json](evidence/failure-drills.json)）。**長い期間での可用性は未検証** |
 | Scoring は LLM に依存しない | worker は、モデルのコードを読み込まない。読み込んだら失敗するテストがある | provider を切った状態で、scoring はふだんの 1.02 倍の速さだった |

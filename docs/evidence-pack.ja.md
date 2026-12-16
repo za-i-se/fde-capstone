@@ -48,7 +48,7 @@
 | 役割がしてはならないことは、拒否され、記録される | カード番号の全桁、ほかの加盟店の記録、制限されたメモ、取り消された役割、権限のない unmask: どれも拒否され、audit の行が残る | [access-control-negative-tests.json](evidence/access-control-negative-tests.json) | `uv run python scripts/access_negative_tests.py` |
 | 承認の workflow は、迂回できない | 失敗しなければならない 14 の試み。どれも拒否され、記録された。2 回実行されたものはない | [privileged-actions.json](evidence/privileged-actions.json) | `uv run python scripts/privileged_actions_evidence.py` |
 | 仕込んだ値は、検索の索引にも、ベクトルにも、プロンプトにも届かない | 410 のうち 0。28,554 個の chunk、embedding のモデルに渡したすべての文、ベクトルの置き場所のすべての点、67 のプロンプトと答えで | [search-index-leak-check.json](evidence/search-index-leak-check.json)、[draft-evaluation.json](evidence/draft-evaluation.json) | `uv run python scripts/check_search_index_leaks.py` |
-| 自由記述は、保護される | 値の種類ごと、保護の段階ごとの件数。氏名 10,000 件のうち 3 件が、一部残った | [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json) | `uv run python scripts/measure_text_protection.py` |
+| 自由記述は、保護される | 値の種類ごと、保護の段階ごとの件数。仕込んだ氏名は1つも残らない（苦情 10,000 のうち 0、evidence 188 のうち 0） | [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json) | `uv run python scripts/measure_text_protection.py` |
 | Console は、役割ごとに、その役割の画面だけを見せる | ブラウザでの確認の手順。手で書いたもの | [console-browser-check.md](evidence/console-browser-check.md) | 手作業 |
 
 ## 5. Load test と障害のテストの結果
@@ -60,7 +60,7 @@
 | 課題文の平均の速さを保ち、score の遅延は 100 ms を下回る | 1 秒 289 件を 3 分間: P50 35、P95 45、P99 49 ms。52,200 件を送り、保存し、scoring した | [load-test.json](evidence/load-test.json) | `make load` |
 | Worker 1 つの限界を超える負荷でも、何も失わない | 1 秒 1,580 件を 30 秒: 終わりに 17,448 件が待ち、24 秒で解消。73,500 件のうち、失ったものも二重に保存したものも 0 | 同じ | |
 | 同時 50 人 | 2,204 リクエスト、失敗なし。答えは、中央値で 6.3 秒 | 同じ | |
-| 本物のモデルの答えの時間 | P95 9.6 秒（目標 8 秒: 届いていない） | 同じ | |
+| 本物のモデルの答えの時間 | P95 5.3 秒（目標 8 秒: 届いた。先に道具を実行する前は 9.6 秒） | 同じ | |
 | ブローカーを kill、provider を切断、ベクトルの置き場所を停止 | 失ったものも二重になったものもなし。scoring はふだんの 1.02 倍の速さ。劣化を告げる平易な答えが 0.02 秒。キーワード検索が 0.08 秒。どれも回復した | [failure-drills.json](evidence/failure-drills.json) | `make drills` |
 
 ![直す前と後の、score の遅延](images/chart-scoring-delay.ja.svg)

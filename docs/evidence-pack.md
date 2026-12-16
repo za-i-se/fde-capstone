@@ -48,7 +48,7 @@ Not written yet. The panel hands over the seed pack at the presentation; the rem
 | What a role must not do is refused and recorded | A full card number, another merchant's records, restricted notes, a revoked role, an unmask without entitlement: each refused, each with its audit rows | [access-control-negative-tests.json](evidence/access-control-negative-tests.json) | `uv run python scripts/access_negative_tests.py` |
 | The approval workflow cannot be got around | 14 attempts that have to fail, each refused and recorded; nothing executed twice | [privileged-actions.json](evidence/privileged-actions.json) | `uv run python scripts/privileged_actions_evidence.py` |
 | No planted value reaches the search index, the vectors or a prompt | 0 of 410 in 28,554 chunks, every text given to the embedding model, every point of the vector store, 67 prompts and answers | [search-index-leak-check.json](evidence/search-index-leak-check.json), [draft-evaluation.json](evidence/draft-evaluation.json) | `uv run python scripts/check_search_index_leaks.py` |
-| Free text is protected | By kind of value and by step of the protection; 3 of 10,000 names left in part | [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json) | `uv run python scripts/measure_text_protection.py` |
+| Free text is protected | By kind of value and by step of the protection; no planted name left (0 of 10,000 in complaints, 0 of 188 in evidence) | [text-protection-leak-rate.json](evidence/text-protection-leak-rate.json) | `uv run python scripts/measure_text_protection.py` |
 | The console shows each role its own screens only | A walk-through in a browser, written down by hand | [console-browser-check.md](evidence/console-browser-check.md) | By hand |
 
 ## 5. Load and failure test results
@@ -60,7 +60,7 @@ Read in full in [load-test.md](load-test.md).
 | The brief's average rate is held, and the delay of a score is under 100 ms | 289 a second for three minutes: P50 35, P95 45, P99 49 ms; 52,200 sent, stored and scored | [load-test.json](evidence/load-test.json) | `make load` |
 | More load than one worker can take loses nothing | 1,580 a second for 30 seconds: 17,448 waiting at the end, cleared in 24 seconds; 0 of 73,500 lost or stored twice | the same | |
 | 50 people at once | 2,204 requests, none failed; an answer in 6.3 seconds at the median | the same | |
-| The real model's answer time | P95 9.6 seconds (target 8: not met) | the same | |
+| The real model's answer time | P95 5.3 seconds (target 8: met; 9.6 before the lookahead) | the same | |
 | The broker killed, the provider cut off, the vector store stopped | Nothing lost or doubled; scoring at 1.02 times its usual rate; a plain degraded answer in 0.02 seconds; keyword search in 0.08 seconds; each recovered | [failure-drills.json](evidence/failure-drills.json) | `make drills` |
 
 ![Delay of a score before and after the fix](images/chart-scoring-delay.svg)

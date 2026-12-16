@@ -8,7 +8,7 @@ Two items are not designs but the next steps of this project, and they will move
 
 ## Reaching 10,000 transactions a second
 
-The seven steps are in [load-test.md](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99), because they start from what the load test measured: one worker stores and scores about 1,000 a second, limited by round trips to the database (81% of its time), with scoring itself at 2%. In short: send a batch's statements together; one worker for each of 16 or more partitions keyed by customer; move the history the score needs into a shared store; publish the score before it is stored; partition the tables by day; add workers by the number of events waiting; three brokers.
+The seven steps are in [load-test.md](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99), because they start from what the load test measured: one worker stores and scores about 1,000 a second, limited by round trips to the database (81% of its time), with scoring itself at 2%. In short: send a batch's statements together; one worker for each of 24 partitions keyed by customer (16 are not enough at the worst measured rate: [the estimate](load-test.md#estimate-the-p99-at-the-production-peak-not-measured)); move the history the score needs into a shared store; publish the score before it is stored; partition the tables by day; add workers by the number of events waiting; three brokers.
 
 **The hard part** is the shared history. Per customer it stays correct when the topic is partitioned by customer. Per device, per merchant and per receiving account it does not, because two workers see the same device. Those counters need a store every worker reads and updates in under a millisecond. That store is the first thing to prototype and measure.
 
@@ -40,6 +40,29 @@ The seven steps are in [load-test.md](load-test.md#the-way-to-10000-transactions
 - **A worker that stops hands its partition over at once** (built after the bad-release drill showed 45 seconds of waiting: [ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)).
 - **A release is the most likely cause of an outage.** The three gates, the manifest check at start, the health check of a release against the one before, and a rollback measured in seconds are the answer to that ([bad-release-drill.json](evidence/bad-release-drill.json)). Production adds a small share of traffic first.
 - **The copilot degrades in the open.** When the model is slow or gone, a person gets a plain sentence in 0.02 seconds instead of a timeout, and everything that does not need a model keeps working.
+
+**The downtime budget (an estimate, not a measurement).** Availability cannot be measured in a week; it can be budgeted. Each line is how often a kind of failure is assumed to happen in a year, times how long scoring stops when it does. The durations marked "measured" come from the drills; the frequencies are assumptions to be replaced by the client's history.
+
+| Cause | Assumed a year | Scoring stops for | Minutes a year |
+|---|---|---|---|
+| A bad release, found by its share of alerts and rolled back | 6 (one release in eight, weekly releases) | 16.6 seconds (measured: [bad-release-drill.json](evidence/bad-release-drill.json)) | 2 |
+| A worker stops; its partition moves to another | 50 | 10 seconds (handover at once, [ADR 0029](adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md); not measured on 24 partitions) | 8 |
+| A broker node is lost; a new leader is chosen | 12 | 10 seconds (a design figure; one node here) | 2 |
+| The database fails over to its standby | 4 | 0 once scores are published before they are stored (step 4); 60 seconds without it | 0 (4) |
+| A zone is lost; traffic moves to the other zones | 1 | 5 minutes (a design figure) | 5 |
+| The model provider or the vector store is down | any | 0: scoring uses neither (measured: [failure-drills.json](evidence/failure-drills.json)) | 0 |
+| **Total** | | | **17 (21 without step 4) of the 53 allowed** |
+
+What the budget says: the 99.99% holds if releases stay quick to undo and scoring never waits for anything it does not need, both of which are built and measured; the zone and broker lines are design figures. The copilot's 99.9% (8.8 hours) is dominated by the model provider: a breaker in front of the model, a second deployment of the model in the other Indian region, and a plain sentence in 0.02 seconds when both are gone (measured) keep everything but the answers working.
+
+**The brief's scale beyond transactions, and what holds it.**
+
+| The brief | In the prototype | Why the design holds it | Tested |
+|---|---|---|---|
+| 40,000 merchants | 500 | A merchant is read by its key; the monitoring of one merchant reads that merchant's transactions (an index); the daily pass over all merchants is one aggregation over the day's transactions, so its cost follows transactions, not merchants. 40,000 rows are a few megabytes | No (untested) |
+| 120 or more alert types | 22 (4 rules, 18 model reasons) | An alert type is a reason code. Alerts store their codes as a list with no fixed set; the queue, the case and the dashboards group by code. In production the rules become data versioned in the release manifest ([ADR 0021](adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)), so a new type is a release, not code | No (untested) |
+| 6,000 disputes a week | 3,000 in all | 860 a day, one every 100 seconds; a letter takes 4.8 seconds at the median and about $0.0007 ([architecture.md](architecture.md#4-capacity-what-the-briefs-numbers-mean-in-machines-and-bytes)) | Speed of one letter only |
+| 300 analysts at once | 50 tested, 300 on one process | See [the copilot and the API at 300 analysts](#the-copilot-and-the-api-at-300-analysts) | 300 on one process: 17% failed, P95 85 s, so one process is not enough (measured); the steps there are not measured |
 
 **Not designed here.** Maintenance windows, capacity for the loss of a whole region at the peak, and the client's own targets for recovery time and data loss.
 

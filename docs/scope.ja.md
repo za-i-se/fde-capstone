@@ -25,7 +25,7 @@
 | 機能 | 状態 | いまあるもの | 本番で追加に必要なもの |
 |---|---|---|---|
 | カード番号は ingestion でトークンにし、BIN と下 4 桁を残す。CVV と有効期限は捨てる。氏名・連絡先・口座はトークンにし、値は vault に暗号化して置く。IP アドレスは、トークンと、サブネットのトークン | **Built** | 同じ値は、どのデータでも同じトークンになる。ingestion より先に、平文の値を持つものはない（[architecture.md](architecture.ja.md#3-信頼の境界と機密データが平文で存在する場所)） | ゲートウェイの edge でのトークン化。HSM の中の鍵。鍵の入れ替え（[production-design.md](production-design.md#key-management-and-the-scope-of-card-data-rules)） |
-| 自由記述（苦情、evidence、メモ）を、ルールと氏名の検出で保護する | **Built** | 苦情に仕込んだ氏名 10,000 件のうち、丸ごと残ったものは 0、一部が残ったものは 3。メール・電話・口座・カード番号は、残ったものなし（[text-protection-leak-rate.json](evidence/text-protection-leak-rate.json)）。加盟店の evidence では、仕込んだ 970 の値のうち、PDF の文字でも OCR の文字でも、残ったものなし（[evidence-ingestion-check.json](evidence/evidence-ingestion-check.json)） | 英語以外の言語の氏名の検出。検出器が「氏名ではないのに消したもの」の確認 |
+| 自由記述（苦情、evidence、メモ）を、ルールと氏名の検出で保護する | **Built** | 苦情に仕込んだ氏名 10,000 件と、加盟店の evidence の 188 件のうち、丸ごとでも一部でも、残ったものは 0。メール・電話・口座・カード番号は、残ったものなし（[text-protection-leak-rate.json](evidence/text-protection-leak-rate.json)）。加盟店の evidence では、仕込んだ 970 の値のうち、PDF の文字でも OCR の文字でも、残ったものなし（[evidence-ingestion-check.json](evidence/evidence-ingestion-check.json)） | 英語以外の言語の氏名の検出。検出器が「氏名ではないのに消したもの」の確認 |
 | すべての出口での leak test（漏えいのテスト）: stream と表、検索の索引とベクトル、プロンプトと答え、ログ、trace、チャット | **Built** | 既知の値をテストデータに仕込み、出口ごとに探す。見つからなかった。このテストは security gate で動く | 本物の形式の、本番に近い量に対する同じテスト |
 | 値 1 つの unmask | **Built** | データベースの関門を通す。関門は役割を確かめ、何かを返す前に依頼を記録する。画面は自分で消える | 値の種類によっては、2 人めの承認。unmask の件数が異常なときの知らせ |
 
