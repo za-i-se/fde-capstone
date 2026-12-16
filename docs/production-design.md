@@ -118,6 +118,23 @@ This is a mapping of principles to what the design does. It is not a legal or co
 
 **Measure first.** The time to the first words; the share of questions that need no model.
 
+## The list of every scored transaction as it grows
+
+**What is built.** Every transaction gets a row in `scores`, whether it raised an alert or not, and the console lists them all ([ADR 0020](adr/0020-console-as-a-static-page-built-from-text-only.md)). The list reads the database at each request: a new transaction is on top after the next load, and the counts by band are counted again each time. On 60,000 transactions this takes milliseconds.
+
+**What does not hold at volume.**
+- The list sorts by time without an index on it, and counts every row for the four numbers above it. At millions of rows both become scans.
+- Pages are cut by position ("from row 51"). While transactions arrive, a row can show up again on the next page.
+- The screen does not refresh by itself.
+
+**Design.**
+- **A period in every request** (the last day, 7, 30 or 90 days, like the Overview), with a partition of the table by day, so that a list never reads more than its period.
+- **An index on the time of the transaction**, and pages cut after the last row seen (its time and ID) instead of by position; new rows then never shift a page.
+- **Counts by band from a small table kept by the worker** as it scores, not from a count at each request.
+- **A line "n new since you opened this"** that the person presses, in place of a list that moves under the cursor.
+
+**Measure first.** The time of the list and of the four counts at 1, 10 and 100 million rows, with and without the period.
+
 ## Metrics and dashboards
 
 **State: built.** The console's Overview for the people who do the work ([ADR 0034](adr/0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.md)), and for running the service two Grafana dashboards and three alert rules, on numbers from two places ([ADR 0032](adr/0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.md), [ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)).
