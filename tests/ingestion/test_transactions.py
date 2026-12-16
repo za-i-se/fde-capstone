@@ -18,6 +18,7 @@ import time
 import pandas as pd
 import psycopg
 import pytest
+from confluent_kafka.admin import AdminClient
 
 from datagen.build import stream_event
 from riskcopilot.ingestion.mapping import to_transaction_from_csv, to_transaction_from_stream
@@ -525,6 +526,14 @@ def test_terminated_worker_leaves_its_group_so_that_the_next_one_reads_at_once(
         producer.publish(topic, "k", b"not an event")
         producer.flush()
         deadline = time.monotonic() + 60
+        # Subscribe only once the worker has made the dead-letter topic: a subscription to a topic
+        # that does not exist yet fails at once. It reads from the start, so nothing is missed.
+        # ワーカーが dead-letter の topic を作ってから購読する: まだない topic の購読は、すぐ失敗する。
+        # 先頭から読むので、取りこぼしはない。
+        admin = AdminClient({"bootstrap.servers": bootstrap})
+        while f"{topic}.dead-letters" not in admin.list_topics(timeout=5).topics:
+            assert worker.poll() is None and time.monotonic() < deadline, "the worker did not read in time"
+            time.sleep(0.5)
         set_aside = KafkaConsumer(bootstrap, f"{topic}.dead-letters", f"reader-{uuid.uuid4().hex[:6]}")
         while set_aside.poll(1) is None:
             assert worker.poll() is None and time.monotonic() < deadline, "the worker did not read in time"
