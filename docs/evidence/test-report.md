@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 12:04 UTC, on commit `8a671cc`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 12:31 UTC, on commit `9a55aa3`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 459 | 459 | 0 | 0 | 0 | 448 |
-| Security gate | 292 | 292 | 0 | 0 | 0 | 233 |
+| Functional gate | 462 | 462 | 0 | 0 | 0 | 461 |
+| Security gate | 330 | 330 | 0 | 0 | 0 | 232 |
 | Quality gate | 20 | 20 | 0 | 0 | 0 | 59 |
-| **All** | **771** | **771** | **0** | **0** | **0** | **740** |
+| **All** | **812** | **812** | **0** | **0** | **0** | **752** |
 
 ## Functional gate
 
@@ -46,6 +46,7 @@ Written by `make test-report` on 2026-12-16 12:04 UTC, on commit `8a671cc`. The 
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 16 | 16 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/stream/test_stream.py](../../tests/stream/test_stream.py) | 4 | 4 | 0 | 0 | 0 |
+| [tests/test_attack_pack.py](../../tests/test_attack_pack.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/test_ci_scope.py](../../tests/test_ci_scope.py) | 24 | 24 | 0 | 0 | 0 |
 | [tests/test_demo.py](../../tests/test_demo.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/test_evidence_charts.py](../../tests/test_evidence_charts.py) | 4 | 4 | 0 | 0 | 0 |
@@ -65,7 +66,7 @@ Written by `make test-report` on 2026-12-16 12:04 UTC, on commit `8a671cc`. The 
 | [tests/access/test_a2a.py](../../tests/access/test_a2a.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
-| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 9 | 9 | 0 | 0 | 0 |
+| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
@@ -85,20 +86,21 @@ Written by `make test-report` on 2026-12-16 12:04 UTC, on commit `8a671cc`. The 
 | [tests/ingestion/test_ingestion.py](../../tests/ingestion/test_ingestion.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 1 | 1 | 0 | 0 | 0 |
-| [tests/inspection/test_inspection.py](../../tests/inspection/test_inspection.py) | 16 | 16 | 0 | 0 | 0 |
+| [tests/inspection/test_inspection.py](../../tests/inspection/test_inspection.py) | 20 | 20 | 0 | 0 | 0 |
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 4 | 4 | 0 | 0 | 0 |
-| [tests/llm/test_untrusted.py](../../tests/llm/test_untrusted.py) | 23 | 23 | 0 | 0 | 0 |
+| [tests/llm/test_untrusted.py](../../tests/llm/test_untrusted.py) | 33 | 33 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 1 | 1 | 0 | 0 | 0 |
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/protection/test_presidio_detector.py](../../tests/protection/test_presidio_detector.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/protection/test_records.py](../../tests/protection/test_records.py) | 16 | 16 | 0 | 0 | 0 |
-| [tests/protection/test_text.py](../../tests/protection/test_text.py) | 40 | 40 | 0 | 0 | 0 |
+| [tests/protection/test_text.py](../../tests/protection/test_text.py) | 62 | 62 | 0 | 0 | 0 |
 | [tests/protection/test_tokens.py](../../tests/protection/test_tokens.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/protection/test_vault.py](../../tests/protection/test_vault.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 1 | 1 | 0 | 0 | 0 |
+| [tests/test_attack_pack.py](../../tests/test_attack_pack.py) | 1 | 1 | 0 | 0 | 0 |
 | [tests/test_log_safety.py](../../tests/test_log_safety.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/test_seed_scan.py](../../tests/test_seed_scan.py) | 1 | 1 | 0 | 0 | 0 |
 | [tests/test_tracing.py](../../tests/test_tracing.py) | 8 | 8 | 0 | 0 | 0 |
