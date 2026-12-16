@@ -69,6 +69,7 @@ All commands run from the repository's folder after the setup in the README. "Ev
 | Traces | `make traces`, then run ingestion and the worker with `TRACE_ENDPOINT` set | One trace from a file to a score; no sensitive value on any span | [tracing.json](evidence/tracing.json) |
 | Failure and recovery | `make drills` | The broker killed, the provider cut off, the vector store stopped; what each did and how it recovered | [failure-drills.json](evidence/failure-drills.json) |
 | Load | `make load` (about 17 minutes; asks the real model 20 questions); for 300 people: `uv run python -m scripts.load_test --only chat --people 300 --out <file>` | Throughput, P50, P95, P99, errors; the bottlenecks before and after | [load-test.md](load-test.md), [load-test.json](evidence/load-test.json) |
+| Hostile files are stopped | `make attack-pack` (about one minute) | 14 files handed over as an administrator: 8 refused whole, 10 rows stopped with their reason, card testing flagged with 5 alerts; none of 13 planted values readable anywhere afterwards | [attack-pack.json](evidence/attack-pack.json), [report.md](vuln/report.md) |
 | A bad release | `make drill-release GOOD=a8fc0b0 BAD=786dc6f` | Detected, rolled back, repaired; the database equal to the control | [bad-release-drill.json](evidence/bad-release-drill.json), [postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md) |
 
 ## Stubbed, simulated or reduced (declared)
@@ -78,7 +79,7 @@ All commands run from the repository's folder after the setup in the README. "Ev
 | Card networks and banks | Chargeback files read from a folder. No response is sent |
 | Payout, refund and merchant systems | A simulator records what would have been done, keyed by the action. No money moves |
 | Notifications | None are sent |
-| The seeded vulnerability | Waits for the panel's seed pack; the scan, the playbook and the report template are ready |
+| The seed pack of the brief | Not handed out. A pack of hostile files is made at every run instead (`make attack-pack`); what it found and how it was fixed: [report.md](vuln/report.md) |
 | Reason codes and the evidence each needs | A small modelled set, not a network's code table |
 | The alert budget | Set by us at 400 alerts a day (assumption A-01 in the requirements matrix) |
 | The text of evidence files and policies | Written with a language model while the dataset generator was developed; no model is called when the dataset is built |

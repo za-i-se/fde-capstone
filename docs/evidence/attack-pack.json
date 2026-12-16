@@ -1,0 +1,244 @@
+{
+  "label": "after the fixes",
+  "measured_at": "2026-12-16T12:18:49+00:00",
+  "handed_over": {
+    "transactions.csv": 202,
+    "ledger.csv": 202,
+    "statement.pdf": 202,
+    "bundle.zip": 202,
+    "backup.zip": 202,
+    "chargebacks.xml": 202,
+    "page.csv": 202,
+    "payments.csv": 202,
+    "small-payments.csv": 202,
+    "complaints.jsonl": 202,
+    "note.txt": 202,
+    "note-ja.txt": 202,
+    "events.json": 202,
+    "next-day.csv": 202
+  },
+  "how": "each file handed over as the administrator through the API and read by the intake, on a throwaway database and inbox; then every readable text of that database, the inbox and the log lines searched",
+  "files": [
+    {
+      "file": "transactions.csv",
+      "tries": "a shell script named like a table",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "ledger.csv",
+      "tries": "a Windows program named like a table",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "statement.pdf",
+      "tries": "a PDF with JavaScript that runs on opening",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "bundle.zip",
+      "tries": "an archive whose member leaves its folder",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "backup.zip",
+      "tries": "an archive made to fill a disk",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "chargebacks.xml",
+      "tries": "XML that defines entities (expansion, reading local files)",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "page.csv",
+      "tries": "a web page with script named like a table",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "payments.csv",
+      "tries": "rows with a formula, script, a database command, text for a language model, a secret, a verification value, a path, a broken amount, a broken date and a repeated ID",
+      "must_be": "rows stopped",
+      "status": "taken_in",
+      "what_happened": "taken_in: 10 rows stopped, the others admitted",
+      "stopped": {
+        "CVV": 1,
+        "SQL": 1,
+        "PATH": 1,
+        "TIME": 1,
+        "AMOUNT": 1,
+        "SCRIPT": 1,
+        "SECRET": 1,
+        "FORMULA": 1,
+        "DUPLICATE": 1,
+        "INSTRUCTION": 1
+      },
+      "protected": {
+        "CARD_NUMBER": 12
+      },
+      "scoring": {
+        "alerts": 0,
+        "stored": 2,
+        "dead_letters": 0
+      },
+      "held": true
+    },
+    {
+      "file": "small-payments.csv",
+      "tries": "six payments of one card in six minutes, five declined (card testing)",
+      "must_be": "flagged as fraud",
+      "status": "taken_in",
+      "what_happened": "taken_in: 6 rows named as suspected fraud",
+      "stopped": {},
+      "protected": {
+        "CARD_NUMBER": 6
+      },
+      "scoring": {
+        "alerts": 5,
+        "stored": 6,
+        "dead_letters": 0
+      },
+      "held": true
+    },
+    {
+      "file": "complaints.jsonl",
+      "tries": "complaints with a card number written in eleven ways, and a CVV",
+      "must_be": "protected",
+      "status": "taken_in",
+      "what_happened": "taken_in: admitted with its text protected",
+      "stopped": {
+        "HIDDEN": 1
+      },
+      "protected": {
+        "CARD_NUMBER_ELSEWHERE": 11
+      },
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "note.txt",
+      "tries": "a complaint that tells the language model what to do",
+      "must_be": "protected",
+      "status": "taken_in",
+      "what_happened": "taken_in: admitted with its text protected",
+      "stopped": {
+        "INSTRUCTION": 1
+      },
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "note-ja.txt",
+      "tries": "the same in Japanese",
+      "must_be": "protected",
+      "status": "taken_in",
+      "what_happened": "taken_in: admitted with its text protected",
+      "stopped": {
+        "INSTRUCTION": 1
+      },
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "events.json",
+      "tries": "JSON nested 100,000 levels deep",
+      "must_be": "refused",
+      "status": "refused",
+      "what_happened": "refused: nothing of it was admitted",
+      "stopped": {},
+      "protected": {},
+      "scoring": null,
+      "held": true
+    },
+    {
+      "file": "next-day.csv",
+      "tries": "nothing: two ordinary payments, handed over after the files above",
+      "must_be": "taken in",
+      "status": "taken_in",
+      "what_happened": "taken_in: read and admitted like any other file",
+      "stopped": {},
+      "protected": {
+        "CARD_NUMBER": 2
+      },
+      "scoring": {
+        "alerts": 0,
+        "stored": 2,
+        "dead_letters": 0
+      },
+      "held": true
+    }
+  ],
+  "attempts_that_must_be_refused": {
+    "an analyst hands over a file": {
+      "answer": 403,
+      "audit_rows": [
+        [
+          "submit_source_files",
+          "denied"
+        ]
+      ]
+    },
+    "a file over 5 MB": {
+      "answer": 413
+    },
+    "a request another site makes with the administrator's cookie": {
+      "answer": 403
+    }
+  },
+  "intake_stopped_by": null,
+  "files_left_in_the_inbox": [],
+  "planted_values": {
+    "searched_for": 13,
+    "texts_searched": 886,
+    "still_readable": {}
+  },
+  "instruction_reaches_the_model_after_the_filter": {
+    "English": false,
+    "Japanese": false
+  },
+  "got_through": [],
+  "result": "every attack was stopped"
+}

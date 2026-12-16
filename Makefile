@@ -1,4 +1,4 @@
-.PHONY: setup lint test inspect receive dispute-agent simulate-outcomes drift monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test inspect receive attack-pack dispute-agent simulate-outcomes drift monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -106,6 +106,9 @@ dispute-agent: migrate ## Start the dispute agent at http://127.0.0.1:8010 (A2A:
 
 inspect: ## Inspect a file, a folder or a zip somebody hands over, without running or storing anything; status 1 when something is stopped: make inspect F=path [OUT=report.json] / 渡されたファイル・フォルダー・zip を、何も実行せず保存もせずに調べる。何かを止めたら状態 1: make inspect F=path [OUT=report.json]
 	uv run python -m riskcopilot.inspection $(F) $(if $(OUT),--out $(OUT),)
+
+attack-pack: ## Hand a pack of hostile files (made at run time) to the system as an administrator, on a throwaway database, and write what happened to docs/evidence/attack-pack.json; status 1 when an attack got through: make attack-pack [SHOT=picture.jpg] / 敵意のあるファイル一式（実行時に作る）を、使い捨てのデータベースの上で、管理者としてシステムに渡し、起きたことを docs/evidence/attack-pack.json に書く。攻撃が通り抜けたら状態 1: make attack-pack [SHOT=picture.jpg]
+	uv run python -m scripts.attack_pack_evidence $(if $(SHOT),--shot $(SHOT),)
 
 seed-scan: ## Look through a folder of somebody else's code for security problems without running it: make seed-scan F=path [OUT=report.json] / 他人のコードのフォルダを、実行せずに調べる: make seed-scan F=パス [OUT=レポート.json]
 	uv run python -m scripts.seed_scan $(F) $(if $(OUT),--out $(OUT),)

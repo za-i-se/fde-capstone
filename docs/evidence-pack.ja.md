@@ -34,9 +34,17 @@
 
 ## 3. 脆弱性の修正の報告
 
-まだ書いていません。審査側は、発表のときに seed pack を渡します。修正はそのときに行い、報告のひな形に書き込みます。
+課題文の seed pack は配られません。そこで、一式をここで、実行のたびに新しく作り、管理者としてシステムに渡します。最初の実行で、自分たちのシステムの弱点が 3 つ見つかりました。記録は [report.ja.md](vuln/report.ja.md)（[English](vuln/report.md)）です。
 
-| 用意してあるもの | ファイル |
+| 主張 | 数字 | ファイル | 作り方 |
+|---|---|---|---|
+| 敵意のあるファイルは、断るか、止めるか、保護する。仕込んだものは、あとでどこにも読める形で残らない | 14 個: 丸ごと断ったもの 8、止めた行 10、card testing に alert 5 件。仕込んだ 13 個の値は、データベースの文章・受け取り箱・ログのどこでも 0 | [attack-pack.json](evidence/attack-pack.json) | `make attack-pack` |
+| 直す前の、同じ一式 | カード番号の 11 通りの書き方のうち 6 通りが読めた。セキュリティコードが保存された。ファイル 1 つで intake が止まり、2 個が平文のまま受け取り箱に残った。日本語の指示が通った | [attack-pack-before-the-fixes.json](evidence/attack-pack-before-the-fixes.json) | 直す前のコードで、同じコマンド |
+| 修正は、テストが守る | 37 件。直す前のコードでは 11 件が失敗 | [report.ja.md](vuln/report.ja.md#5-再発防止のテスト) | `uv run pytest -m security` |
+
+![一式を渡したあとの「ソースのファイル」の画面](images/console-source-files.jpg)
+
+| 他人のコード用に用意してあるもの | ファイル |
 |---|---|
 | 当日の手順（分刻み）。深刻度の基準と、カードデータについての言い回しつき | [vuln/playbook.ja.md](vuln/playbook.ja.md) |
 | 書き込む報告: 発見、深刻度、影響を受けるカード会員データ、根本原因、修正、回帰テスト、独立した確認 | [vuln/report-template.md](vuln/report-template.md) |

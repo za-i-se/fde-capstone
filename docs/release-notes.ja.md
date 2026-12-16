@@ -69,6 +69,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 | Trace | `make traces`。そのあと、`TRACE_ENDPOINT` を付けて ingestion と worker を動かす | ファイルから score までの 1 本の trace。どの span にも、機密の値はない | [tracing.json](evidence/tracing.json) |
 | 障害と回復 | `make drills` | ブローカーを kill、provider を切断、ベクトルの置き場所を停止。それぞれで何が起き、どう回復したか | [failure-drills.json](evidence/failure-drills.json) |
 | 負荷 | `make load`（約 17 分。本物のモデルに 20 問尋ねる）。300 人は `uv run python -m scripts.load_test --only chat --people 300 --out <file>` | 処理量、P50、P95、P99、エラー。詰まりの、直す前と後 | [load-test.md](load-test.md)、[load-test.json](evidence/load-test.json) |
+| 敵意のあるファイルが止まる | `make attack-pack`（約 1 分） | 管理者として渡した 14 個のファイル: 丸ごと断るもの 8、理由を付けて止める行 10、card testing に alert 5 件。仕込んだ 13 個の値は、あとでどこにも読める形で残らない | [attack-pack.json](evidence/attack-pack.json)、[report.ja.md](vuln/report.ja.md) |
 | 悪い release | `make drill-release GOOD=a8fc0b0 BAD=786dc6f` | 検知、rollback、修復。データベースが対照と等しい | [bad-release-drill.json](evidence/bad-release-drill.json)、[postmortem](postmortems/2026-12-15-rule-change-alerts-on-good-customers-on-a-sale-day.md) |
 
 ## 代役にしたもの、模擬にしたもの、減らしたもの（宣言）
@@ -78,7 +79,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 | カードネットワークと銀行 | チャージバックのファイルをフォルダから読む。回答は送らない |
 | Payout、返金、加盟店のシステム | simulator が、行われたはずのことを、action をキーにして記録する。お金は動かない |
 | 通知 | 送らない |
-| 仕込まれた脆弱性 | 審査側の seed pack を待っている。scan、手順書、報告のひな形は用意してある |
+| 課題文の seed pack | 配られない。代わりに、敵意のあるファイル一式を実行のたびに作る（`make attack-pack`）。見つかったものと直し方: [report.ja.md](vuln/report.ja.md) |
 | Reason code と、それぞれに要る evidence | 小さな、模した一式。ネットワークの表ではない |
 | Alert の件数 | 私たちが 1 日 400 件と決めた（要件の対応表の仮定 A-01） |
 | Evidence のファイルとポリシーの文面 | データセットを作る仕組みを開発するときに、言語モデルで書いた。データセットを作るときには、モデルを呼ばない |

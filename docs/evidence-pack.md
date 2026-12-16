@@ -34,9 +34,17 @@ The six parts the brief asks for are sections 1 to 6. The pipeline's runs are li
 
 ## 3. Vulnerability remediation write-up
 
-Not written yet. The panel hands over the seed pack at the presentation; the remediation is done then and written into the report template.
+The brief's seed pack is not handed out, so the pack is made here, new at every run, and handed to the system as an administrator. Its first run found three weaknesses of our own; the write-up is [report.md](vuln/report.md) ([日本語](vuln/report.ja.md)).
 
-| Ready | File |
+| Claim | Number | File | Produced by |
+|---|---|---|---|
+| Hostile files are refused, stopped or protected, and nothing planted is readable afterwards | 14 files: 8 refused whole, 10 rows stopped, card testing flagged with 5 alerts; 0 of 13 planted values readable in any text of the database, the inbox or the log | [attack-pack.json](evidence/attack-pack.json) | `make attack-pack` |
+| The same pack before the fixes | 6 of 11 ways of writing a card number readable; a verification value stored; the intake stopped by one file, 2 files left in the inbox in clear; a Japanese instruction passed | [attack-pack-before-the-fixes.json](evidence/attack-pack-before-the-fixes.json) | the same command on the code before the fixes |
+| The fixes are held by tests | 37 tests; 11 failed on the code before the fixes | [report.md](vuln/report.md#5-regression-tests) | `uv run pytest -m security` |
+
+![The Source files screen after the pack was handed over](images/console-source-files.jpg)
+
+| For somebody else's code | File |
 |---|---|
 | The steps for the day, by the minute, with the severity scale and the wording for card data | [vuln/playbook.ja.md](vuln/playbook.ja.md) (Japanese) |
 | The report to fill in: finding, severity, cardholder data affected, root cause, fix, regression test, independent verification | [vuln/report-template.md](vuln/report-template.md) |
