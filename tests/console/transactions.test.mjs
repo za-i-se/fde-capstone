@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { setLanguage, t } from "../../src/riskcopilot/console/static/js/i18n.js";
-import { bandMeaning, cut } from "../../src/riskcopilot/console/static/js/transactions.js";
+import { bandMeaning, cut, shownReasons } from "../../src/riskcopilot/console/static/js/transactions.js";
 
 const LIMITS = { review_threshold: 0.15, high_threshold: 0.9 };
 
@@ -33,4 +33,11 @@ test("the explanations have their Japanese / 説明には、日本語がある",
   assert.equal(t(bandMeaning("high", LIMITS)), "0.9 以上: High の Alert。");
   assert.equal(t("1.000 · High"), "1.000 · High");
   setLanguage("en");
+});
+
+test("a transaction that raised no alert shows no reasons / Alert にならなかった取引は、理由を見せない", () => {
+  assert.deepEqual(shownReasons("none", ["M_TRANSACTION_TYPE"]), []);
+  assert.deepEqual(shownReasons("review", ["M_TRANSACTION_TYPE"]), ["M_TRANSACTION_TYPE"]);
+  assert.deepEqual(shownReasons("high", ["R_CARD_TESTING", "M_HIGH_AMOUNT"]), ["R_CARD_TESTING", "M_HIGH_AMOUNT"]);
+  assert.deepEqual(shownReasons("high", null), []);
 });

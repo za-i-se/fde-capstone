@@ -17,7 +17,7 @@ import { get, newKey, post, sendFile } from "./api.js";
 import { proposable, sendProposal } from "./actions.js";
 import * as chat from "./chat.js";
 import { busy, chips, facts, fill, h, lead, message, moment, pager, raw, section, sortTitle, table, tiles } from "./dom.js";
-import { count, describeReference, hoursLeft, money, shortWhen, when, words } from "./format.js";
+import { card, count, describeReference, hoursLeft, money, shortWhen, when, words } from "./format.js";
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
 
 const BUCKETS = { overdue: "Overdue", due_soon: "Due in 48 hours", later: "Later" };
@@ -188,7 +188,7 @@ function evidenceBlock(evidence) {
       ["Required", evidence.required.map(words).join(", ")],
       ["On file", evidence.on_file.map(words).join(", ")],
       ["Transaction", transaction.txn_id ? `${transaction.txn_id}, ${when(transaction.occurred_at)}, ${money(transaction.amount, transaction.currency)}` : null],
-      ["Card", transaction.card_last4 ? `${transaction.card_bin}…${transaction.card_last4}` : null],
+      ["Card", card(transaction.card_last4)],
       ["Risk score", transaction.score === undefined ? null : `${transaction.score} (${transaction.band})`],
       ["Customer", transaction.customer_ref ? h("code", null, transaction.customer_ref) : null],
       ["Earlier purchases", history.earlier_purchases],

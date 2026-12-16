@@ -14,7 +14,7 @@
 
 import { get, watch } from "./api.js";
 import { chips, facts, fill, h, lead, message, moment, pager, scoreBar, sortTitle, table, tiles } from "./dom.js";
-import { count, money, percent, shortWhen, when, words } from "./format.js";
+import { card, count, money, percent, shortWhen, when, words } from "./format.js";
 import { PAGE_SIZE, address, apiQuery, pageOf, rangeText, sortChange } from "./listing.js";
 import { onScreen } from "./live.js";
 import { reason, reasonList } from "./reference.js";
@@ -33,6 +33,19 @@ export function bandMeaning(band, limits) {
   if (band === "high") return `At or above ${limits.high_threshold}: an alert in the high band.`;
   if (band === "review") return `From ${limits.review_threshold} to below ${limits.high_threshold}: an alert for review.`;
   return `Below ${limits.review_threshold}: no alert was raised.`;
+}
+
+/**
+ * The reasons to show for a transaction: none when it raised no alert. Below the review threshold
+ * the stored reasons only name what raised the score a little ("this type of transaction carries
+ * more risk"), which next to a score of 0.000 reads as if the transaction were risky.
+ *
+ * 取引について見せる理由。Alert にならなかった取引には見せない。review のしきい値より下では、保存した
+ * 理由は、スコアを少し上げたもの（「この種類の取引はリスクが高い」）を挙げるだけで、0.000 の隣にあると、
+ * その取引が危ないように読めてしまう。
+ */
+export function shownReasons(band, codes) {
+  return band === "none" ? [] : codes || [];
 }
 
 /**
@@ -84,12 +97,13 @@ async function summary(panel, row, limits) {
         ["Method", found.payment_method === "upi" ? "UPI" : words(found.payment_method)],
         ["Merchant", h("code", null, found.merchant_id)],
         ["Customer", h("code", null, found.customer_ref)],
-        ["Card", found.card_last4 ? `${found.card_bin}…${found.card_last4}` : null],
+        ["Card", card(found.card_last4)],
         ["Case", risk.case_id ? h("a", { href: `#cases/${risk.case_id}` }, risk.case_id) : null],
         ["Dispute", found.disputes.length ? found.disputes.map((dispute) => h("a", { href: `#disputes/${dispute.dispute_id}` }, dispute.dispute_id, " ")) : null],
       ]),
-      h("h5", null, "Why the score is what it is"),
-      reasonList(risk.reason_codes),
+      ...(shownReasons(risk.band, risk.reason_codes).length
+        ? [h("h5", null, "Why the score is what it is"), reasonList(risk.reason_codes)]
+        : []),
     ),
   );
 }
@@ -144,7 +158,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
     [
       {
         title: "Transaction",
-        cell: (row) => lead(h("code", null, row.txn_id), row.reason_codes.length ? reason(row.reason_codes[0]) : "", row.case_id ? h("a", { class: "badge", href: `#cases/${row.case_id}` }, `Case ${row.case_id}`) : null),
+        cell: (row) => lead(h("code", null, row.txn_id), shownReasons(row.band, row.reason_codes).length ? reason(row.reason_codes[0]) : "", row.case_id ? h("a", { class: "badge", href: `#cases/${row.case_id}` }, `Case ${row.case_id}`) : null),
       },
       { title: sortable("Score", "score"), cell: (row) => scoreBar(percent(row.score), cut(row.score), TONES[row.band]) },
       { title: "Band", cell: (row) => bandBadge(row.band) },

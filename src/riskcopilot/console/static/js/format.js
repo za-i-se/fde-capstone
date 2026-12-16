@@ -91,6 +91,20 @@ export function remainingMs(expiresAt, now, limitMs = 5 * 60 * 1000) {
 }
 
 /**
+ * A card as the console shows it: its last four digits only. The first six (the BIN) are kept for
+ * analysis but not shown: an analyst tells cards apart by the last four, as Indian banks ask their
+ * customers to, and PCI DSS 3.4.1 asks for no more digits than the work needs.
+ * Example: "3730" -> "…3730"; null -> null.
+ *
+ * コンソールが見せるカード: 下4桁だけ。先頭6桁（BIN）は分析のために残すが、見せない。アナリストは、
+ * インドの銀行が利用者に頼むのと同じく、下4桁でカードを見分ける。PCI DSS 3.4.1 は、仕事に必要な桁より
+ * 多くを見せないことを求める。
+ */
+export function card(last4) {
+  return last4 ? `…${last4}` : null;
+}
+
+/**
  * A count with digit grouping. Example: 5800 -> "5,800"; null -> "".
  *
  * 件数を、桁区切りつきで。

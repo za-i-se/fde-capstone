@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { count, describeReference, eventText, hoursLeft, money, percent, plain, remainingMs, score, shortWhen, when, words } from "../../src/riskcopilot/console/static/js/format.js";
+import { card, count, describeReference, eventText, hoursLeft, money, percent, plain, remainingMs, score, shortWhen, when, words } from "../../src/riskcopilot/console/static/js/format.js";
 
 test("a moment is written in UTC, and an empty one as nothing / 時点は UTC で書き、空なら何も書かない", () => {
   assert.equal(when("2026-12-01T23:37:38Z"), "2026-12-01 23:37 UTC");
@@ -62,4 +62,10 @@ test("a history line and counts read as words / 履歴の行と件数は、言�
   assert.equal(count(5800), "5,800");
   assert.equal(count(null), "");
   assert.deepEqual([percent(0.7234), percent(1.2), percent(-1), percent("x")], [72, 100, 0, 0]);
+});
+
+test("a card is shown by its last four digits only / カードは、下4桁だけで見せる", () => {
+  assert.equal(card("3730"), "…3730");
+  assert.equal(card(null), null);
+  assert.equal(card(""), null);
 });
