@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 07:35 UTC, on commit `a21977c`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 08:00 UTC, on commit `d79e6c0`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 444 | 444 | 0 | 0 | 0 | 442 |
-| Security gate | 289 | 289 | 0 | 0 | 0 | 242 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 67 |
-| **All** | **753** | **753** | **0** | **0** | **0** | **751** |
+| Functional gate | 448 | 448 | 0 | 0 | 0 | 433 |
+| Security gate | 290 | 290 | 0 | 0 | 0 | 238 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 62 |
+| **All** | **758** | **758** | **0** | **0** | **0** | **733** |
 
 ## Functional gate
 
@@ -37,7 +37,7 @@ Written by `make test-report` on 2026-12-16 07:35 UTC, on commit `a21977c`. The 
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/monitoring/test_releases.py](../../tests/monitoring/test_releases.py) | 5 | 5 | 0 | 0 | 0 |
-| [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 6 | 6 | 0 | 0 | 0 |
+| [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/release/test_manifest.py](../../tests/release/test_manifest.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/retrieval/test_chunking.py](../../tests/retrieval/test_chunking.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/retrieval/test_comparison.py](../../tests/retrieval/test_comparison.py) | 4 | 4 | 0 | 0 | 0 |
@@ -64,7 +64,7 @@ Written by `make test-report` on 2026-12-16 07:35 UTC, on commit `a21977c`. The 
 | [tests/access/test_a2a.py](../../tests/access/test_a2a.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
-| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 8 | 8 | 0 | 0 | 0 |
+| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
