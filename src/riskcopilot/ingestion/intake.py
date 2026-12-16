@@ -62,7 +62,7 @@ from riskcopilot.access import audit
 from riskcopilot.access.case_files import PREFIX as CASE_PREFIX
 from riskcopilot.access.uploads import SUFFIX
 from riskcopilot.config import get_settings
-from riskcopilot.db.connection import owner_conninfo
+from riskcopilot.db.connection import app_conninfo, owner_conninfo
 from riskcopilot.db.vault_pg import MaskStore, PostgresVault
 from riskcopilot.ingestion.clear_zone import IngestionError, in_clear_zone
 from riskcopilot.ingestion.documents import image_text, pdf_text
@@ -376,6 +376,13 @@ def main() -> int:
             )
             counts += take_in_case_files(
                 connection, settings.upload_inbox_dir, tokenizer, vault_key, detector
+            )
+            # Source files from the console: inspected, taken in and, for transactions, scored here.
+            # コンソールからのソースのファイル: 確認し、取り込み、取引ならここで scoring する。
+            from riskcopilot.receiving.console import take_in_source_files
+
+            counts += take_in_source_files(
+                connection, settings.upload_inbox_dir, tokenizer, vault_key, detector, app_conninfo(settings)
             )
             if counts:
                 logger.info("added %d  rejected %d", counts["added"], counts["rejected"])

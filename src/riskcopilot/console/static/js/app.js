@@ -28,6 +28,7 @@ import * as reference from "./reference.js";
 import * as rings from "./rings.js";
 import * as transactions from "./transactions.js";
 import { hideAll } from "./unmask.js";
+import * as sources from "./sources.js";
 import * as users from "./users.js";
 
 // A screen is offered when the person holds one of the permissions in `needs`. `badge` picks the
@@ -48,6 +49,7 @@ const SCREENS = [
   },
   { id: "actions", title: "Approvals", needs: ["read_actions"], render: actions.render, badge: (o) => (o.waiting ? [o.waiting, "warn"] : null) },
   { id: "users", title: "Users", needs: ["manage_users"], render: users.render },
+  { id: "sources", title: "Source files", needs: ["submit_source_files"], render: sources.render },
   { id: "audit", title: "Audit log", needs: ["read_audit_log"], render: audit.render },
 ];
 

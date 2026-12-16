@@ -492,3 +492,7 @@ figure { margin: 0; }
   .who .hint { display: none; }
   #screen { padding: 1rem; }
 }
+
+/* Short lines in a table cell, such as what was found in a source file. / 表のセルの中の短い行。 */
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li + li { margin-top: 2px; }

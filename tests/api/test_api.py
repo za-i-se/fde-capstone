@@ -652,7 +652,7 @@ def test_administrator_changes_roles_through_the_api_and_is_refused_for_their_ow
     assert last_audit(site, ADMIN)[:3] == ("manage_users", "denied", f"user:{ADMIN}")
     assert admin.get("/api/cases").status_code == 403
     assert site.login(ANALYST_1).get("/api/users").status_code == 403
-    assert admin.get("/api/me").json()["permissions"] == ["manage_users"]
+    assert admin.get("/api/me").json()["permissions"] == ["manage_users", "submit_source_files"]
 
 
 def test_role_change_is_refused_for_an_unknown_role_a_stranger_and_the_wrong_kind_of_person(site):

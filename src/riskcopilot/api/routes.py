@@ -22,7 +22,7 @@ import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Path, Query, Request, Response
 
 from riskcopilot import tracing
-from riskcopilot.access import case_files, notes, sessions, unmask, uploads, users, views
+from riskcopilot.access import case_files, notes, sessions, source_files, unmask, uploads, users, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
@@ -739,6 +739,37 @@ def audit_log(
 
 
 # --- users and roles / 利用者と役割 ---
+
+
+@router.post("/source-files", status_code=202, dependencies=[Changing])
+def hand_over_source_file(
+    body: FileBody,
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    name: Annotated[str, Query(min_length=1, max_length=200)],
+) -> dict:
+    """Hand over a source file (transactions, chargebacks, ...). Taken unopened; the intake reads it.
+
+    ソースのファイル（取引、チャージバックなど）を渡す。開かずに受け取り、intake が読む。
+    """
+    with tracing.span("source_file.submit"):
+        if body is None:
+            source_files.refuse_too_large(connection, services.access, user_id, name)
+        taken = source_files.submit(
+            connection, services.access, user_id, name, body, services.settings.upload_inbox_dir
+        )
+    connection.commit()
+    return taken
+
+
+@router.get("/source-files")
+def source_file_list(user_id: User, connection: Db, services: Shared) -> dict:
+    """The latest source files and what happened to each. Administrators only.
+
+    最近のソースのファイルと、それぞれに起きたこと。管理者だけ。
+    """
+    return {"files": source_files.listing(connection, services.access, user_id)}
 
 
 @router.get("/users")

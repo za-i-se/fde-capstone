@@ -284,7 +284,7 @@ def test_list_of_users_is_for_administrators_and_a_refusal_is_recorded(db, audit
 
     assert people[ANALYST_1]["roles"] == ["analyst"] and people[ANALYST_1]["merchant_id"] is None
     assert people[MERCHANT_A_USER]["roles"] == ["merchant_user"] and people[MERCHANT_A_USER]["merchant_id"]
-    assert listed["roles"]["administrator"] == ["manage_users"]
+    assert listed["roles"]["administrator"] == ["manage_users", "submit_source_files"]
     assert set(listed["users"][0]) == {"user_id", "display_name", "merchant_id", "active", "roles"}
     assert audit_of(ANALYST_1, "manage_users")[-1][:3] == ("manage_users", "denied", "users")
 
