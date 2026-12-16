@@ -1,22 +1,22 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 08:36 UTC, on commit `babd95e`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 10:15 UTC, on commit `be3a47d`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 448 | 448 | 0 | 0 | 0 | 452 |
-| Security gate | 290 | 290 | 0 | 0 | 0 | 232 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 62 |
-| **All** | **758** | **758** | **0** | **0** | **0** | **746** |
+| Functional gate | 459 | 459 | 0 | 0 | 0 | 446 |
+| Security gate | 291 | 291 | 0 | 0 | 0 | 256 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 76 |
+| **All** | **770** | **770** | **0** | **0** | **0** | **778** |
 
 ## Functional gate
 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
-| [tests/api/test_api.py](../../tests/api/test_api.py) | 37 | 37 | 0 | 0 | 0 |
+| [tests/api/test_api.py](../../tests/api/test_api.py) | 38 | 38 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
-| [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 32 | 32 | 0 | 0 | 0 |
+| [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 40 | 40 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/correlation/test_rings.py](../../tests/correlation/test_rings.py) | 15 | 15 | 0 | 0 | 0 |
 | [tests/datagen/test_build.py](../../tests/datagen/test_build.py) | 12 | 12 | 0 | 0 | 0 |
@@ -24,6 +24,7 @@ Written by `make test-report` on 2026-12-16 08:36 UTC, on commit `babd95e`. The 
 | [tests/datagen/test_disputes_and_logs.py](../../tests/datagen/test_disputes_and_logs.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/datagen/test_evidence_and_policies.py](../../tests/datagen/test_evidence_and_policies.py) | 14 | 14 | 0 | 0 | 0 |
 | [tests/db/test_database.py](../../tests/db/test_database.py) | 10 | 10 | 0 | 0 | 0 |
+| [tests/db/test_lent.py](../../tests/db/test_lent.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/disputes/test_citations.py](../../tests/disputes/test_citations.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/disputes/test_disputes.py](../../tests/disputes/test_disputes.py) | 14 | 14 | 0 | 0 | 0 |
 | [tests/disputes/test_drafting.py](../../tests/disputes/test_drafting.py) | 10 | 10 | 0 | 0 | 0 |
@@ -91,7 +92,7 @@ Written by `make test-report` on 2026-12-16 08:36 UTC, on commit `babd95e`. The 
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/protection/test_presidio_detector.py](../../tests/protection/test_presidio_detector.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/protection/test_records.py](../../tests/protection/test_records.py) | 16 | 16 | 0 | 0 | 0 |
-| [tests/protection/test_text.py](../../tests/protection/test_text.py) | 39 | 39 | 0 | 0 | 0 |
+| [tests/protection/test_text.py](../../tests/protection/test_text.py) | 40 | 40 | 0 | 0 | 0 |
 | [tests/protection/test_tokens.py](../../tests/protection/test_tokens.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/protection/test_vault.py](../../tests/protection/test_vault.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 4 | 4 | 0 | 0 | 0 |
