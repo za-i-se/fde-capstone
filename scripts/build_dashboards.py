@@ -105,8 +105,11 @@ def panel(kind: str, title: str, targets: list[dict], width: int, height: int, *
     }
 
 
-def stat(title: str, target: dict, width: int = 3, **more) -> dict:
-    """One number. / 数字1つ。"""
+def stat(title: str, target: dict, width: int = 6, **more) -> dict:
+    """One number, four to a row: at eight to a row the titles were cut ("Scoring wor...").
+
+    数字1つ。1行に4つ: 1行に8つでは、題が切れていた（"Scoring wor..."）。
+    """
     options = {
         "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
         "colorMode": "value",
@@ -445,12 +448,12 @@ def operations() -> dict:
         "now-3h",
         "10s",
         [
-            stat("API", prom('max(up{job="api"})', instant=True), width=3, mappings=UP),
-            stat("Scoring worker", prom('max(up{job="worker"})', instant=True), width=3, mappings=UP),
+            stat("API", prom('max(up{job="api"})', instant=True), width=6, mappings=UP),
+            stat("Scoring worker", prom('max(up{job="worker"})', instant=True), width=6, mappings=UP),
             stat(
                 "Events waiting",
                 prom(WAITING, instant=True),
-                width=3,
+                width=6,
                 unit="short",
                 steps=[(None, GREEN), (1000, AMBER), (10000, RED)],
                 description="Events on the stream that the worker has not committed yet. From the broker.",
@@ -458,7 +461,7 @@ def operations() -> dict:
             stat(
                 "Stored a second",
                 prom(f'sum(rate({events}{{outcome="stored"}}[1m]))', instant=True),
-                width=3,
+                width=6,
                 unit="short",
                 decimals=0,
                 noValue="0",
@@ -466,7 +469,7 @@ def operations() -> dict:
             stat(
                 "Score wait, P95",
                 prom(f"histogram_quantile(0.95, sum by (le) (rate({waits}[1m])))", instant=True),
-                width=3,
+                width=6,
                 unit="s",
                 steps=[(None, GREEN), (0.1, AMBER), (2, RED)],
                 noValue="idle",
@@ -476,7 +479,7 @@ def operations() -> dict:
             stat(
                 "Dead letters",
                 prom(f'sum(increase({events}{{outcome="dead_letter"}}[$__range]))', instant=True),
-                width=3,
+                width=6,
                 unit="short",
                 decimals=0,
                 steps=[(None, GREEN), (1, AMBER)],
@@ -489,7 +492,7 @@ def operations() -> dict:
                     f"/ sum(rate({requests}_count[5m]))",
                     instant=True,
                 ),
-                width=3,
+                width=6,
                 unit="percent",
                 decimals=1,
                 steps=[(None, GREEN), (1, AMBER), (5, RED)],
@@ -499,7 +502,7 @@ def operations() -> dict:
             stat(
                 "Model cost",
                 sql("SELECT coalesce(sum(usd), 0) FROM metrics.llm_calls WHERE $__timeFilter(called_at)"),
-                width=3,
+                width=6,
                 unit="currencyUSD",
                 decimals=4,
             ),
