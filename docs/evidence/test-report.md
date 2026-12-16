@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 11:29 UTC, on commit `567f18f`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 11:50 UTC, on commit `b5697ea`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 459 | 459 | 0 | 0 | 0 | 448 |
-| Security gate | 291 | 291 | 0 | 0 | 0 | 232 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 60 |
-| **All** | **770** | **770** | **0** | **0** | **0** | **740** |
+| Functional gate | 459 | 459 | 0 | 0 | 0 | 442 |
+| Security gate | 292 | 292 | 0 | 0 | 0 | 253 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 89 |
+| **All** | **771** | **771** | **0** | **0** | **0** | **784** |
 
 ## Functional gate
 
@@ -70,7 +70,7 @@ Written by `make test-report` on 2026-12-16 11:29 UTC, on commit `567f18f`. The 
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/api/test_tracing_api.py](../../tests/api/test_tracing_api.py) | 3 | 3 | 0 | 0 | 0 |
-| [tests/console/test_console.py](../../tests/console/test_console.py) | 9 | 9 | 0 | 0 | 0 |
+| [tests/console/test_console.py](../../tests/console/test_console.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 8 | 8 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 1 | 1 | 0 | 0 | 0 |
 | [tests/correlation/test_rings.py](../../tests/correlation/test_rings.py) | 2 | 2 | 0 | 0 | 0 |
