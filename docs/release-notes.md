@@ -44,7 +44,7 @@ All commands run from the repository's folder after the setup in the README. "Ev
 
 | Feature | How to check | What you should see | Evidence |
 |---|---|---|---|
-| Everything, quickly | `make test` | Lint clean; 717 tests pass (about nine minutes) | The three gates of the latest pipeline run |
+| Everything, quickly | `make test` | Lint clean; 738 tests pass (about nine minutes) | The three gates of the latest pipeline run |
 | The tests, gate by gate, as a report | `make test-report` | The numbers of each gate and each test file; nothing failed, nothing skipped | [test-report.md](evidence/test-report.md) |
 | The requirements matrix matches the brief | `make check-reqs` | `RESULT: PASS` | [requirements.md](requirements.md) |
 | Ingestion; nothing added the second time | `make data-small`, `make ingest` twice | The counts of the manifest; the second run adds nothing | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) |

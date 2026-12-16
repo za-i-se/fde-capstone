@@ -1,20 +1,20 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 03:31 UTC, on commit `72e22c8`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 05:56 UTC, on commit `6c536f6`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 436 | 436 | 0 | 0 | 0 | 435 |
-| Security gate | 267 | 267 | 0 | 0 | 0 | 199 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 64 |
-| **All** | **717** | **717** | **0** | **0** | **0** | **698** |
+| Functional gate | 444 | 444 | 0 | 0 | 0 | 442 |
+| Security gate | 274 | 274 | 0 | 0 | 0 | 219 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 67 |
+| **All** | **738** | **738** | **0** | **0** | **0** | **728** |
 
 ## Functional gate
 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
-| [tests/api/test_api.py](../../tests/api/test_api.py) | 35 | 35 | 0 | 0 | 0 |
+| [tests/api/test_api.py](../../tests/api/test_api.py) | 37 | 37 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 32 | 32 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 11 | 11 | 0 | 0 | 0 |
@@ -37,6 +37,7 @@ Written by `make test-report` on 2026-12-16 03:31 UTC, on commit `72e22c8`. The 
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
 | [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/monitoring/test_releases.py](../../tests/monitoring/test_releases.py) | 5 | 5 | 0 | 0 | 0 |
+| [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/release/test_manifest.py](../../tests/release/test_manifest.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/retrieval/test_chunking.py](../../tests/retrieval/test_chunking.py) | 11 | 11 | 0 | 0 | 0 |
 | [tests/retrieval/test_comparison.py](../../tests/retrieval/test_comparison.py) | 4 | 4 | 0 | 0 | 0 |
@@ -61,6 +62,7 @@ Written by `make test-report` on 2026-12-16 03:31 UTC, on commit `72e22c8`. The 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
+| [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
@@ -90,6 +92,7 @@ Written by `make test-report` on 2026-12-16 03:31 UTC, on commit `72e22c8`. The 
 | [tests/protection/test_text.py](../../tests/protection/test_text.py) | 39 | 39 | 0 | 0 | 0 |
 | [tests/protection/test_tokens.py](../../tests/protection/test_tokens.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/protection/test_vault.py](../../tests/protection/test_vault.py) | 10 | 10 | 0 | 0 | 0 |
+| [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/retrieval/test_search.py](../../tests/retrieval/test_search.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py) | 1 | 1 | 0 | 0 | 0 |
@@ -102,4 +105,5 @@ Written by `make test-report` on 2026-12-16 03:31 UTC, on commit `72e22c8`. The 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/quality/test_quality_gate.py](../../tests/quality/test_quality_gate.py) | 6 | 6 | 0 | 0 | 0 |
+| [tests/training/test_draft_judge.py](../../tests/training/test_draft_judge.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/training/test_fraud_model.py](../../tests/training/test_fraud_model.py) | 8 | 8 | 0 | 0 | 0 |
