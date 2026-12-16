@@ -44,7 +44,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 
 | 機能 | 確かめ方 | 見えるはずのもの | 証拠 |
 |---|---|---|---|
-| 全部を手早く | `make test` | lint が通り、699 件のテストが通る（約 9 分） | 最新の pipeline の実行の 3 つの gate |
+| 全部を手早く | `make test` | lint が通り、705 件のテストが通る（約 9 分） | 最新の pipeline の実行の 3 つの gate |
 | テストを、gate ごとの報告として | `make test-report` | gate ごと・テストのファイルごとの件数。失敗なし、飛ばしたものなし | [test-report.md](evidence/test-report.md) |
 | 要件の対応表が、課題文と一致する | `make check-reqs` | `RESULT: PASS` | [requirements.md](requirements.ja.md) |
 | Ingestion。2 回めは何も増えない | `make data-small`、`make ingest` を 2 回 | manifest の件数。2 回めの実行では、何も増えない | [evidence-ingestion-check.json](evidence/evidence-ingestion-check.json) |
