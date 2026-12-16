@@ -26,6 +26,11 @@ REFUSED = {
     "binary": "Binary content of an unknown kind",
     "empty": "The file is empty",
     "too large": f"The file is larger than {MAX_BYTES // (1024 * 1024)} MB",
+    # A record of ours is nested a few levels. Thousands of levels are made to exhaust the reader:
+    # they once ended the inspection with an error, and the intake with it (docs/vuln/report.md, finding 2).
+    # 私たちの記録の入れ子は数段。数千段の入れ子は、読む側を使い果たさせるために作られたもの。以前は、
+    # これで検査がエラーで終わり、intake も止まった（docs/vuln/report.md の指摘 2）。
+    "nested": "Nested deeper than any record: a file made to exhaust its reader",
 }
 
 # The first bytes of the formats that matter. A script starts with "#!" and the name of its interpreter.
@@ -131,6 +136,8 @@ def kind_of_text(text: str) -> str:
     if start.startswith(("{", "[")):
         try:
             json.loads(text)
+        except RecursionError:
+            return "nested"
         except ValueError:
             pass
         else:

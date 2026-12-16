@@ -142,7 +142,7 @@
       "found": {
         "4:EMAIL": 10143,
         "4:PHONE": 7238,
-        "2:PAN": 61,
+        "2:PAN": 62,
         "2:removed": 120,
         "4:ACCOUNT": 389,
         "4:IFSC": 389,
@@ -152,7 +152,7 @@
         "4:IP": 3282,
         "1:removed": 88,
         "4:NAME": 166,
-        "4:DEVICE": 158
+        "4:DEVICE": 157
       }
     },
     "rules+known": {
@@ -297,7 +297,7 @@
         "3:EMAIL": 9985,
         "3:PHONE": 5682,
         "3:NAME": 10216,
-        "2:PAN": 61,
+        "2:PAN": 62,
         "2:removed": 120,
         "4:ACCOUNT": 389,
         "4:IFSC": 389,
@@ -309,7 +309,7 @@
         "4:NAME": 3,
         "4:PHONE": 1556,
         "4:EMAIL": 158,
-        "4:DEVICE": 158
+        "4:DEVICE": 157
       }
     },
     "rules+en_core_web_sm": {
@@ -455,7 +455,7 @@
         "4:PHONE": 7238,
         "5:NAME": 16168,
         "6:NAME": 5302,
-        "2:PAN": 61,
+        "2:PAN": 62,
         "2:removed": 120,
         "4:ACCOUNT": 389,
         "4:IFSC": 389,
@@ -466,7 +466,7 @@
         "1:removed": 88,
         "5:PHONE": 138,
         "4:NAME": 166,
-        "4:DEVICE": 158
+        "4:DEVICE": 157
       }
     },
     "all+en_core_web_sm": {
@@ -613,7 +613,7 @@
         "3:NAME": 10216,
         "5:NAME": 8971,
         "6:NAME": 5305,
-        "2:PAN": 61,
+        "2:PAN": 62,
         "2:removed": 120,
         "4:ACCOUNT": 389,
         "4:IFSC": 389,
@@ -626,7 +626,7 @@
         "4:NAME": 3,
         "4:PHONE": 1556,
         "4:EMAIL": 158,
-        "4:DEVICE": 158
+        "4:DEVICE": 157
       }
     }
   }

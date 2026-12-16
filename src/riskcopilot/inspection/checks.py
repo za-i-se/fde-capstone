@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from riskcopilot.llm.untrusted import instruction_like
-from riskcopilot.protection.text import is_luhn_valid
+from riskcopilot.protection.text import card_number_spans
 
 # Why a row is stopped. The sentence is what a person reads in the report.
 # 行を止める理由。文は、報告の中で人が読むもの。
@@ -45,7 +45,6 @@ PROTECTED = {
 }
 MAX_LENGTH = 4000
 
-_DIGIT_RUN = re.compile(r"(?<![\d.])(?:\d[ -]?){12,18}\d(?![\d.])")
 _CVV_IN_TEXT = re.compile(r"\b(?:cvv2?|cvc2?|security\s+code|card\s+code)\b\W{0,4}\d{3,4}\b", re.IGNORECASE)
 _NUMBER = re.compile(r"^[+-]?[\d,]*\.?\d+(?:[eE][+-]?\d+)?$")
 _PHONE = re.compile(r"^\+?[\d\s().-]{7,20}$")
@@ -97,18 +96,19 @@ class Finding:
 
 
 def card_numbers(value: str) -> int:
-    """How many card numbers a value holds: runs of 13 to 19 digits that pass the Luhn check.
+    """How many card numbers a value holds: 13 to 19 digits that pass the Luhn check.
 
-    Spaces and hyphens between the digits are allowed. Example: a value holding one valid
-    16-digit number -> 1; an order number of 16 digits that fails the check -> 0.
+    Found as free-text protection finds them, however the number is written (spaces, hyphens, dots,
+    groups, digits of another script). Example: a value holding one valid 16-digit number -> 1;
+    an order number of 16 digits that fails the check -> 0.
 
-    値の中にあるカード番号の数: 13〜19 桁の数字の並びで、Luhn の検査に通るもの。数字のあいだの空白と
-    ハイフンは許す。
+    値の中にあるカード番号の数: Luhn の検査に通る 13〜19 桁。自由記述の保護と同じ見つけ方で、
+    書き方（空白、ハイフン、点、組、ほかの文字体系の数字）を問わない。
     """
     found = 0
-    for run in _DIGIT_RUN.finditer(value):
-        digits = re.sub(r"[ -]", "", run.group())
-        if 13 <= len(digits) <= 19 and digits[0] in "23456" and is_luhn_valid(digits):
+    for start, end in card_number_spans(value):
+        first = next(character for character in value[start:end] if character.isdigit())
+        if str(int(first)) in "23456":
             found += 1
     return found
 

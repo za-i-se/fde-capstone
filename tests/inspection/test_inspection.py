@@ -268,6 +268,36 @@ def test_dates_as_strangers_write_them_are_read():
     assert moment("next week") is None
 
 
+@pytest.mark.parametrize("name", ["events.json", "events.csv", "note.txt"])
+def test_json_nested_too_deep_is_refused_and_does_not_break_the_inspection(name):
+    """JSON nested 100,000 levels deep is refused as a whole; the reader is not exhausted.
+
+    Finding 2 of docs/vuln/report.md: such a file used to end the inspection with an error, and
+    with it the intake that had called it.
+
+    10 万段の入れ子の JSON は、丸ごと断る。読む側は使い果たされない。
+    docs/vuln/report.md の指摘 2: このファイルは、検査をエラーで終わらせ、それを呼んだ intake も止めていた。
+    """
+    report = inspect_bytes(name, b"[" * 100_000 + b"]" * 100_000, NOW)
+
+    assert report.verdict == "refused" and "Nested deeper" in report.reasons[0]
+
+
+def test_card_number_written_in_groups_in_a_remark_is_counted_for_protection():
+    """A card number with dots or a line break between its groups in a remark is seen like one with spaces.
+
+    備考の中の、組のあいだが点や改行のカード番号も、空白のものと同じく数える。
+    """
+    spoken = pan("411111")
+    groups = [spoken[start : start + 4] for start in range(0, 16, 4)]
+
+    dotted = report_of([row(1), row(2, Remarks="paid with " + ".".join(groups))])
+    broken = report_of([row(1), row(2, Remarks="paid with " + "\n".join(groups))])
+
+    assert dotted.by_code("protected").get("CARD_NUMBER_ELSEWHERE") == [2]
+    assert broken.by_code("protected").get("CARD_NUMBER_ELSEWHERE") == [2]
+
+
 def test_json_lines_are_read_through_their_nesting_and_a_broken_line_is_stopped():
     """Nested fields are found by their path; a line that is not JSON is counted and stopped.
 

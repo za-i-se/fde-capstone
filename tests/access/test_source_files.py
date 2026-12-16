@@ -251,3 +251,40 @@ def test_logs_complaints_and_a_policy_are_taken_in_and_complaints_and_policies_b
             "DELETE FROM documents WHERE doc_id = 'policy:POL-077' OR doc_id LIKE 'complaint:EML-%'"
         )
         db.owner.commit()
+
+
+def test_a_file_that_breaks_its_reader_is_marked_failed_and_the_files_after_it_are_still_read(
+    desk, monkeypatch
+):
+    """One file whose reading raises is marked failed and deleted; the intake goes on to the next file.
+
+    Finding 2 of docs/vuln/report.md: an error while one file was read used to end the intake, so
+    every file after it, and every merchant's evidence, waited in the inbox in clear.
+
+    読むとエラーになるファイル1つは、failed にして消す。intake は、次のファイルに進む。
+    docs/vuln/report.md の指摘 2: ファイル1つを読んでいる最中のエラーが intake を終わらせ、そのあとの
+    ファイルも、加盟店の証拠も、平文のまま受け取り箱で待つことになっていた。
+    """
+    from riskcopilot.receiving import console
+
+    db, inbox = desk
+    bad = hand_over(db, inbox, "events.json", b'{"a": 1}')
+    good = hand_over(db, inbox, "payments.csv", table([row(1), row(2)]))
+    reading = console.receive_file
+
+    def breaks_on_the_first(path, **parts):
+        """Raise for the first file as an exhausted reader would. / 1つ目のファイルで、エラーを起こす。"""
+        if bad["file_id"] in path.name:
+            raise RecursionError("maximum recursion depth exceeded")
+        return reading(path, **parts)
+
+    monkeypatch.setattr(console, "receive_file", breaks_on_the_first)
+
+    counts = read_round(db, inbox)
+
+    assert counts == {"failed": 1, "taken_in": 1}
+    assert (
+        row_of(db, bad["file_id"])[0] == "failed" and "RecursionError" in row_of(db, bad["file_id"])[1]["why"]
+    )
+    assert row_of(db, good["file_id"])[0] == "taken_in"
+    assert list(inbox.iterdir()) == []

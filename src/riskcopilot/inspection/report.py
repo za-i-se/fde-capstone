@@ -247,6 +247,8 @@ def inspect_bytes(name: str, raw: bytes, now: datetime | None = None) -> FileRep
             return _refused(
                 name, kind, "The XML defines entities, the means of an expansion or file-reading attack"
             )
+        except RecursionError:
+            return _refused(name, kind, kinds.REFUSED["nested"])
         except (ValueError, IndexError, SafeET.ParseError):
             return _refused(name, kind, f"The file is damaged: it cannot be read as {kind}")
         return report

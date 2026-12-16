@@ -99,12 +99,38 @@ SECRET_PATTERNS = [
     ("bearer_token", re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/=\-]{16,})"), 1),
     ("password", re.compile(r"(?i)\b(?:password|passwd|pwd)\b\s*(?:is|[:=])?\s*([^\s,;]{6,})"), 1),
 ]
-# 2. Card data. A card number is 13 to 19 digits, possibly grouped by spaces or dashes.
-# 2. カードのデータ。カード番号は 13〜19 桁で、空白やハイフンで区切られていることがある。
+# 2. Card data. A card number is 13 to 19 digits. People and file converters write it in many ways,
+# and a way the pattern does not know leaves the number in clear (docs/vuln/report.md, finding 1):
+#   - in one piece, or with one space (of any kind) or one hyphen between digits;
+#   - in groups (4-4-4-4, 4-4-4-4-3, 4-6-5) with up to three characters between the groups: spaces,
+#     a line break, a dot, a slash, an underscore;
+#   - with characters between the digits that take no room on the page (zero width);
+#   - in the digits of another script (full-width digits; `\d` matches them).
 # A number may end a sentence, so a full stop after it is allowed unless more digits follow.
+# 2. カードのデータ。カード番号は 13〜19 桁。人やファイルの変換は、いろいろな書き方をする。パターンが
+# 知らない書き方だと、番号が平文のまま残る（docs/vuln/report.md の指摘 1）:
+#   - 続けて書く。または、数字のあいだに空白（種類を問わず）かハイフンを1つ
+#   - 組に分けて書く（4-4-4-4、4-4-4-4-3、4-6-5）。組のあいだは3文字まで: 空白、改行、点、
+#     スラッシュ、下線
+#   - 数字のあいだに、紙面で幅を取らない文字（ゼロ幅）
+#   - ほかの文字体系の数字（全角の数字。`\d` はこれにも一致する）
 # 数字が文の終わりに来ることもあるので、直後の句点は許す（そのあとに数字が続く場合を除く）。
-CARD_NUMBER = re.compile(r"(?<!\d)(?<!\d\.)\d(?:[ -]?\d){12,18}(?!\d|\.\d)")
-CVV = re.compile(r"(?i)\b(?:cvv2?|cvc2?|cid|security code)\b\D{0,12}?(\d{3,4})\b")
+_UNSEEN = "\u200b\u200c\u200d\u2060\ufeff\u00ad"
+_HYPHENS = "\u2010-\u2015-"
+_GAP = rf"[{_UNSEEN}]*[ \t\u00a0\u2007\u2009\u202f\u3000{_HYPHENS}]?[{_UNSEEN}]*"
+CARD_NUMBER = re.compile(rf"(?<!\d)(?<!\d\.)\d(?:{_GAP}\d){{12,18}}(?!\d|\.\d)")
+_BREAK = rf"[\s._/{_UNSEEN}{_HYPHENS}]{{0,3}}"
+CARD_IN_GROUPS = re.compile(
+    rf"(?<![\d.])(?:\d{{4}}(?:{_BREAK}\d{{4}}){{2,3}}(?:{_BREAK}\d{{1,3}})?|"
+    rf"\d{{4}}{_BREAK}\d{{6}}{_BREAK}\d{{5}})(?!\d|\.\d)"
+)
+# A verification value next to its label, in English or Japanese. It must never be stored.
+# ラベルの横にあるセキュリティコード（英語か日本語）。これは、決して保存してはいけない。
+CVV = re.compile(
+    r"(?i)(?:(?<![A-Za-z])(?:cvv[2２]?|cvc[2２]?|cid|security code|card code)(?![A-Za-z])|"
+    r"セキュリティ\s?コード|セキュリティ番号)"
+    r"\D{0,12}?(\d{3,4})(?!\d)"
+)
 EXPIRY = re.compile(r"(?i)\bexp(?:iry|ires|iration)?\b(?: date)?\D{0,12}?(\d{2}\s?/\s?\d{2,4})\b")
 # 4. Patterns, tried in this order. An email has a dot after the "@"; a UPI ID has none.
 # 4. パターン。この順に試す。メールは "@" のあとに点があり、UPI ID にはない。
@@ -225,6 +251,30 @@ class _Finding:
     kind: Kind | None = None
     marker: str = ""
     event: TextEvent | None = None
+
+
+def card_number_spans(text: str) -> list[tuple[int, int]]:
+    """Where card numbers stand in a text: (start, end) of every 13 to 19 digits that pass the Luhn check.
+
+    Found however the number is written (see `CARD_NUMBER` and `CARD_IN_GROUPS`).
+    Example: "card 4226.0592.6669.1076 was charged" -> [(5, 24)]; "order 4226059266691077" -> [].
+
+    文章の中でカード番号がある場所: Luhn の検査に通る 13〜19 桁それぞれの (開始, 終了)。
+    番号の書き方を問わず見つける（`CARD_NUMBER` と `CARD_IN_GROUPS` を参照）。
+    """
+    found = []
+    for pattern in (CARD_NUMBER, CARD_IN_GROUPS):
+        for match in pattern.finditer(text):
+            digits = re.sub(r"\D", "", match.group())
+            if 13 <= len(digits) <= 19 and is_luhn_valid(digits):
+                found.append(match.span())
+    # The two patterns can find the same number: of spans that overlap, the longer one is kept.
+    # 2つのパターンが同じ番号を見つけることがある: 重なるものは、長いほうを残す。
+    spans: list[tuple[int, int]] = []
+    for start, end in sorted(set(found), key=lambda span: (span[0], span[0] - span[1])):
+        if not spans or start >= spans[-1][1]:
+            spans.append((start, end))
+    return spans
 
 
 def is_luhn_valid(digits: str) -> bool:
@@ -360,10 +410,9 @@ class TextProtector:
         2 段目: Luhn の検査に通るカード番号と、ラベルの横にある CVV・有効期限。
         """
         found = []
-        for match in CARD_NUMBER.finditer(text):
-            if is_luhn_valid(re.sub(r"\D", "", match.group())):
-                event = TextEvent("card_number_in_text")
-                found.append(_Finding(match.start(), match.end(), CARD, Kind.PAN, event=event))
+        for start, end in card_number_spans(text):
+            event = TextEvent("card_number_in_text")
+            found.append(_Finding(start, end, CARD, Kind.PAN, event=event))
         for match in CVV.finditer(text):
             event = TextEvent("cvv_removed")
             found.append(_Finding(match.start(1), match.end(1), CARD, marker="[CVV removed]", event=event))
@@ -505,7 +554,7 @@ def remaining_shapes(text: str) -> list[str]:
     return [
         finding.kind.name.lower() if finding.kind else "secret_or_card_data"
         for finding in _without_overlaps(findings)
-        if re.search(r"[A-Za-z0-9]", plain[finding.start : finding.end])
+        if re.search(r"[A-Za-z]|\d", plain[finding.start : finding.end])
     ]
 
 

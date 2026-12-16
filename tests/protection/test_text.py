@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from riskcopilot.protection import Kind, Protector, Span, TextProtector
-from riskcopilot.protection.text import is_luhn_valid
+from riskcopilot.protection.text import card_number_spans, is_luhn_valid, remaining_shapes
 
 
 @pytest.fixture
@@ -119,6 +119,95 @@ def test_card_number_is_found_in_several_spellings(protect, tokenizer, text):
     assert tokenizer.token(Kind.PAN, "4001317634757180") in result.text
     assert "7180" not in result.text.replace(tokenizer.token(Kind.PAN, "4001317634757180"), "")
     assert "524" not in result.text
+
+
+CARD = "4001317634757180"
+GROUPS = [CARD[start : start + 4] for start in range(0, 16, 4)]
+WIDE = str.maketrans("0123456789", "０１２３４５６７８９")
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        ".".join(GROUPS),
+        "/".join(GROUPS),
+        "_".join(GROUPS),
+        "  ".join(GROUPS),
+        "\u00a0".join(GROUPS),
+        " - ".join(GROUPS),
+        "\n".join(GROUPS),
+        CARD[:8] + "\n" + CARD[8:],
+        "\u200b".join(CARD),
+        CARD.translate(WIDE),
+        " ".join(GROUPS).translate(WIDE),
+        "\u2013".join(GROUPS),
+    ],
+    ids=["dots", "slashes", "underscores", "two spaces", "non-breaking spaces", "spaced hyphens",
+         "one group a line", "a line break", "zero width", "full-width digits", "full-width in groups",
+         "en dashes"],
+)  # fmt: skip
+def test_card_number_is_found_however_it_is_written_and_the_exit_check_sees_it_too(
+    protect, tokenizer, number
+):
+    """A card number in groups, across a line break, with unseen characters or in another script is found.
+
+    Finding 1 of docs/vuln/report.md: written with dots, slashes, underscores, two spaces,
+    non-breaking spaces or a line break, a number used to stay in the stored text in clear, and
+    the check at the exits (`remaining_shapes`) did not see it either.
+
+    組に分けて書いた・改行をまたぐ・見えない文字を挟んだ・ほかの文字体系で書いたカード番号も、トークンになる。
+    docs/vuln/report.md の指摘 1: 点、スラッシュ、下線、2つの空白、改行しない空白、改行で書かれた番号は、
+    保存する文章に平文のまま残り、出口の検査（`remaining_shapes`）も見つけられなかった。
+    """
+    text = f"I was charged twice. My card is {number} and I want one charge back."
+
+    result = protect(text)
+    readable = "".join(str(int(character)) for character in result.text if character.isdigit())
+
+    assert tokenizer.token(Kind.PAN, CARD) in result.text or CARD not in readable
+    assert CARD not in readable.replace(tokenizer.token(Kind.PAN, CARD)[-16:], "")
+    assert "card_number_in_text" in {event.kind for event in result.events}
+    assert "pan" in remaining_shapes(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "retry from 100.66.203.9 and 100.66.203.10 after 1200.50 and 3400.75",
+        "totals 1200.00 1300.00 1400.00 1500.00 for the four weeks",
+        "order 4001.3176.3475.7181 was shipped",
+        "on 2026/12/01 at 09:30 and 2026/12/02 at 10:45",
+        "call +91 98765 43210 or 022 2345 6789",
+        "ref 1234-5678 and ref 8765-4321",
+    ],
+    ids=["addresses and amounts", "a row of amounts", "grouped digits that fail the check", "dates",
+         "phone numbers", "short references"],
+)  # fmt: skip
+def test_grouped_digits_that_are_no_card_number_are_not_taken_for_one(text):
+    """Addresses, amounts, dates, phone numbers and digits that fail the Luhn check are no card numbers.
+
+    アドレス、金額、日付、電話番号、Luhn の検査に通らない組の数字は、カード番号ではない。
+    """
+    assert card_number_spans(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "セキュリティコードは 564 です",
+        "カード裏のセキュリティ番号:564",
+        "the card code is 564",
+        "CVV２は564です",
+    ],
+)
+def test_verification_value_is_removed_next_to_a_japanese_label_too(protect, text):
+    """A verification value is taken out after "セキュリティコード" as after "CVV": it must never be stored.
+
+    セキュリティコードは、"CVV" の後ろと同じく「セキュリティコード」の後ろでも取り除く。保存してはいけない値。
+    """
+    result = protect(text)
+
+    assert "564" not in result.text and "[CVV removed]" in result.text
 
 
 def test_number_that_fails_the_luhn_check_is_not_a_card(protect):

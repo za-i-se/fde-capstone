@@ -119,25 +119,18 @@ def take_in_source_files(
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             status, result = "failed", {"why": "The file in the inbox is not the one that was received."}
         else:
-            broker = InMemoryBroker()
-            results = receive_file(
-                path,
-                known=lambda source, ids: known_ids(connection, source, ids),
-                holder_of=lambda card: "CARD-" + tokenizer.token(Kind.PAN, card)[-16:],
-                admit=_admit(connection, tokenizer, vault_key, detector, broker),
-                now=datetime.now(UTC),
-            )
-            connection.commit()
-            status = status_of(results)
-            # Shown under the name it was handed over with, not the inbox's.
-            # 受け取り箱の名前でなく、渡された名前で見せる。
-            result = {
-                "files": [summary(found) | {"name": found.name.replace(path.name, name)} for found in results]
-            }
-            if any(found.source == shape.TRANSACTIONS and found.handed_on for found in results):
-                result["scoring"] = _score(broker, score_conninfo)
-            if any(found.source in DOCUMENTS and found.handed_on for found in results):
-                result["search"] = _index(connection, index, embedder)
+            try:
+                status, result = _read(
+                    connection, path, name, tokenizer, vault_key, detector, score_conninfo, index, embedder
+                )
+            except Exception as error:  # noqa: BLE001 - whatever a hostile file makes a reader raise
+                # One file must not stop the intake: the files after it, and every merchant's
+                # evidence, wait for the same process, in clear, in the inbox (finding 2).
+                # ファイル1つで intake を止めてはいけない: そのあとのファイルも、加盟店の証拠も、
+                # 同じプロセスを、平文のまま、受け取り箱で待っている（指摘 2）。
+                connection.rollback()
+                logger.warning("source file %s could not be read (%s)", file_id, type(error).__name__)
+                status, result = "failed", {"why": f"The file could not be read ({type(error).__name__})."}
         connection.execute(
             "UPDATE source_files SET status = %s, result = %s, finished_at = now() WHERE file_id = %s",
             (status, Jsonb(result), file_id),
@@ -151,6 +144,42 @@ def take_in_source_files(
         logger.info("source file %s: %s", file_id, status)
         counts[status] += 1
     return counts
+
+
+def _read(
+    connection: psycopg.Connection,
+    path: Path,
+    name: str,
+    tokenizer: Tokenizer,
+    vault_key: bytes,
+    detector,
+    score_conninfo: str,
+    index,
+    embedder,
+) -> tuple[str, dict]:
+    """Inspect one waiting file, take in what passes, score and index it. Out: (status, result).
+
+    待っているファイル1つを検査し、通ったものを取り込み、scoring と索引づくりをする。出力: (状態, 結果)。
+    """
+    broker = InMemoryBroker()
+    results = receive_file(
+        path,
+        known=lambda source, ids: known_ids(connection, source, ids),
+        holder_of=lambda card: "CARD-" + tokenizer.token(Kind.PAN, card)[-16:],
+        admit=_admit(connection, tokenizer, vault_key, detector, broker),
+        now=datetime.now(UTC),
+    )
+    connection.commit()
+    # Shown under the name it was handed over with, not the inbox's.
+    # 受け取り箱の名前でなく、渡された名前で見せる。
+    result: dict = {
+        "files": [summary(found) | {"name": found.name.replace(path.name, name)} for found in results]
+    }
+    if any(found.source == shape.TRANSACTIONS and found.handed_on for found in results):
+        result["scoring"] = _score(broker, score_conninfo)
+    if any(found.source in DOCUMENTS and found.handed_on for found in results):
+        result["search"] = _index(connection, index, embedder)
+    return status_of(results), result
 
 
 def _admit(connection: psycopg.Connection, tokenizer: Tokenizer, vault_key: bytes, detector, broker):
