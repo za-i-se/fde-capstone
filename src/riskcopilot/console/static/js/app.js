@@ -25,6 +25,7 @@ import * as overview from "./overview.js";
 import * as reference from "./reference.js";
 import * as rings from "./rings.js";
 import { hideAll } from "./unmask.js";
+import * as users from "./users.js";
 
 // A screen is offered when the person holds one of the permissions in `needs`. `badge` picks the
 // number shown next to it from the overview, with a tone when the number asks for attention.
@@ -42,6 +43,7 @@ const SCREENS = [
     badge: (o) => (o.disputes ? [o.disputes.overdue + o.disputes.due_soon, "bad"] : null),
   },
   { id: "actions", title: "Approvals", needs: ["read_actions"], render: actions.render, badge: (o) => (o.waiting ? [o.waiting, "warn"] : null) },
+  { id: "users", title: "Users", needs: ["manage_users"], render: users.render },
   { id: "audit", title: "Audit log", needs: ["read_audit_log"], render: audit.render },
 ];
 

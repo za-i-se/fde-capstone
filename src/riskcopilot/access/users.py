@@ -3,10 +3,17 @@
 Only an administrator changes roles, and never their own: a person who manages roles must not be
 able to make themselves an approver. Every change is an audit row in the same transaction.
 
+The merchant role and the staff roles never meet in one person: a person tied to a merchant
+holds only the merchant role, and staff never hold it. Otherwise one grant would let a merchant
+user read every merchant's cases.
+
 利用者とその役割: 人を作る、役割を付ける・外す、見本の利用者。
 
 役割を変えられるのは管理者だけで、自分の役割は変えられない: 役割を管理する人が、自分を承認者にできては
 ならない。変更はどれも、同じトランザクションの中で、監査ログの行になる。
+
+加盟店の役割と社員の役割が、1人の中で重なることはない: 加盟店に結び付いた人が持てるのは加盟店の役割だけで、
+社員はそれを持てない。そうしないと、役割を1つ付けるだけで、加盟店ユーザーが全加盟店のケースを読めてしまう。
 """
 
 import psycopg
@@ -21,6 +28,7 @@ from riskcopilot.access.roles import (
     COMPLIANCE,
     MANAGE_USERS,
     MERCHANT_USER,
+    PERMISSIONS,
     ROLES,
     SUPPORT_AGENT,
 )
@@ -70,9 +78,21 @@ def grant_role(
 ) -> None:
     """Give a person a role. Only an administrator may, and not to themselves.
 
+    The merchant role goes only to a person tied to a merchant, and no other role does.
+
     人に役割を付ける。できるのは管理者だけで、自分には付けられない。
+    加盟店の役割を付けられるのは、加盟店に結び付いた人だけ。その人には、ほかの役割を付けられない。
     """
-    _administrator_changing_someone_else(connection, access, admin_id, user_id, role)
+    merchant_id = _administrator_changing_someone_else(connection, access, admin_id, user_id, role)
+    if (role == MERCHANT_USER) != (merchant_id is not None):
+        access.deny(
+            connection,
+            admin_id,
+            MANAGE_USERS,
+            f"user:{user_id}",
+            "The merchant role is only for a person of a merchant, and staff roles only for staff.",
+            role=role,
+        )
     connection.execute(
         "INSERT INTO user_roles (user_id, role, granted_by) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
         (user_id, role, admin_id),
@@ -94,10 +114,13 @@ def revoke_role(
 
 def _administrator_changing_someone_else(
     connection: psycopg.Connection, access: Access, admin_id: str, user_id: str, role: str
-) -> None:
+) -> str | None:
     """Check that the caller manages users, that the role exists and that the change is not to themselves.
 
+    Out: the merchant of the person who is changed (None for staff). An unknown person is a `LookupError`.
+
     呼んだ人が利用者を管理できること、その役割が存在すること、自分自身への変更でないことを確かめる。
+    出力: 変更される人の加盟店（社員なら None）。知らない人なら `LookupError`。
     """
     access.require(connection, admin_id, MANAGE_USERS, f"user:{user_id}")
     if role not in ROLES:
@@ -111,6 +134,32 @@ def _administrator_changing_someone_else(
             "Nobody changes their own roles.",
             role=role,
         )
+    person = connection.execute("SELECT merchant_id FROM users WHERE user_id = %s", (user_id,)).fetchone()
+    if person is None:
+        raise LookupError(f"user {user_id}")
+    return person[0]
+
+
+def list_users(connection: psycopg.Connection, access: Access, admin_id: str) -> dict:
+    """Everyone and the roles they hold, with what each role allows. Only an administrator may read it.
+
+    Out: {"users": [{user_id, display_name, merchant_id, active, roles}], "roles": {role: [permissions]}}.
+    Example of one user: {"user_id": "u-analyst-1", "display_name": "Analyst 1", "merchant_id": None,
+    "active": True, "roles": ["analyst"]}.
+
+    全員と、それぞれが持つ役割、そして役割ごとにできること。読めるのは管理者だけ。
+    """
+    access.require(connection, admin_id, MANAGE_USERS, "users")
+    rows = connection.execute(
+        "SELECT u.user_id, u.display_name, u.merchant_id, u.active, "
+        "coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') "
+        "FROM users u LEFT JOIN user_roles r USING (user_id) GROUP BY u.user_id ORDER BY u.user_id"
+    ).fetchall()
+    names = ("user_id", "display_name", "merchant_id", "active", "roles")
+    return {
+        "users": [dict(zip(names, row, strict=True)) for row in rows],
+        "roles": {role: sorted(PERMISSIONS[role]) for role in ROLES},
+    }
 
 
 def seed_demo_users(connection: psycopg.Connection) -> int:

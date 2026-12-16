@@ -39,6 +39,15 @@ On review with the project owner those reasons did not hold up against the brief
 - A test puts a database back into the state before the migration, with three people holding the old roles, and runs the migration: one `analyst` row each, four audit rows, and the old names refused afterwards.
 - On the development database: 14 policies updated, 4 chunks changed and written to the vector index again; the audit log's hash chain still verifies.
 
+## Added on 2026-12-16: the administrator has a screen, and the merchant role stays apart
+
+Found by logging in as the administrator on the deployed console: the answer was "No screen of this console belongs to your role." The role was right (it holds `manage_users` and nothing else), but its work could only be done from a command line.
+
+- **A screen "Users" for the administrator**: everyone with their roles, whether they belong to a merchant, whether their login is active, and a table of what each role allows. A role is given or taken away there. The screen shows no case, dispute, payment or audit row, because the role may read none of them.
+- **Three routes, no new rule about who may**: `GET /api/users`, `POST /api/users/{id}/roles` and `POST /api/users/{id}/roles/revoke` call the functions that existed (`grant_role`, `revoke_role`). Only an administrator, never their own roles, every change and every refusal in the audit log, and the change holds from the other person's next request because roles are read at every check.
+- **One new rule: the merchant role and the staff roles never meet in one person.** A person tied to a merchant can hold `merchant_user` only, and staff cannot hold it. Without it, one click on this screen would let a merchant user read every merchant's cases. The screen offers only the roles that fit; the server refuses the others (403, recorded).
+- **Checked**: tests for the list (administrator only), for giving and removing a role through the API with the other person's open session, for the administrator's own roles (403), an unknown role (422), a person who does not exist (404) and the wrong kind of person (403); and in a browser, giving and removing a role with the two audit rows.
+
 ## Trade-offs
 
 - **Wider access than before.** Every analyst now reads investigation notes and may propose every kind of action. An organisation that wants its dispute team kept away from fraud investigations cannot express that with these roles; it would need the two roles back, or a separate permission for the notes.
@@ -51,7 +60,8 @@ On review with the project owner those reasons did not hold up against the brief
 
 - [src/riskcopilot/access/roles.py](../../src/riskcopilot/access/roles.py): `ANALYST`, `ROLES`, `PERMISSIONS`, `_AUDIENCES`
 - [src/riskcopilot/db/migrations/0014_one_analyst_role.sql](../../src/riskcopilot/db/migrations/0014_one_analyst_role.sql): the role names and `unmask_vault_entry`
-- [src/riskcopilot/access/users.py](../../src/riskcopilot/access/users.py): `DEMO_USERS`
+- [src/riskcopilot/access/users.py](../../src/riskcopilot/access/users.py): `DEMO_USERS`, `grant_role`, `revoke_role`, `list_users`
+- [src/riskcopilot/api/routes.py](../../src/riskcopilot/api/routes.py): `people`, `grant`, `revoke`; [src/riskcopilot/console/static/js/users.js](../../src/riskcopilot/console/static/js/users.js): the screen
 - [src/riskcopilot/db/repository.py](../../src/riskcopilot/db/repository.py): `UPDATES`, `store`
 - [datagen/policies/POL-006-segregation-of-duties.md](../../datagen/policies/POL-006-segregation-of-duties.md), and POL-003, POL-009 and POL-017
 - [tests/access/test_access.py](../../tests/access/test_access.py), [tests/actions/test_actions.py](../../tests/actions/test_actions.py), [tests/api/test_api.py](../../tests/api/test_api.py), [tests/db/test_database.py](../../tests/db/test_database.py)

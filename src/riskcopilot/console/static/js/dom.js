@@ -169,6 +169,10 @@ const ICONS = {
   actions: [["path", { d: "M4 4h16v16H4zM8 12l3 3 5-6" }]],
   copilot: [["path", { d: "M4 5h16v11H10l-5 4v-4H4z" }]],
   brand: [["path", { d: "M12 3l7 3v6c0 4.4-3 7.5-7 9-4-1.5-7-4.6-7-9V6z" }], ["path", { d: "M9 12l2.2 2.2L15 10.4" }]],
+  users: [
+    ["circle", { cx: 9, cy: 8, r: 3.2 }],
+    ["path", { d: "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 010 5.6M17.5 14.3c2 .8 3.5 2.9 3.5 5.7" }],
+  ],
   audit: [
     ["circle", { cx: 12, cy: 12, r: 9 }],
     ["path", { d: "M12 7v5l3 2" }],

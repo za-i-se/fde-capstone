@@ -12,15 +12,18 @@ NEG-01（カード番号の全桁）、NEG-02（他の加盟店の記録）、NE
 """
 
 import hashlib
+from typing import get_args
 
 import psycopg
 import pytest
 
-from riskcopilot.access.roles import APPROVER_L1
+from riskcopilot.access.roles import APPROVER_L1, ROLES
+from riskcopilot.access.roles import SUPPORT_AGENT as SUPPORT_ROLE
 from riskcopilot.access.sessions import LOCK_AFTER, LOCKED, WRONG
 from riskcopilot.access.users import grant_role, revoke_role
 from riskcopilot.api.main import SECURITY_HEADERS
 from riskcopilot.api.routes import COOKIE
+from riskcopilot.api.schemas import Role
 from tests.access.conftest import (
     ADMIN,
     ANALYST_1,
@@ -36,7 +39,7 @@ from tests.api.conftest import LOCKED_OUT, PASSWORD
 
 GET_ROUTES = (
     "/api/me", "/api/cases", "/api/cases/1", "/api/rings", "/api/rings/R", "/api/disputes", "/api/disputes/D",
-    "/api/merchants/M", "/api/actions", "/api/actions/A", "/api/audit",
+    "/api/merchants/M", "/api/actions", "/api/actions/A", "/api/audit", "/api/users",
 )  # fmt: skip
 
 
@@ -436,6 +439,65 @@ def test_neg_05_revoked_role_stops_working_while_the_session_stays_open(site):
         grant_role(app, access, ADMIN, APPROVER_1, APPROVER_L1)
         app.commit()
     assert browser.get("/api/actions?waiting=true").status_code == 200
+
+
+def test_administrator_changes_roles_through_the_api_and_is_refused_for_their_own(site):
+    """The administrator lists people, gives and removes a role, and cannot touch their own roles.
+
+    The change holds for the other person's open session at once, and each step is an audit row.
+    An administrator reads no case; an analyst reads no user list.
+
+    管理者は、利用者の一覧を読み、役割を付け、外す。自分の役割には触れられない。
+
+    変更は、相手の開いているセッションにすぐ効き、どの手順も監査ログの行になる。
+    管理者はケースを読めず、アナリストは利用者の一覧を読めない。
+    """
+    admin, support = site.login(ADMIN), site.login(SUPPORT)
+    assert support.get("/api/audit").status_code == 403
+    try:
+        given = admin.post(f"/api/users/{SUPPORT}/roles", json={"role": "compliance"})
+        seen_with_the_new_role = support.get("/api/audit?limit=1").status_code
+    finally:
+        taken = admin.post(f"/api/users/{SUPPORT}/roles/revoke", json={"role": "compliance"})
+    people = {person["user_id"]: person for person in taken.json()["users"]}
+    own = admin.post(f"/api/users/{ADMIN}/roles", json={"role": "approver_l2"})
+
+    assert (given.status_code, taken.status_code, seen_with_the_new_role) == (200, 200, 200)
+    assert {p["user_id"]: p["roles"] for p in given.json()["users"]}[SUPPORT] == ["compliance", SUPPORT_ROLE]
+    assert people[SUPPORT]["roles"] == [SUPPORT_ROLE] and people[ADMIN]["roles"] == ["administrator"]
+    assert support.get("/api/audit").status_code == 403
+    assert (own.status_code, own.json()["error"]) == (403, "Nobody changes their own roles.")
+    assert last_audit(site, ADMIN)[:3] == ("manage_users", "denied", f"user:{ADMIN}")
+    assert admin.get("/api/cases").status_code == 403
+    assert site.login(ANALYST_1).get("/api/users").status_code == 403
+    assert admin.get("/api/me").json()["permissions"] == ["manage_users"]
+
+
+def test_role_change_is_refused_for_an_unknown_role_a_stranger_and_the_wrong_kind_of_person(site):
+    """A role outside the list is 422, a person who does not exist 404, a staff role for a merchant user 403.
+
+    An analyst who sends the same request is refused and nothing changes.
+
+    一覧にない役割は 422、存在しない人は 404、加盟店ユーザーへの社員の役割は 403。
+
+    アナリストが同じリクエストを送っても断られ、何も変わらない。
+    """
+    admin = site.login(ADMIN)
+    unknown_role = admin.post(f"/api/users/{SUPPORT}/roles", json={"role": "superuser"})
+    stranger = admin.post("/api/users/u-nobody/roles", json={"role": "analyst"})
+    wrong_kind = admin.post(f"/api/users/{MERCHANT_A_USER}/roles", json={"role": "analyst"})
+    by_analyst = site.login(ANALYST_1).post(f"/api/users/{ANALYST_2}/roles", json={"role": "approver_l2"})
+    listed = admin.get("/api/users").json()
+    roles = {person["user_id"]: person["roles"] for person in listed["users"]}
+
+    assert (unknown_role.status_code, unknown_role.json()["fields"]) == (422, ["role"])
+    assert "superuser" not in unknown_role.text
+    assert stranger.status_code == 404
+    assert wrong_kind.status_code == 403 and "only for a person of a merchant" in wrong_kind.json()["error"]
+    assert by_analyst.status_code == 403
+    assert last_audit(site, ANALYST_1)[:3] == ("manage_users", "denied", f"user:{ANALYST_2}")
+    assert roles[MERCHANT_A_USER] == ["merchant_user"] and roles[ANALYST_2] == ["analyst"]
+    assert tuple(listed["roles"]) == get_args(Role) == ROLES
 
 
 def test_invalid_input_is_refused_without_repeating_what_was_sent(site):

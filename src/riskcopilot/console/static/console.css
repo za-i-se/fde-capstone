@@ -285,6 +285,13 @@ tbody tr.selected td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .person { display: inline-block; margin-right: 0.25rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--hover); font-size: 0.82rem; white-space: nowrap; }
 tr.selected .person, tr:hover .person { background: var(--panel); }
 .none { color: var(--muted); }
+.roles { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.role { display: inline-flex; align-items: center; gap: 0.15rem; margin: 0; }
+.role .remove { padding: 0 0.3rem; line-height: 1.2; color: var(--muted); border-radius: 999px; }
+.role .remove:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+.said { position: sticky; top: 0.5rem; z-index: 2; }
+.give { flex-wrap: nowrap; }
+.give select { padding: 0.15rem 0.4rem; font-size: 0.84rem; width: auto; }
 time { color: var(--muted); }
 
 .score { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 6rem; }

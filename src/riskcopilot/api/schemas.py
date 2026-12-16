@@ -21,6 +21,9 @@ Token = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,3}_[a-z2-7]{16}$")]
 ActionType = Literal[
     "payout_hold", "refund", "block_card", "block_account", "block_merchant", "representment"
 ]
+Role = Literal[
+    "support_agent", "analyst", "approver_l1", "approver_l2", "merchant_user", "administrator", "compliance"
+]
 
 
 class Strict(BaseModel):
@@ -92,3 +95,9 @@ class UnmaskIn(Strict):
     token: Token
     reason: Annotated[str, StringConstraints(min_length=1, max_length=300, strip_whitespace=True)]
     case_id: Annotated[int, Field(ge=1)] | None = None
+
+
+class RoleIn(Strict):
+    """The role an administrator gives to a person or takes away. / 管理者が、人に付ける・外す役割。"""
+
+    role: Role

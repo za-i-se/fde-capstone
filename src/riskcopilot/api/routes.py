@@ -19,10 +19,10 @@ from collections.abc import Iterator
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Path, Query, Request, Response
 
 from riskcopilot import tracing
-from riskcopilot.access import notes, sessions, unmask, uploads, views
+from riskcopilot.access import notes, sessions, unmask, uploads, users, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
@@ -33,6 +33,7 @@ from riskcopilot.api.schemas import (
     NoteIn,
     ProposeIn,
     ReverseIn,
+    RoleIn,
     UnmaskIn,
 )
 from riskcopilot.api.services import Services
@@ -596,3 +597,37 @@ def audit_log(
         "detail",
     )
     return [dict(zip(names, row, strict=True)) for row in rows]
+
+
+# --- users and roles / 利用者と役割 ---
+
+PersonId = Annotated[str, Path(max_length=64, pattern=r"^[A-Za-z0-9_:.\-]+$")]
+
+
+@router.get("/users")
+def people(user_id: User, connection: Db, services: Shared) -> dict:
+    """Everyone and their roles, with what each role allows, for an administrator.
+
+    全員とその役割、そして役割ごとにできること。管理者向け。
+    """
+    return users.list_users(connection, services.access, user_id)
+
+
+@router.post("/users/{person_id}/roles", dependencies=[Changing])
+def grant(person_id: PersonId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Give a person a role. The rules (an administrator, never to themselves) are in `access.users`.
+
+    人に役割を付ける。決まり（管理者だけ、自分には付けられない）は `access.users` にある。
+    """
+    users.grant_role(connection, services.access, user_id, person_id, body.role)
+    return users.list_users(connection, services.access, user_id)
+
+
+@router.post("/users/{person_id}/roles/revoke", dependencies=[Changing])
+def revoke(person_id: PersonId, body: RoleIn, user_id: User, connection: Db, services: Shared) -> dict:
+    """Take a role away from a person. It holds from that person's next request on.
+
+    人から役割を外す。その人の次のリクエストから効く。
+    """
+    users.revoke_role(connection, services.access, user_id, person_id, body.role)
+    return users.list_users(connection, services.access, user_id)

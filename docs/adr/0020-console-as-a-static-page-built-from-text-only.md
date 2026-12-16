@@ -35,6 +35,7 @@ Everything the console shows was written by someone else: investigation notes, t
 - **The session cookie is out of the scripts' reach** (HttpOnly, step 8a). The scripts send the console header with every request; the server refuses a change without it.
 - **The logic that can go wrong without a browser is tested without one**: dates, amounts (grouped from the text, so a large amount is never rounded by a float), the five-minute limit, the layout of the ring graph, the errors of the API. These run in Node from the same test command. The screens themselves were checked in a browser, by role.
 - **A sixth screen, the audit log**, is shown to compliance. It is one table over a route that existed.
+- **A seventh screen, users and roles**, is shown to the administrator (since 2026-12-16; [ADR 0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.md)). Until then an administrator who logged in was offered no screen at all, because the work of that role had only a command line.
 
 ## Measured (2026-12-14, full dataset, local)
 

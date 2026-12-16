@@ -28,7 +28,7 @@ from riskcopilot.access.roles import (
     audiences_for,
     permissions_of,
 )
-from riskcopilot.access.users import grant_role, revoke_role
+from riskcopilot.access.users import grant_role, list_users, revoke_role
 from riskcopilot.correlation.cases import add_alert_to_case
 from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.llm.fake import FakeLlm
@@ -242,6 +242,51 @@ def test_only_an_administrator_changes_roles_and_never_their_own(db, audit_of):
     assert "their own roles" in own.value.reason
     assert not db.access.actor(db.app, ADMIN).may(APPROVE_ANY)
     assert audit_of(ADMIN, "manage_users")[-1][3]["role"] == "approver_l2"
+
+
+def test_merchant_role_and_staff_roles_are_refused_for_the_wrong_kind_of_person(db, audit_of):
+    """A merchant user cannot be made an analyst, and an analyst cannot be made a merchant user.
+
+    One grant would otherwise let a person of one merchant read every merchant's cases. A role
+    for a person who does not exist is refused too, and nothing is written for it.
+
+    加盟店ユーザーをアナリストにはできず、アナリストを加盟店ユーザーにもできない。
+
+    そうしないと、役割を1つ付けるだけで、ある加盟店の人が、全加盟店のケースを読めてしまう。
+    存在しない人への役割も断り、何も書かない。
+    """
+    with pytest.raises(AccessDenied) as to_merchant_user:
+        grant_role(db.app, db.access, ADMIN, MERCHANT_A_USER, "analyst")
+    with pytest.raises(AccessDenied):
+        grant_role(db.app, db.access, ADMIN, ANALYST_2, "merchant_user")
+    before = len(audit_of(ADMIN))
+    with pytest.raises(LookupError):
+        grant_role(db.app, db.access, ADMIN, "u-nobody", "analyst")
+    db.app.rollback()
+
+    assert "only for a person of a merchant" in to_merchant_user.value.reason
+    assert db.access.actor(db.app, MERCHANT_A_USER).roles == {"merchant_user"}
+    assert db.access.actor(db.app, ANALYST_2).roles == {"analyst"}
+    assert [row[1] for row in audit_of(ADMIN, "manage_users")[-2:]] == ["denied", "denied"]
+    assert len(audit_of(ADMIN)) == before
+
+
+def test_list_of_users_is_for_administrators_and_a_refusal_is_recorded(db, audit_of):
+    """An administrator reads everyone with their roles; an analyst and compliance are refused.
+
+    管理者は、全員とその役割を読める。アナリストとコンプライアンスは断られる。
+    """
+    listed = list_users(db.app, db.access, ADMIN)
+    for person in (ANALYST_1, COMPLIANCE):
+        with pytest.raises(AccessDenied):
+            list_users(db.app, db.access, person)
+    people = {person["user_id"]: person for person in listed["users"]}
+
+    assert people[ANALYST_1]["roles"] == ["analyst"] and people[ANALYST_1]["merchant_id"] is None
+    assert people[MERCHANT_A_USER]["roles"] == ["merchant_user"] and people[MERCHANT_A_USER]["merchant_id"]
+    assert listed["roles"]["administrator"] == ["manage_users"]
+    assert set(listed["users"][0]) == {"user_id", "display_name", "merchant_id", "active", "roles"}
+    assert audit_of(ANALYST_1, "manage_users")[-1][:3] == ("manage_users", "denied", "users")
 
 
 # --- reading within a scope / 範囲の中で読む ---
