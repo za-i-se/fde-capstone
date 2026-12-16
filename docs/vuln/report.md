@@ -86,5 +86,5 @@ The pack does not use the tests' code. It goes the real way (the API takes each 
 ## 8. What would have stopped it earlier
 
 - **Planted values written in more ways.** The leak measurement planted card numbers in the ways the pattern knew. The pack now plants eleven.
-- **A hostile pack in the security gate.** `make attack-pack` ends with status 1 when anything gets through; running it in the pipeline is the next step.
+- **A hostile pack in the security gate.** Done: the pack now runs in the security gate at every push, and a release is not built when anything gets through ([ci.yml](../../.github/workflows/ci.yml), step "Hostile files"). Its result is kept with the run.
 - **A guard around every file a process reads for others.** The intake had none; now it has.

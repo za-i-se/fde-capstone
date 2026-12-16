@@ -86,4 +86,5 @@ What decided each choice:
 - [tests/conftest.py](../../tests/conftest.py): `pytest_collection_modifyitems`, which test belongs to which gate
 - [tests/quality/test_quality_gate.py](../../tests/quality/test_quality_gate.py), [tests/release/test_manifest.py](../../tests/release/test_manifest.py)
 - [.gitleaks.toml](../../.gitleaks.toml), [Makefile](../../Makefile) (`scan-dependencies`, `scan-secrets`), [Dockerfile](../../Dockerfile) (the manifest inside the image)
+- [scripts/attack_pack_evidence.py](../../scripts/attack_pack_evidence.py): the hostile files, the last step of the security gate (added 2026-12-16; [report.md](../vuln/report.md))
 - [scripts/scanner_comparison.py](../../scripts/scanner_comparison.py), [.github/workflows/scanner-comparison.yml](../../.github/workflows/scanner-comparison.yml)

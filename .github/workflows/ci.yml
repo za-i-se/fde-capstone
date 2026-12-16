@@ -4,9 +4,10 @@ name: ci
 # built only when all three have passed. A change that fails a gate ends there.
 #
 #   functional   lint, the tests of ingestion, scoring, correlation, deadlines, approvals, API, copilot
-#   security     static analysis, dependency scan, secret scan, and the security tests: data
-#                protection, access control, the leak tests of every exit, prompt injection
-#   quality      the measured thresholds: recall and precision, rings, evidence, backed claims
+#   security     static analysis, dependency scan, secret scan, the security tests (data
+#                protection, access control, the leak tests of every exit, prompt injection), and
+#                the attack pack: hostile files handed to the running system
+#   quality     the measured thresholds: recall and precision, rings, evidence, backed claims
 #
 # Which test belongs to which gate is decided in one place, tests/conftest.py.
 #
@@ -18,8 +19,9 @@ name: ci
 # 作る。どれかのゲートで落ちた変更は、そこで止まる。
 #
 #   functional   lint と、取り込み・採点・相関・期限・承認・API・コパイロットのテスト
-#   security     静的解析、依存のスキャン、シークレットのスキャン、そして、セキュリティのテスト:
-#                データの保護、アクセス制御、すべての出口の漏えいテスト、prompt injection
+#   security     静的解析、依存のスキャン、シークレットのスキャン、セキュリティのテスト（データの保護、
+#                アクセス制御、すべての出口の漏えいテスト、prompt injection）、そして attack pack:
+#                動いているシステムに、敵意のあるファイルを渡す
 #   quality      測ったしきい値: recall と precision、不正グループ、証拠、出典に支えられた主張
 #
 # どのテストがどのゲートに属するかは、tests/conftest.py の1か所で決める。
@@ -171,6 +173,23 @@ jobs:
         run: make scan-secrets
       - name: Security tests (data protection, access control, leak tests, prompt injection)
         run: uv run pytest -m security
+      # 14 hostile files, made new at this run, handed to the API as an administrator and read by the intake on
+      # a throwaway database; it fails when one gets through (docs/vuln/report.md). Its result goes with the run,
+      # not into docs/evidence.
+      # 実行ごとに新しく作る敵意のあるファイル 14 本を、使い捨てのデータベースの上で、管理者として API に渡し、
+      # intake に読ませる。1つでも通り抜けたら失敗する（docs/vuln/report.md）。結果は、この実行に添える。
+      # docs/evidence には書かない。
+      - name: Hostile files (attack pack)
+        run: >-
+          uv run python -m scripts.attack_pack_evidence
+          --out "$RUNNER_TEMP/attack-pack.json" --label "CI run of ${{ github.sha }}"
+      - name: Keep what the attack pack found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: attack-pack-${{ github.sha }}
+          path: ${{ runner.temp }}/attack-pack.json
+          if-no-files-found: ignore
 
   quality-gate:
     name: Quality gate

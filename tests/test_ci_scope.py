@@ -230,6 +230,28 @@ def test_workflow_runs_the_gates_for_code_and_builds_a_release_only_behind_all_t
     assert "always()" not in str(jobs["release"].get("if", ""))
 
 
+def test_security_gate_hands_the_hostile_files_to_the_system_and_keeps_what_it_found():
+    """The attack pack runs in the security gate after the security tests; its result is kept as an artifact.
+
+    Its output goes to the runner's temporary folder: the evidence in the repository is not overwritten.
+
+    attack pack は、セキュリティのテストのあとに、セキュリティのゲートで動き、その結果を artifact として残す。
+    出力は、ランナーの一時フォルダーに書く。リポジトリの証拠は上書きしない。
+    """
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["security-gate"]["steps"]
+    runs = [step.get("run", "") for step in steps]
+    pack = next(i for i, run in enumerate(runs) if "scripts.attack_pack_evidence" in run)
+    kept = steps[pack + 1]
+
+    assert pack > runs.index("uv run pytest -m security")
+    assert "$RUNNER_TEMP/attack-pack.json" in runs[pack]
+    assert "docs/evidence" not in runs[pack]
+    assert kept["uses"].startswith("actions/upload-artifact@")
+    assert kept["with"]["path"] == "${{ runner.temp }}/attack-pack.json"
+    assert kept["if"] == "${{ !cancelled() }}"
+
+
 def test_workflow_stops_an_older_run_of_the_same_branch_but_never_a_gate_demonstration():
     """A newer push replaces the run before it; the `gate-demo/*` runs are evidence and are kept.
 
