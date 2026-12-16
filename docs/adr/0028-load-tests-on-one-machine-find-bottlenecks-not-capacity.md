@@ -38,11 +38,11 @@ Everything here runs on one laptop: the generator, the worker, the API, the data
 - **Two bottlenecks found are fixed in this step**, each a small change with numbers before and after:
   - the worker commits after 20 ms at most (`MAX_WAIT`) instead of waiting for 500 messages: P99 at 290 a second from 1,822 ms to 49 ms;
   - the API's database connections are a setting with a default of 40 (`db_pool_max`) instead of a fixed 8: with 50 people, failed requests from 56 of 352 to none of 2,204.
-- **One bottleneck found is not fixed**: the worker waits for the database one statement at a time (81% of its time), which limits one worker to about 1,000 a second. It is the first item of the strategy in [load-test.md](../load-test.md).
+- **One bottleneck found is not fixed**: the worker waits for the database one statement at a time (81% of its time), which limits one worker to about 1,000 a second. It is the first item of the strategy in [evidence-pack.md](../evidence-pack.md).
 
 ## Checked (2026-12-14)
 
-- The whole series, `make load`: [load-test.json](../evidence/load-test.json), read in [load-test.md](../load-test.md). No event lost and none stored twice in any run (163,100 events), the burst above the worker's limit included; no customer with more than one open case.
+- The whole series, `make load`: [load-test.json](../evidence/load-test.json), read in [evidence-pack.md](../evidence-pack.md). No event lost and none stored twice in any run (163,100 events), the burst above the worker's limit included; no customer with more than one open case.
 - Tests: on a slow stream the worker commits in several steps with the limit and in one without; `on_commit` gets every message once and only when another connection can read its row; due times follow the rate of each phase; events sent again have new IDs, later dates and their key; the stand-in asks for a tool and then answers; the pool takes its size from the settings ([test_transactions.py](../../tests/ingestion/test_transactions.py), [test_load_test.py](../../tests/test_load_test.py)).
 - The tests that count commits by messages (a crash between the two commits, a restart in the middle) now switch the time limit off: what they prove is unchanged.
 

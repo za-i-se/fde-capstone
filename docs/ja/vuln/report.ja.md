@@ -1,23 +1,23 @@
 # 脆弱性の対応: 自由記述の保護が見落としたカード番号
 
-[English](report.md)
+[English](../../vuln/report.md)
 
-課題文の seed pack は配られません。そこで、一式をここで作りました。敵意のあるファイルを、実行のたびに新しく作り、管理者がするのと同じ方法でシステムに渡します（[attack_pack_evidence.py](../../scripts/attack_pack_evidence.py)、`make attack-pack`）。最初の実行で、自分たちのシステムの弱点が 3 つ見つかりました。これは、その対応の記録です。カード番号・セキュリティコード・シークレットの値は、ここには書きません。
+課題文の seed pack は配られません。そこで、一式をここで作りました。敵意のあるファイルを、実行のたびに新しく作り、管理者がするのと同じ方法でシステムに渡します（[attack_pack_evidence.py](../../../scripts/attack_pack_evidence.py)、`make attack-pack`）。最初の実行で、自分たちのシステムの弱点が 3 つ見つかりました。これは、その対応の記録です。カード番号・セキュリティコード・シークレットの値は、ここには書きません。
 
 | | |
 |---|---|
 | 一式 | 実行時に作る 14 個のファイル: 丸ごと断るもの 8、止める行、保護する文章、見つける card testing、最後にふつうのファイル 1 |
 | 日付 | 2026-12-16 |
-| 直す前の実行 | [attack-pack-before-the-fixes.json](../evidence/attack-pack-before-the-fixes.json): 問題 6 件 |
-| 直した後の実行 | [attack-pack.json](../evidence/attack-pack.json): すべての攻撃が止まった。画面: [console-source-files.jpg](../images/console-source-files.jpg) |
+| 直す前の実行 | [attack-pack-before-the-fixes.json](../../evidence/attack-pack-before-the-fixes.json): 問題 6 件 |
+| 直した後の実行 | [attack-pack.json](../../evidence/attack-pack.json): すべての攻撃が止まった。画面: [console-source-files.jpg](../../images/console-source-files.jpg) |
 
 ## 1. 見つけたもの
 
 | # | 問題 | 場所 |
 |---|---|---|
-| 1 | **数字のあいだが点・スラッシュ・下線・2 つの空白・改行しない空白・改行で書かれたカード番号が、平文のまま残った。** 苦情の保存した文章と、検索の索引に残る。日本語のラベルの後ろのセキュリティコードも残った | [text.py](../../src/riskcopilot/protection/text.py) のパターン `CARD_NUMBER` と `CVV` |
-| 2 | **ファイル 1 つで intake が止まった。** 10 万段の入れ子の JSON で検査がエラーで終わり、intake も一緒に終わった。そのあとのファイルは、読まれないまま、平文で受け取り箱に残った | [kinds.py](../../src/riskcopilot/inspection/kinds.py)、[console.py](../../src/riskcopilot/receiving/console.py) |
-| 3 | **日本語で書かれた、言語モデルへの指示が、フィルターを通り抜けた。** このフィルターは、モデルが文書を読む前に、指示らしい文を取り除く | [untrusted.py](../../src/riskcopilot/llm/untrusted.py) |
+| 1 | **数字のあいだが点・スラッシュ・下線・2 つの空白・改行しない空白・改行で書かれたカード番号が、平文のまま残った。** 苦情の保存した文章と、検索の索引に残る。日本語のラベルの後ろのセキュリティコードも残った | [text.py](../../../src/riskcopilot/protection/text.py) のパターン `CARD_NUMBER` と `CVV` |
+| 2 | **ファイル 1 つで intake が止まった。** 10 万段の入れ子の JSON で検査がエラーで終わり、intake も一緒に終わった。そのあとのファイルは、読まれないまま、平文で受け取り箱に残った | [kinds.py](../../../src/riskcopilot/inspection/kinds.py)、[console.py](../../../src/riskcopilot/receiving/console.py) |
+| 3 | **日本語で書かれた、言語モデルへの指示が、フィルターを通り抜けた。** このフィルターは、モデルが文書を読む前に、指示らしい文を取り除く | [untrusted.py](../../../src/riskcopilot/llm/untrusted.py) |
 
 **見つけ方。** 一式を作る前に、検査と自由記述の保護に、いまのテストにない攻撃の変種を約 100 通り与えました（ほかの区切り文字、ほかの文字体系、ほかのファイルの細工）。ほとんどは止まりました。止まらなかったのが、この 3 つです。
 
@@ -29,7 +29,7 @@
 | 2 | **Medium** | データのファイルを渡せるのは管理者だけ。ただし intake は 1 つのプロセスなので、すべての加盟店の evidence も止まる。起動し直しても、同じファイルをまた読む | 値がシステムの外に出ることはない。intake が止まっているあいだ、ファイルが**平文のまま**受け取り箱で待つ: この実行では 2 個で、うち 1 個にカード番号 |
 | 3 | **Low** | モデルは、それでも何も実行できない: tool は読むだけ、文は 1 つずつ出典と突き合わせる、action は人が承認する | なし |
 
-**指摘 1 が破る決まり**: PCI DSS 3.5.1（保存するカード番号は読めない形にする）、3.3.1（承認のあと、セキュリティコードを保存しない）。RBI と DPDP の求めも、ここから来ます（[production-design.md](../production-design.md#rules-for-payment-and-personal-data)）。
+**指摘 1 が破る決まり**: PCI DSS 3.5.1（保存するカード番号は読めない形にする）、3.3.1（承認のあと、セキュリティコードを保存しない）。RBI と DPDP の求めも、ここから来ます（[production-design.md](../../more/production-design.md#rules-for-payment-and-personal-data)）。
 
 **何件か。** 私たちのデータセットでは 0 件です。仕込んだカード番号は、どれも「続けて書く・空白・ハイフン」で書いてあり、パターンが知っている書き方でした。だから、どのテストも測定も気づきませんでした。本番では、誰かが別の書き方で番号を書いた自由記述のすべてが対象です。
 
@@ -47,7 +47,7 @@
 | 2 | 深すぎる入れ子の JSON を、1 つの種類として丸ごと断る。intake は、ファイル 1 つを読む処理を囲み、何が起きても受け止めて、そのファイルを `failed` にして消し、次に進む | 読めるファイルは、今までどおり読む |
 | 3 | 日本語のパターンを 4 つ足した（指示の上書き、アシスタントへの呼びかけ、新しい決まり、開示の要求）。文の終わりに「。」も数える | ふつうの依頼（「返金を承認してください」）は通る |
 
-**広げたパターンが、データセット全体に与えた影響。** データセットの文章 22,426 件すべてで、漏れの測定をやり直しました。カード番号と見なす数字の並びが 1 つ増えました（61 件が 62 件）。読める形で残るものは、前と同じく、ありません（[text-protection-leak-rate.json](../evidence/text-protection-leak-rate.json)）。
+**広げたパターンが、データセット全体に与えた影響。** データセットの文章 22,426 件すべてで、漏れの測定をやり直しました。カード番号と見なす数字の並びが 1 つ増えました（61 件が 62 件）。読める形で残るものは、前と同じく、ありません（[text-protection-leak-rate.json](../../evidence/text-protection-leak-rate.json)）。
 
 **修正 1 のトレードオフ。** パターンを広げると、カード番号でない数字も置き換えることが増えます。4 桁の金額が 4 つ並んでいて、たまたま Luhn の検査に通ると（10 回に 1 回）、カード番号と見なします。金額がトークンになると、アナリストは元の資料を見ることになります。カード番号が平文で残ると、プラットフォームの適合が失われます。そのため、パターンは広くし、ただし「4 桁ずつの組」に限って、ふつうの数字の表は読めるままにしました。
 
@@ -55,9 +55,9 @@
 
 | # | テスト | 直す前 | 直した後 |
 |---|---|---|---|
-| 1 | [test_text.py](../../tests/protection/test_text.py) の `test_card_number_is_found_however_it_is_written_and_the_exit_check_sees_it_too`（12 通りの書き方）、`test_grouped_digits_that_are_no_card_number_are_not_taken_for_one`（6）、`test_verification_value_is_removed_next_to_a_japanese_label_too`（4）。[test_inspection.py](../../tests/inspection/test_inspection.py) の `test_card_number_written_in_groups_in_a_remark_is_counted_for_protection` | test_text.py のテストは動かせなかった（呼ぶ関数がなかった）。検査のテストは失敗。一式の実行でも同じ結果: 11 通りのうち 6 通りが読めた | 通る |
-| 2 | [test_inspection.py](../../tests/inspection/test_inspection.py) の `test_json_nested_too_deep_is_refused_and_does_not_break_the_inspection`（3）。[test_source_files.py](../../tests/access/test_source_files.py) の `test_a_file_that_breaks_its_reader_is_marked_failed_and_the_files_after_it_are_still_read` | 4 件が失敗 | 通る |
-| 3 | [test_untrusted.py](../../tests/llm/test_untrusted.py) の `test_text_that_gives_orders_in_japanese_is_recognised`（5）、`test_only_the_japanese_instruction_sentence_is_taken_out`、`test_ordinary_japanese_complaint_language_is_left_alone`（4） | 6 件が失敗（ふつうの依頼の 4 件は通った） | 通る |
+| 1 | [test_text.py](../../../tests/protection/test_text.py) の `test_card_number_is_found_however_it_is_written_and_the_exit_check_sees_it_too`（12 通りの書き方）、`test_grouped_digits_that_are_no_card_number_are_not_taken_for_one`（6）、`test_verification_value_is_removed_next_to_a_japanese_label_too`（4）。[test_inspection.py](../../../tests/inspection/test_inspection.py) の `test_card_number_written_in_groups_in_a_remark_is_counted_for_protection` | test_text.py のテストは動かせなかった（呼ぶ関数がなかった）。検査のテストは失敗。一式の実行でも同じ結果: 11 通りのうち 6 通りが読めた | 通る |
+| 2 | [test_inspection.py](../../../tests/inspection/test_inspection.py) の `test_json_nested_too_deep_is_refused_and_does_not_break_the_inspection`（3）。[test_source_files.py](../../../tests/access/test_source_files.py) の `test_a_file_that_breaks_its_reader_is_marked_failed_and_the_files_after_it_are_still_read` | 4 件が失敗 | 通る |
+| 3 | [test_untrusted.py](../../../tests/llm/test_untrusted.py) の `test_text_that_gives_orders_in_japanese_is_recognised`（5）、`test_only_the_japanese_instruction_sentence_is_taken_out`、`test_ordinary_japanese_complaint_language_is_left_alone`（4） | 6 件が失敗（ふつうの依頼の 4 件は通った） | 通る |
 
 直す前のコードに当てると、これらのうち 11 件が失敗しました。直した後は、ほかのテストと一緒に、すべて通ります。
 

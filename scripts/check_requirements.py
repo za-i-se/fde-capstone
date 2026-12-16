@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Check docs/requirements.md against the assignment brief.
+"""Check docs/more/requirements.md against the assignment brief.
 
 What it proves:
   1. Every quote in the "Requirement (verbatim)" column really appears in the brief.
   2. Every piece of the brief's text is claimed by at least one requirement row
      (or is listed in BOILERPLATE below: headings, table headers, page numbers).
   3. IDs are unique and Tier / Target / Status use the allowed vocabulary.
-  4. The Japanese translation (docs/requirements.ja.md) has the same IDs in the same
+  4. The Japanese translation (docs/ja/requirements.ja.md) has the same IDs in the same
      order, with the same Tier / Target / Status / Evidence.
 
 Matching ignores whitespace and the bullet character, so PDF line wraps do not matter.
@@ -19,14 +19,14 @@ Usage:  python3 scripts/check_requirements.py            (exit code 1 on any fai
                                                           into the Japanese one, then check)
 The brief text was produced with:  pdftotext docs/brief/brief.pdf docs/brief/brief.txt
 
-docs/requirements.md を課題文と突き合わせて検査する。
+docs/more/requirements.md を課題文と突き合わせて検査する。
 
 証明すること:
   1. 「Requirement (verbatim)」列の引用が、すべて課題文に実在する。
   2. 課題文のどの部分も、少なくとも1つの要件の行に引用されている
      （または下の BOILERPLATE にある: 見出し、表の列名、ページ番号）。
   3. ID が重複せず、Tier / Target / Status が決められた語だけを使っている。
-  4. 日本語訳（docs/requirements.ja.md）が、同じ ID を同じ順で持ち、
+  4. 日本語訳（docs/ja/requirements.ja.md）が、同じ ID を同じ順で持ち、
      Tier / Target / Status / Evidence が一致している。
 
 照合では空白と箇条書きの記号を無視するので、PDF の改行位置は影響しない。
@@ -39,6 +39,7 @@ Evidence を日本語版に写してから検査する。失敗が1つでもあ�
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from collections import Counter
@@ -46,8 +47,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRIEF = ROOT / "docs" / "brief" / "brief.txt"
-REQS = ROOT / "docs" / "requirements.md"
-REQS_JA = ROOT / "docs" / "requirements.ja.md"
+REQS = ROOT / "docs" / "more" / "requirements.md"
+REQS_JA = ROOT / "docs" / "ja" / "requirements.ja.md"
 
 FRAGMENT_SEP = "‖"
 NON_BRIEF_PREFIXES = {"PNL", "ADV", "SUB"}
@@ -173,6 +174,30 @@ def split_cells(line: str) -> list[str]:
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
+_LINK = re.compile(r"(\]\()([^)\s#]+)")
+
+
+def moved_links(evidence: str, source: Path, target: Path) -> str:
+    """The evidence of a row with its relative links rewritten from one file's folder to another's.
+
+    The English file (docs/more/) and the Japanese one (docs/ja/) sit in different folders, so the
+    same link is written differently in each. Example: "[ADR](../adr/x.md)" stays the same between
+    the two folders; "[design](production-design.md)" becomes "[design](../more/production-design.md)".
+
+    行の証拠の、相対リンクを、あるファイルのフォルダから別のファイルのフォルダに書き換える。
+    英語版（docs/more/）と日本語版（docs/ja/）はフォルダが違うので、同じリンクでも書き方が違う。
+    """
+
+    def rewrite(match: re.Match) -> str:
+        link = match.group(2)
+        if link.startswith(("http:", "https:", "mailto:")):
+            return match.group(0)
+        resolved = (source.parent / link).resolve()
+        return match.group(1) + os.path.relpath(resolved, target.parent)
+
+    return _LINK.sub(rewrite, evidence)
+
+
 def sync_ja(rows: list[dict]) -> None:
     """Copy the last four cells of every row from the English file into the Japanese file.
 
@@ -186,7 +211,7 @@ def sync_ja(rows: list[dict]) -> None:
             cells = split_cells(line)
             r = by_id.get(cells[0])
             if r and len(cells) == 7:
-                cells[3:] = [r["tier"], r["target"], r["status"], r["evidence"]]
+                cells[3:] = [r["tier"], r["target"], r["status"], moved_links(r["evidence"], REQS, REQS_JA)]
                 line = "| " + " | ".join(cells) + " |"
         out.append(line)
     REQS_JA.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -258,7 +283,8 @@ def main() -> int:
     else:
         for r, j in zip(rows, ja_rows, strict=True):
             for key in ("tier", "target", "status", "evidence"):
-                if r[key] != j[key]:
+                english = moved_links(r[key], REQS, REQS_JA) if key == "evidence" else r[key]
+                if english != j[key]:
                     where = f"requirements.ja.md {r['id']} (line {j['line']})"
                     problems.append(f"{where}: {key} '{j[key]}' differs from English '{r[key]}'")
             if not j["verbatim"]:

@@ -58,5 +58,5 @@ The check is `scripts/check_evidence_ingestion.py`; its counts are in [docs/evid
 - [src/riskcopilot/ingestion/runner.py](../../src/riskcopilot/ingestion/runner.py): `_protect`: the dispute's account holder as a known name
 - [src/riskcopilot/db/migrations/0004_document_extraction.sql](../../src/riskcopilot/db/migrations/0004_document_extraction.sql): how each document's text was obtained
 - [scripts/check_evidence_ingestion.py](../../scripts/check_evidence_ingestion.py): the check for exact, partial and near leftovers
-- [docs/evidence/evidence-ingestion-check.json](../../docs/evidence/evidence-ingestion-check.json): its result
+- [docs/evidence/evidence-ingestion-check.json](../evidence/evidence-ingestion-check.json): its result
 - [tests/ingestion/test_documents.py](../../tests/ingestion/test_documents.py): extraction equals the printed text; damaged values are removed

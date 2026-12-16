@@ -167,7 +167,7 @@ flowchart LR
 | うち、わざと必要な文書を欠かした異議 | 27 件中 27 件を「足りない」と判定し、欠けている文書の名前も一致 |
 | 見本の異議 CB-77812 | 種類は「商品の未着」。必要な2つ（注文確認、配達の証明）がそろっている。苦情が1件ひもづく。顧客はそれまでに 7 回購入、この加盟店では 0 回 |
 
-レポートは [evidence-completeness.json](../evidence/evidence-completeness.json)。
+レポートは [evidence-completeness.json](../../evidence/evidence-completeness.json)。
 
 **設計から変えた点・足した点**
 
@@ -190,7 +190,7 @@ flowchart LR
 
 **全量のデータでの結果**（28,554 チャンク。文書は 10,220 件）
 
-「正解が 3 位以内に入った質問の割合」。かっこの中は、1 位に入った割合。レポートは [retrieval-quality.json](../evidence/retrieval-quality.json)。
+「正解が 3 位以内に入った質問の割合」。かっこの中は、1 位に入った割合。レポートは [retrieval-quality.json](../../evidence/retrieval-quality.json)。
 
 | 質問 | キーワードだけ | ベクトルだけ | ハイブリッド |
 |---|---|---|---|
@@ -205,7 +205,7 @@ flowchart LR
 - 正しい節が 5 位以内に入る割合は、3つの方法とも 93%。6c では、上位 5 件を LLM に渡す。
 - ベクトル DB が落ちたときに答えるのは、キーワード検索。正しいポリシーは、41 問すべてで 3 位以内に入る。
 - ベクトル検索は、トークンを1つも見つけられない（設計どおり。モデルはトークンを読まない）。キーワード検索は、すべて見つける。両方を持つ理由が、数字に出ている。
-- 索引の漏えい検査: 仕込んだ 410 個の値、カード番号の形、そのほかの機密の形を、チャンクの文章（1,700 万文字）、embedding のモデルに渡す文章（1,600 万文字）、Qdrant のすべての点の ID と付属の情報から探し、0 件（[search-index-leak-check.json](../evidence/search-index-leak-check.json)）。
+- 索引の漏えい検査: 仕込んだ 410 個の値、カード番号の形、そのほかの機密の形を、チャンクの文章（1,700 万文字）、embedding のモデルに渡す文章（1,600 万文字）、Qdrant のすべての点の ID と付属の情報から探し、0 件（[search-index-leak-check.json](../../evidence/search-index-leak-check.json)）。
 - 障害の練習（本物のコンテナ）: Qdrant を止めると、同じ検索がキーワード検索で答え、「劣化モード」と表示した。起動し直すと、状態は「一致」で、検索はハイブリッドに戻った。
 
 **設計から変えた点・足した点**
@@ -242,7 +242,7 @@ flowchart LR
 
 **進め方（数字を見る前に固定したもの）**
 
-1. 新しい質問を 40 問書き、コミットして封をした（[retrieval_questions_heldout.json](../../training/retrieval_questions_heldout.json)）。
+1. 新しい質問を 40 問書き、コミットして封をした（[retrieval_questions_heldout.json](../../../training/retrieval_questions_heldout.json)）。
 2. 候補の一覧: キーワードの順位付け 4 つ（PostgreSQL の既定、いまの式（IDF つき）、BM25、題名を除いた BM25）、合わせ方 3 つ（RRF、ベクトルを 2 倍に数える RRF、ベクトルを先に並べる）、多様性（MMR）。
 3. 選ぶ決まり: 開発用の 41 問だけで選ぶ。封をした質問では、選んだものと今のものを 1 回だけ測り、同等以上なら採用する。
 
@@ -267,7 +267,7 @@ flowchart LR
 - 封をした質問は 2 回見た（1 回目は決まりどおり、2 回目はこの表を埋めるため）。2 回目からは何も選んでいない。
 - 比べていないもの: ほかの embedding のモデル、並べ直しのモデル（reranker）、ほかのチャンクの大きさ。
 
-スクリプトは [retrieval_comparison.py](../../training/retrieval_comparison.py)、結果は [retrieval-comparison.json](../evidence/retrieval-comparison.json)。
+スクリプトは [retrieval_comparison.py](../../../training/retrieval_comparison.py)、結果は [retrieval-comparison.json](../../evidence/retrieval-comparison.json)。
 
 ## 12. 実装で分かったこと（6c）
 
@@ -283,7 +283,7 @@ flowchart LR
 | 今回の下書きの材料に入っていた injection | 4 か所を、モデルに見せる前に取り除いた。答えに指示が混ざったものは 0 件 |
 | 費用と時間 | 67 回の呼び出しで、入力 128,864 トークン、出力 64,084 トークン、定価で 0.045 ドル。1 回あたり中央値 4.8 秒、最長 8.2 秒 |
 
-レポートは [draft-evaluation.json](../evidence/draft-evaluation.json)。見本の反論文は [CB-77812](../evidence/draft-example-CB-77812.txt) と [CB-13783](../evidence/draft-example-CB-13783.txt)。
+レポートは [draft-evaluation.json](../../evidence/draft-evaluation.json)。見本の反論文は [CB-77812](../../evidence/draft-example-CB-77812.txt) と [CB-13783](../../evidence/draft-example-CB-13783.txt)。
 
 **設計から変えた点・足した点**
 

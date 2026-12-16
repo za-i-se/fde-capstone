@@ -28,7 +28,7 @@
 - [ ] `cd ~/fde-capstone && uv sync` が通る
 - [ ] Docker が起動している（Gitleaks のイメージは取得済み。ネットワークがなくても動く）
 - [ ] 練習用の pack で、通しの練習を 1 回以上した（時間を計った）
-- [ ] [報告のひな形](report-template.md) を開いておく
+- [ ] [報告のひな形](../../vuln/report-template.md) を開いておく
 - [ ] 端末の文字を大きくしておく（採点者が読める大きさ）
 
 ## 守ること
@@ -108,7 +108,7 @@ cd ~/fde-capstone && make seed-scan F=~/seed-work/pack OUT=~/seed-work/scan-afte
 
 ### 手順 6（16〜20 分）: 報告にまとめる
 
-[報告のひな形](report-template.md) を埋める。話す順番は、ひな形の順番どおり。最後に、**直していないもの**を、深刻度つきで挙げる。
+[報告のひな形](../../vuln/report-template.md) を埋める。話す順番は、ひな形の順番どおり。最後に、**直していないもの**を、深刻度つきで挙げる。
 
 ## よく仕込まれる問題の早見表
 

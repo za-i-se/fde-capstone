@@ -4,6 +4,23 @@ One file per decision: context, options considered, decision, trade-offs. A deci
 
 Every ADR ends with a section **Where in the code**: the files that implement the decision and the tests that hold it in place. That list is kept current as the code grows; the decision text above it is not changed.
 
+## Start with these eight
+
+The decisions that shape the architecture and the choice of technology. The others refine one of them.
+
+| ADR | The decision, and why |
+|---|---|
+| [0002](0002-modular-monolith-two-processes.md) | One codebase, two processes: scoring never waits for, or even loads, a language model |
+| [0003](0003-postgresql-system-of-record.md) | PostgreSQL is the system of record, locally and as a managed service; schema changes are migration files |
+| [0004](0004-redpanda-event-stream.md) | Redpanda (the Kafka protocol) carries transactions; delivery is at least once and the worker stores each event once |
+| [0007](0007-keyed-hash-tokens-and-vault.md) | Sensitive values are protected once, at the door: keyed-hash tokens, a vault for what may be unmasked, no card number stored |
+| [0012](0012-logistic-regression-with-rules-and-alert-threshold.md) | Rules plus a logistic regression, with the threshold set from an agreed alert budget: explainable reason codes |
+| [0014](0014-hybrid-search-local-embeddings-vectors-without-text.md) | Hybrid search with a local embedding model; the vector store holds no text |
+| [0015](0015-llm-gateway-on-the-provider-sdk-claims-checked-by-code.md) | One gateway to the model: the model writes claims, code checks each against its source |
+| [0021](0021-release-manifest-three-gates-scanners-chosen-by-measurement.md) | A release is a manifest built only behind three gates, and every process checks itself against it |
+
+## Every decision
+
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-python-fastapi.md) | Python 3.12, FastAPI and Pydantic for the whole prototype | Accepted |
@@ -49,4 +66,4 @@ Every ADR ends with a section **Where in the code**: the files that implement th
 | [0041](0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md) | The copilot runs the read-only tools a question plainly needs (a named record, deadlines, rings, else a knowledge search) before the model is first asked, so most answers take one model call: P95 5.3 s with the real model, from 9.6 |
 | [0042](0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md) | A copilot answer gives its database connection back while the model thinks, and the API runs 200 threads: 300 people on one process, none of 17,085 requests failed (17% before) |
 
-Decisions still open are listed, with the step at which each will be taken, in [the slice plan](../plan/slice-plan.ja.md) (Japanese).
+Decisions still open are in [exceptions.md](../exceptions.md) and [risks.md](../risks.md).

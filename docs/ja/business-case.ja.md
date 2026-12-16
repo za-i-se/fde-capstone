@@ -1,6 +1,6 @@
 # 事業の効果: リスク運用チームにとって何が変わるか（時間と金額）
 
-[English](business-case.md) の日本語版です。用語は課題文の英語のまま書きます。
+[English](../more/business-case.md) の日本語版です。用語は課題文の英語のまま書きます。
 
 顧客への聞き取り（discovery）はありませんでした。だから、チームのいまの働き方についての数字は**仮定**です。仮定には 1 つずつ名前を付け、顧客自身の数字を入れられるように、計算をそのまま見せます。システムが何をするか、どのくらい速く、いくらでできるかは、試作で**測った値**で、証拠にリンクしています。金額はルピーです。データセットは合成なので、その金額は計算の例であって、顧客のものではありません。
 
@@ -10,9 +10,9 @@
 
 | いま（課題文から） | このシステムでは | 試作で測ったこと |
 |---|---|---|
-| 「アナリストは、取引の表、端末と IP のログ、ネットワークのチャージバックのファイル、加盟店の evidence の PDF、顧客の苦情のメール、社内のポリシーの文書のあいだを行き来している」 | 6 つすべてを 1 つの console で。そして、その中を調べてくれる copilot | 6 つの質問例に、3 回の実行の 3 回とも正しく答えた（[copilot-sample-questions.json](evidence/copilot-sample-questions.json)） |
-| 「1 つの fraud ring が、誰かがつなげる前に、数十の加盟店にまたがって数百の alert を出すことがある」 | alert は、出たそばから顧客ごとの case に集める。case は、共有された端末や受け取り口座を通して fraud ring にまとめる | 12,515 件の alert が 5,800 件の case になった。5 つの fraud ring が、そのうち 795 件の alert と 493 人の顧客を含む。仕込んだ 5 つをすべて見つけ、作り話は 0（[ring-detection.json](evidence/ring-detection.json)） |
-| 「evidence を手作業で集めているせいで、dispute の期限を逃している」 | 期限は、dispute が届いた日から追う。reason code に必要な evidence を集め、そろっているかを判定する。主張ごとに出典を挙げた反論文を下書きする | 完全性の判定は、3,000 件の dispute のうち 3,000 件でラベルと一致。反論文 1 通は中央値で 4.8 秒。325 の主張のうち 325 が、出典の中に見つかった（[draft-evaluation.json](evidence/draft-evaluation.json)） |
+| 「アナリストは、取引の表、端末と IP のログ、ネットワークのチャージバックのファイル、加盟店の evidence の PDF、顧客の苦情のメール、社内のポリシーの文書のあいだを行き来している」 | 6 つすべてを 1 つの console で。そして、その中を調べてくれる copilot | 6 つの質問例に、3 回の実行の 3 回とも正しく答えた（[copilot-sample-questions.json](../evidence/copilot-sample-questions.json)） |
+| 「1 つの fraud ring が、誰かがつなげる前に、数十の加盟店にまたがって数百の alert を出すことがある」 | alert は、出たそばから顧客ごとの case に集める。case は、共有された端末や受け取り口座を通して fraud ring にまとめる | 12,515 件の alert が 5,800 件の case になった。5 つの fraud ring が、そのうち 795 件の alert と 493 人の顧客を含む。仕込んだ 5 つをすべて見つけ、作り話は 0（[ring-detection.json](../evidence/ring-detection.json)） |
+| 「evidence を手作業で集めているせいで、dispute の期限を逃している」 | 期限は、dispute が届いた日から追う。reason code に必要な evidence を集め、そろっているかを判定する。主張ごとに出典を挙げた反論文を下書きする | 完全性の判定は、3,000 件の dispute のうち 3,000 件でラベルと一致。反論文 1 通は中央値で 4.8 秒。325 の主張のうち 325 が、出典の中に見つかった（[draft-evaluation.json](../evidence/draft-evaluation.json)） |
 
 さらに、いまはリスクなしにはできない 2 つのことを、このシステムは安全にします。支払いのデータについて言語モデルに尋ねること（平文の値はモデルに届かない: 仕込んだ 410 の値は、どの出口でも 0）と、payout を保留したり加盟店を停止したりすること（データベースが強制する承認を通してだけ）です。
 
@@ -83,16 +83,16 @@ Scoring の経路は、言語モデルをまったく使いません。score 1 �
 | 最初の回答のときに evidence がそろっている dispute | evidence のある 94 件のうち 67 件（データセット） | 上げていく | 完全性の判定 |
 | 勝った dispute | 54%（データセット） | 上げていく | dispute の表 |
 | case 1 つあたりの alert。fraud ring に属する alert の割合 | 2.2、6% | 報告する | alert、case、fraud ring |
-| 最初の alert から、case が開くまでの秒数 | 一定の負荷で 0.1。限界を超える急増で 17 | 30 | [load-test.json](evidence/load-test.json) |
-| 決めた alert の件数での fraud の recall | 0.916 | 0.80 以上 | [scoring-evaluation.json](evidence/scoring-evaluation.json) |
-| アナリストが fraud と確認した alert の割合 | case を outcome 付きで閉じるようになったので、数えられる（[ADR 0031](adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)）。デモ用のデータの outcome は模擬なので、本物の値はまだない | 報告する | アナリストが付けた outcome が要る |
-| Copilot の答えの P95 | 5.3 秒（先に道具を実行する前は 9.6〜11.5 秒） | 8 | [load-test.json](evidence/load-test.json) |
+| 最初の alert から、case が開くまでの秒数 | 一定の負荷で 0.1。限界を超える急増で 17 | 30 | [load-test.json](../evidence/load-test.json) |
+| 決めた alert の件数での fraud の recall | 0.916 | 0.80 以上 | [scoring-evaluation.json](../evidence/scoring-evaluation.json) |
+| アナリストが fraud と確認した alert の割合 | case を outcome 付きで閉じるようになったので、数えられる（[ADR 0031](../adr/0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.md)）。デモ用のデータの outcome は模擬なので、本物の値はまだない | 報告する | アナリストが付けた outcome が要る |
+| Copilot の答えの P95 | 5.3 秒（先に道具を実行する前は 9.6〜11.5 秒） | 8 | [load-test.json](../evidence/load-test.json) |
 | 検査が、答えと反論文から落とした文 | 反論文の主張 325 のうち 0 | 報告する | 下書きとチャットの表 |
 | 反論文 1 通、答え 1 つあたりのモデルの費用 | どちらも 0.0007 ドル | 報告する | モデルの呼び出しの記録 |
 | 人ごと・週ごとの unmask の件数。拒否された試み | 記録している | 報告し、異常なら知らせる | audit log |
-| 悪い release を見つけるまで、元に戻すまでの秒数 | 6 と 17（8,000 件で） | 15 分 | [bad-release-drill.json](evidence/bad-release-drill.json) |
+| 悪い release を見つけるまで、元に戻すまでの秒数 | 6 と 17（8,000 件で） | 15 分 | [bad-release-drill.json](../evidence/bad-release-drill.json) |
 
-これらが、dashboard に出す数字です（[production-design.md](production-design.md#metrics-and-dashboards)）。
+これらが、dashboard に出す数字です（[production-design.md](../more/production-design.md#metrics-and-dashboards)）。
 
 ## 6. なぜ「いまのやり方にチャットボットを足す」ではなく、これなのか
 

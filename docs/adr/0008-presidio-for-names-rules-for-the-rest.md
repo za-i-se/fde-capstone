@@ -56,6 +56,6 @@ Of 28,956 sensitive values known to be written in the texts, 16 could still be r
 - [src/riskcopilot/protection/text.py](../../src/riskcopilot/protection/text.py): `TextProtector`: the steps of free-text protection
 - [src/riskcopilot/protection/presidio_detector.py](../../src/riskcopilot/protection/presidio_detector.py): the only module that imports Presidio and spaCy
 - [scripts/measure_text_protection.py](../../scripts/measure_text_protection.py): the leak-rate measurement
-- [docs/evidence/text-protection-leak-rate.json](../../docs/evidence/text-protection-leak-rate.json): its result
+- [docs/evidence/text-protection-leak-rate.json](../evidence/text-protection-leak-rate.json): its result
 - [tests/protection/test_text.py](../../tests/protection/test_text.py): each step, and the whole small dataset
 - [tests/protection/test_presidio_detector.py](../../tests/protection/test_presidio_detector.py): the real analyzer and model

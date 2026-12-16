@@ -1,6 +1,6 @@
 # ステップ 3: 取り込みの設計
 
-- 状態: **2026-12-13 に承認**（判断の5点すべて）。3a・3b・3c とも実装済みで、ステップ3は完了。決定は [ADR 0009](../adr/0009-psycopg-sql-migrations-two-roles.md)、[ADR 0010](../adr/0010-stream-first-transactions-idempotent-worker.md)、[ADR 0011](../adr/0011-reading-documents-pdf-tables-and-strict-ocr.md)。実装で分かったことは 9〜11 章
+- 状態: **2026-12-13 に承認**（判断の5点すべて）。3a・3b・3c とも実装済みで、ステップ3は完了。決定は [ADR 0009](../../adr/0009-psycopg-sql-migrations-two-roles.md)、[ADR 0010](../../adr/0010-stream-first-transactions-idempotent-worker.md)、[ADR 0011](../../adr/0011-reading-documents-pdf-tables-and-strict-ocr.md)。実装で分かったことは 9〜11 章
 - 対応する要件: ING-01〜11、SCH-01〜15、SEC-03・10〜18、LEAK-03〜05、NFR-16〜17、RES-06 の土台、MB-01（[requirements.ja.md](../requirements.ja.md)）
 - 前提: 原則1「入口でトークン化する」、原則5「同じイベントが2回来ても結果は1つ」（[slice-plan.ja.md](slice-plan.ja.md) の 2 章）。保護の部品はステップ2で作った（[protection-design.ja.md](protection-design.ja.md)）
 
@@ -237,7 +237,7 @@ flowchart LR
 | 値にとても近いもの（一致度 0.75 以上）が読めるもの | **0 個**（OCR の対策前は 13 個） |
 | データベース全体で見つかった、仕込んだ機密値 410 個 | 0 個 |
 
-確かめるスクリプトは `scripts/check_evidence_ingestion.py`、件数は [docs/evidence/evidence-ingestion-check.json](../evidence/evidence-ingestion-check.json)。
+確かめるスクリプトは `scripts/check_evidence_ingestion.py`、件数は [docs/evidence/evidence-ingestion-check.json](../../evidence/evidence-ingestion-check.json)。
 
 **設計から変えた点・足した点**
 

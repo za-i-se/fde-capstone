@@ -153,10 +153,10 @@ A は 3 時間を上限にし、超えたら C に切り替える（スパンを
 | リリースの一覧（manifest） | 不正モデル（版、ファイルのハッシュ、しきい値）、ルール、2 つのプロンプト（版と文面のハッシュ）、承認の上限、LLM と embedding のモデル、チャンクの切り方、最後の migration。API とワーカーは、起動のときに自分を一覧と比べ、違えば起動しない |
 | 3 つのゲート | 機能（320 件）、セキュリティ（212 件 ＋ スキャン 3 種）、品質（13 件）を並べて動かす。リリースのジョブは 3 つとも通ったときだけ動き、一覧を入れたイメージを作って、イメージ自身に照合させる |
 | 品質ゲート | 小さいデータセットで測る（recall 0.82、precision 0.45、不正グループ 5/5、証拠の判定 1.00、出典に支えられた主張 1.00）。あわせて、全量のデータセットの評価レポートが、このリリースのモデルの版・しきい値・プロンプトの版のものであることを確かめる |
-| スキャナー | 候補 9 つを、仕込んだ例とリポジトリに対して動かして比べ、ruff（いまのまま）・pip-audit・Gitleaks ＋ 自前のルール 1 つを選んだ（[scanner-comparison.json](../evidence/scanner-comparison.json)） |
-| 止められた実行 | ゲートの種類ごとに、わざと壊したブランチを push し、止まる → 直す → 通る、を残した（[pipeline-runs.md](../evidence/pipeline-runs.md)） |
+| スキャナー | 候補 9 つを、仕込んだ例とリポジトリに対して動かして比べ、ruff（いまのまま）・pip-audit・Gitleaks ＋ 自前のルール 1 つを選んだ（[scanner-comparison.json](../../evidence/scanner-comparison.json)） |
+| 止められた実行 | ゲートの種類ごとに、わざと壊したブランチを push し、止まる → 直す → 通る、を残した（[pipeline-runs.md](../../evidence/pipeline-runs.md)） |
 
-判断の記録は [ADR 0021](../adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)。
+判断の記録は [ADR 0021](../../adr/0021-release-manifest-three-gates-scanners-chosen-by-measurement.md)。
 
 **止められた実行（4 件）**
 
@@ -204,13 +204,13 @@ A は 3 時間を上限にし、超えたら C に切り替える（スパンを
 
 | もの | 中身 |
 |---|---|
-| スパンを作る唯一の場所 | [tracing.py](../../src/riskcopilot/tracing.py)。付けられる属性は、一覧にある名前だけ（ID、件数、版、結果、所要時間）。文字列はログと同じ安全網を通す。エラーは種類だけ。送る直前にもう一度ふるいにかける |
+| スパンを作る唯一の場所 | [tracing.py](../../../src/riskcopilot/tracing.py)。付けられる属性は、一覧にある名前だけ（ID、件数、版、結果、所要時間）。文字列はログと同じ安全網を通す。エラーは種類だけ。送る直前にもう一度ふるいにかける |
 | 取引のトレース | 取り込み → イベントストリーム → ワーカーが 1 本。トレースの ID は、メッセージのヘッダーで渡す。取引の 5%（設定）と、アラートが出た取引すべてを追う |
 | 人の仕事のトレース | リクエスト 1 件が 1 本。コパイロットへの質問には、モデルの呼び出し（モデル名、トークン数、秒数）と道具の呼び出しが入る。操作の提案・承認・実行は、操作の ID でまとめて探せる |
 | トレースの画面 | Arize Phoenix 23.0.0。`make traces` で起動。トレース以外の機能と外への通信は、すべて止めた |
-| 証拠 | [tracing.json](../evidence/tracing.json)（[tracing_evidence.py](../../scripts/tracing_evidence.py) が作る） |
+| 証拠 | [tracing.json](../../evidence/tracing.json)（[tracing_evidence.py](../../../scripts/tracing_evidence.py) が作る） |
 
-判断の記録は [ADR 0022](../adr/0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md)。
+判断の記録は [ADR 0022](../../adr/0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.md)。
 
 **実測（画面の API から読み戻して確かめた）**
 
@@ -275,11 +275,11 @@ Phoenix を選んだ理由: この仕組みで人が開くトレースは、コ�
 
 | もの | 中身 |
 |---|---|
-| 障害を起こすスクリプト | [failure_drills.py](../../scripts/failure_drills.py)（`make drills`）。アプリの中は何も差し替えず、本物のサービスか、そこへの接続を壊す |
+| 障害を起こすスクリプト | [failure_drills.py](../../../scripts/failure_drills.py)（`make drills`）。アプリの中は何も差し替えず、本物のサービスか、そこへの接続を壊す |
 | 失敗が続く相手を呼ばない仕組み | LLM の窓口に追加（`Breaker`）。3 回続けて失敗したら 30 秒呼ばず、すぐに劣化モードで答える |
-| 証拠 | [failure-drills.json](../evidence/failure-drills.json) |
+| 証拠 | [failure-drills.json](../../evidence/failure-drills.json) |
 
-判断の記録は [ADR 0023](../adr/0023-failures-injected-into-the-real-services-a-breaker-in-front-of-the-model.md)。
+判断の記録は [ADR 0023](../../adr/0023-failures-injected-into-the-real-services-a-breaker-in-front-of-the-model.md)。
 
 **ストリーム（小さいデータセットの 6,000 件）**
 

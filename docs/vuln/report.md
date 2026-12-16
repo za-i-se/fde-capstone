@@ -1,7 +1,5 @@
 # Vulnerability remediation: a card number that free-text protection did not see
 
-[日本語版](report.ja.md)
-
 The brief's seed pack is not handed out. So the pack was made here: hostile files, new at every run, handed to the system the way an administrator would ([attack_pack_evidence.py](../../scripts/attack_pack_evidence.py), `make attack-pack`). The first run found three weaknesses of our own. This is their full lifecycle. No card number, verification value or secret is written here.
 
 | | |
@@ -29,7 +27,7 @@ The brief's seed pack is not handed out. So the pack was made here: hostile file
 | 2 | **Medium** | Only an administrator can hand over a source file. But the intake is one process: it stops for every merchant's evidence too, and starts into the same file again | No value leaves the system. Files wait in the inbox **in clear** for as long as the intake is down: in the run, two files, one of them with card numbers |
 | 3 | **Low** | The model still cannot act: its tools only read, every statement is checked against its sources, and a person approves every action | None |
 
-**Rules finding 1 breaks**: PCI DSS 3.5.1 (a stored card number is unreadable), 3.3.1 (no verification value after authorisation), and the RBI and DPDP expectations that follow from them ([production-design.md](../production-design.md#rules-for-payment-and-personal-data)).
+**Rules finding 1 breaks**: PCI DSS 3.5.1 (a stored card number is unreadable), 3.3.1 (no verification value after authorisation), and the RBI and DPDP expectations that follow from them ([production-design.md](../more/production-design.md#rules-for-payment-and-personal-data)).
 
 **How many records.** In our dataset none: every planted card number is written in one piece, with spaces or with hyphens, which the pattern knew. That is also why no test and no measurement saw it. In production it is every free text in which somebody writes a number another way.
 

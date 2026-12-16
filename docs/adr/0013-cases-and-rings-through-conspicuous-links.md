@@ -73,7 +73,7 @@ R5 raised no alert at all in scoring; it is found only through the family tokens
 - [src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql](../../src/riskcopilot/db/migrations/0006_family_tokens_and_cases.sql): family token columns; cases with the unique index
 - [src/riskcopilot/db/migrations/0007_rings.sql](../../src/riskcopilot/db/migrations/0007_rings.sql): rings, links, members and transactions
 - [training/ring_detection.py](../../training/ring_detection.py): the evaluation against the planted rings
-- [docs/evidence/ring-detection.json](../../docs/evidence/ring-detection.json): its result
+- [docs/evidence/ring-detection.json](../evidence/ring-detection.json): its result
 - [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py): one open case per customer; replay adds none
 - [tests/correlation/test_rings.py](../../tests/correlation/test_rings.py): each link at its threshold; family device and office network are not rings; all five rings found
 - [datagen/policies/POL-012-fraud-ring-investigation.md](../../datagen/policies/POL-012-fraud-ring-investigation.md): the policy text with the same thresholds

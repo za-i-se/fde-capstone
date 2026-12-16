@@ -74,7 +74,7 @@ Computing one score takes 0.02 ms (P50) and 0.034 ms (P99) on a laptop, without 
 - [src/riskcopilot/worker.py](../../src/riskcopilot/worker.py): `run`: scores each new transaction in the same savepoint that stores it
 - [src/riskcopilot/db/migrations/0005_scores_and_alerts.sql](../../src/riskcopilot/db/migrations/0005_scores_and_alerts.sql): scores and alerts; an empty list of reasons is refused
 - [training/fraud_model.py](../../training/fraud_model.py): training, the time split, the threshold and the evaluation
-- [docs/evidence/scoring-evaluation.json](../../docs/evidence/scoring-evaluation.json): the evaluation report
+- [docs/evidence/scoring-evaluation.json](../evidence/scoring-evaluation.json): the evaluation report
 - [tests/scoring/test_scoring.py](../../tests/scoring/test_scoring.py): features, rules, reason codes, no LLM code loaded
 - [tests/scoring/test_worker_scoring.py](../../tests/scoring/test_worker_scoring.py): restart and replay give the same scores
 - [tests/training/test_fraud_model.py](../../tests/training/test_fraud_model.py): the split, the threshold, recall as caught over all fraud

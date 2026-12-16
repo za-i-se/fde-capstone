@@ -179,7 +179,7 @@ A の細部:
 | 返金率の分析（全 500 加盟店） | 仕込んだ 2 つを、仕込んだとおりの原因で検出。普通の 498 加盟店への指摘は 0 件 |
 | M-20431（サンプル質問 3） | 直近 7 日は 254 件の支払いに返金 54 件（率 0.213）、それ以前は 967 件に 73 件（率 0.075）。2.82 倍。返金先は 52 人の別々の顧客で、不正グループにも、繰り返しの返金にも当たらない。うち 19 人が、同じ時期に配送の苦情を出している → **運用の問題** |
 
-レポートは [access-control-negative-tests.json](../evidence/access-control-negative-tests.json) と [merchant-monitoring.json](../evidence/merchant-monitoring.json)。判断の記録は [ADR 0018](../adr/0018-server-side-sessions-one-json-api-refund-analysis-by-code.md)。
+レポートは [access-control-negative-tests.json](../../evidence/access-control-negative-tests.json) と [merchant-monitoring.json](../../evidence/merchant-monitoring.json)。判断の記録は [ADR 0018](../../adr/0018-server-side-sessions-one-json-api-refund-analysis-by-code.md)。
 
 **設計から変えた点・足した点**
 
@@ -224,7 +224,7 @@ A の細部:
 | 漏えい | モデルに送った文、返ってきた文、添付のどれにも、機密のデータの形はない |
 | 1 回分（10 問）の費用 | モデルの呼び出し 17 回、定価で 0.005 ドル。いちばん遅い質問で 9.3 秒 |
 
-レポートは [copilot-sample-questions.json](../evidence/copilot-sample-questions.json)。判断の記録は [ADR 0019](../adr/0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.md)。
+レポートは [copilot-sample-questions.json](../../evidence/copilot-sample-questions.json)。判断の記録は [ADR 0019](../../adr/0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.md)。
 
 **設計から変えた点・足した点**
 
@@ -256,7 +256,7 @@ A の細部:
 
 **ブラウザでの通しの確認**（2026-12-14、全量のデータ、本物のモデル）
 
-見本の利用者 5 人として、順に画面を操作した。手順と結果の全体は [console-browser-check.md](../evidence/console-browser-check.md)（26 手順、すべて想定どおり）。
+見本の利用者 5 人として、順に画面を操作した。手順と結果の全体は [console-browser-check.md](../../evidence/console-browser-check.md)（26 手順、すべて想定どおり）。
 
 | 項目 | 結果 |
 |---|---|
@@ -268,7 +268,7 @@ A の細部:
 | 役割ごとの画面 | サポート担当: 異議の作業台と承認がない、調査メモは見えない。加盟店ユーザー: 異議の作業台だけ、50 件すべて自分の加盟店、他の加盟店の異議は断られる。コンプライアンス: 承認（読むだけ）と監査ログ |
 | テスト | 配り方とファイルの中身で 9 件（うち 1 件が、Node でロジックのテスト 18 件を動かす）。スクリプトに `innerHTML`・ブラウザへの保存・知らないルートの呼び出し・説明のない関数を入れると、9 件のうち 4 件が失敗する |
 
-判断の記録は [ADR 0020](../adr/0020-console-as-a-static-page-built-from-text-only.md)。
+判断の記録は [ADR 0020](../../adr/0020-console-as-a-static-page-built-from-text-only.md)。
 
 **設計から変えた点・足した点**
 
@@ -317,7 +317,7 @@ A の細部:
 
 **守りは変えていない**: CSP に例外なし、要素は文字だけから作る、API を呼ぶのは 1 か所。並べ替えに使える名前は、サーバーが決めた 5 つ（ケース）と 4 つ（異議）だけで、`sort=c.max_score;--` のような値は 422 で断る（テストあり）。スコアの棒は、インラインのスタイルを使わないために、SVG の属性で描いた。
 
-**確かめたこと**: ブラウザで 8 手順（[console-browser-check.md](../evidence/console-browser-check.md) の 27〜34）。自動テストは、API の並べ替え・絞り込み・件数（2 件を追加）と、一覧の状態の部品（Node で 26 件）。
+**確かめたこと**: ブラウザで 8 手順（[console-browser-check.md](../../evidence/console-browser-check.md) の 27〜34）。自動テストは、API の並べ替え・絞り込み・件数（2 件を追加）と、一覧の状態の部品（Node で 26 件）。
 
 **分かっている弱点（足したもの）**
 

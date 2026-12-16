@@ -23,22 +23,23 @@ GATES = ("functional-gate", "security-gate", "quality-gate")
 
 
 def test_change_of_listed_documents_only_needs_the_document_checks():
-    """Decision records, plans, the playbook, the README and the requirements matrix are documents.
+    """Decision records, Japanese copies, supplements, the README and the requirements matrix are documents.
 
-    決定の記録、計画、手順書、README、要件の対応表は、文書として扱う。
+    決定の記録、日本語版、補足、README、要件の対応表は、文書として扱う。
     """
     paths = [
         "docs/adr/0027-what-the-pipeline-runs.md",
-        "docs/plan/p1-design.ja.md",
-        "docs/vuln/playbook.ja.md",
+        "docs/ja/plan/p1-design.ja.md",
+        "docs/ja/vuln/playbook.ja.md",
+        "docs/vuln/report.md",
         "docs/postmortems/2026-12-15-a-drill.md",
         "docs/images/architecture-prototype.svg",
         "docs/architecture.md",
-        "docs/architecture.ja.md",
+        "docs/ja/architecture.ja.md",
         "docs/release-notes.md",
         "README.md",
-        "docs/requirements.md",
-        "docs/requirements.ja.md",
+        "docs/more/requirements.md",
+        "docs/ja/requirements.ja.md",
     ]
 
     assert ci_scope.scope_of(paths) == ci_scope.DOCUMENTS

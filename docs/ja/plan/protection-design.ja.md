@@ -1,6 +1,6 @@
 # ステップ 2: 保護（トークン化、仮名化、シークレットの除去）の設計
 
-- 状態: **2026-12-13 に承認**。2a（トークン化の本体、保管庫、項目ごとの規則）と 2b（自由な文章、Presidio、ログの安全網）は実装済み。決定は [ADR 0007](../adr/0007-keyed-hash-tokens-and-vault.md) と [ADR 0008](../adr/0008-presidio-for-names-rules-for-the-rest.md)。実装で分かったことは 10・11 章
+- 状態: **2026-12-13 に承認**。2a（トークン化の本体、保管庫、項目ごとの規則）と 2b（自由な文章、Presidio、ログの安全網）は実装済み。決定は [ADR 0007](../../adr/0007-keyed-hash-tokens-and-vault.md) と [ADR 0008](../../adr/0008-presidio-for-names-rules-for-the-rest.md)。実装で分かったことは 10・11 章
 - 対応する要件: SEC-03、SEC-10〜18、LEAK-03〜05、UNM-01〜02 の土台（[requirements.ja.md](../requirements.ja.md) の 4 章）
 - 前提: 原則1「入口でトークン化する」（[slice-plan.ja.md](slice-plan.ja.md) の 2 章）
 
@@ -157,7 +157,7 @@ PDF からの文字の取り出しと OCR はステップ3で作る。2b では�
 
 - 文章に実際に書かれている機密の値 28,956 個のうち、保護のあとも読めたのは **16 個**。すべて、証拠の「加盟店のメモ」の中の顧客の氏名（`Customer Vedant Doctor called …` の形）。メモには記入欄がなく、モデルも氏名と見なかった。
 - メール、電話番号、カード番号、口座、UPI、ウォレット、端末の指紋、IP、住所、仕込んだシークレットは、すべて置き換わった。
-- 件数は [docs/evidence/text-protection-leak-rate.json](../evidence/text-protection-leak-rate.json)、測るスクリプトは `scripts/measure_text_protection.py`。
+- 件数は [docs/evidence/text-protection-leak-rate.json](../../evidence/text-protection-leak-rate.json)、測るスクリプトは `scripts/measure_text_protection.py`。
 
 **直した不備（測定で見つけたもの）**
 

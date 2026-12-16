@@ -49,20 +49,15 @@ DOCUMENTS = "documents"
 # then a change in it runs everything, which is the safe side.
 # ゲートを動かさずに変えてよいもの。文書の新しいフォルダは、ここに手で足す。足すまでは、その中の変更は
 # すべてを動かす（安全な側）。
-DOCUMENT_FOLDERS = ("docs/adr/", "docs/images/", "docs/plan/", "docs/postmortems/", "docs/vuln/")
+DOCUMENT_FOLDERS = ("docs/adr/", "docs/images/", "docs/ja/", "docs/more/", "docs/postmortems/", "docs/vuln/")
 DOCUMENT_FILES = frozenset(
     {
         "README.md",
-        "docs/requirements.md",
-        "docs/requirements.ja.md",
         "docs/architecture.md",
-        "docs/production-design.md",
-        "docs/load-test.md",
         "docs/scope.md",
         "docs/exceptions.md",
         "docs/risks.md",
         "docs/release-notes.md",
-        "docs/business-case.md",
         "docs/evidence-pack.md",
     }
 )

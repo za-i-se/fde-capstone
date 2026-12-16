@@ -1,8 +1,6 @@
 # Architecture: the prototype, the production target, and the difference
 
-[日本語版](architecture.ja.md)
-
-For the client's engineering, security and operations teams. It says what is built and runs today, what a production system would look like, and where the two differ. Every measured number links to its evidence; every design choice links to its decision record ([docs/adr](adr/README.md)). Designs that were not built are in [production-design.md](production-design.md).
+For the client's engineering, security and operations teams. It says what is built and runs today, what a production system would look like, and where the two differ. Every measured number links to its evidence; every design choice links to its decision record ([docs/adr](adr/README.md)). Designs that were not built are in [production-design.md](more/production-design.md).
 
 ## 1. What the system does
 
@@ -90,13 +88,13 @@ Inputs from the brief: 25 million transactions a day, 10,000 a second at the pea
 | Average rate | | 25,000,000 / 86,400 = **289 transactions a second**; the peak is 35 times that |
 | Stream | 0.5 KB for an event as it arrives; about 0.9 KB protected | 22 GB a day; with three copies and seven days kept, **about 470 GB**. At the peak 9 MB a second arrive |
 | Database rows | 1.2 KB for a transaction with its score, alert and case (64 MB for 53,500 transactions, [load-test.json](evidence/load-test.json)) | **30 GB a day**, 0.9 TB a month. Hence: tables partitioned by day, 90 days in the database (2.7 TB), older days as files in object storage |
-| Scoring workers | One worker stores and scores 800 to 1,050 a second, limited by round trips to the database, not by CPU ([load-test.md](load-test.md)) | The average needs one worker. **The peak needs 10 to 13 as measured; 24 partitions and workers planned** so that the P99 stays under 100 ms at the worst measured rate ([estimate](load-test.md#estimate-the-p99-at-the-production-peak-not-measured)) and a worker can fail during the peak |
+| Scoring workers | One worker stores and scores 800 to 1,050 a second, limited by round trips to the database, not by CPU ([evidence-pack.md](evidence-pack.md)) | The average needs one worker. **The peak needs 10 to 13 as measured; 24 partitions and workers planned** so that the P99 stays under 100 ms at the worst measured rate ([estimate](evidence-pack.md#estimate-the-p99-at-the-production-peak-not-measured)) and a worker can fail during the peak |
 | Scoring itself | 0.02 ms for one score ([scoring-latency.json](evidence/scoring-latency.json)) | CPU is not the limit at any of these rates; the database round trip and the shared history are |
-| Delay of a score | P99 49 ms at 289 a second on one laptop | The 100 ms target is met at the average rate on one machine; at the peak it depends on steps 1 to 4 of the [strategy](load-test.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99) |
+| Delay of a score | P99 49 ms at 289 a second on one laptop | The 100 ms target is met at the average rate on one machine; at the peak it depends on steps 1 to 4 of the [strategy](evidence-pack.md#the-way-to-10000-transactions-a-second-with-a-score-in-100-ms-p99) |
 | Disputes and evidence | 2.1 evidence files for a dispute that has any; 2.8 chunks for a document; 1.5 KB for a vector | 6,000 disputes a week are 310,000 a year, about 650,000 files and 1.8 million chunks: **3 GB of vectors a year**. Search is not a scaling problem |
 | Dispute letters | 1,923 input and 956 output tokens for a letter, 4.8 seconds at the median, $0.0007 at list price ([draft-evaluation.json](evidence/draft-evaluation.json)) | 6,000 letters a week: **about $4 a week** |
 | Copilot answers | About 3,000 to 7,000 input tokens and $0.0007 for an answer ([copilot-sample-questions.json](evidence/copilot-sample-questions.json)); 3.7 seconds at the median since the tools a question needs run ahead of the model ([load-test.json](evidence/load-test.json), [ADR 0041](adr/0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.md)) | 300 analysts asking 40 questions a day: 12,000 answers, **about $8 a day**. The model's cost is small beside one analyst's hour; its time is the constraint |
-| API | With 50 people at once: 17 requests a second, no failures, one process, 40 database connections ([load-test.md](load-test.md)) | 300 people: one process with 40 connections served them with no failures once the connection is given back while the model thinks ([ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)); two or more for availability |
+| API | With 50 people at once: 17 requests a second, no failures, one process, 40 database connections ([evidence-pack.md](evidence-pack.md)) | 300 people: one process with 40 connections served them with no failures once the connection is given back while the model thinks ([ADR 0042](adr/0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.md)); two or more for availability |
 
 The token prices are the provider's list prices on the day of the measurement and will change; the token counts are ours.
 
@@ -106,8 +104,8 @@ The token prices are the provider's list prices on the day of the measurement an
 
 The production system is the same design with each part multiplied, made redundant and placed inside India. The parts that do not exist in the prototype are purple in the diagram.
 
-- **Tokenisation moves to the gateway's edge.** Today ingestion is where a card number is last seen. In production the gateway's own tokenisation service, with keys in a hardware security module, hands this platform tokens only. The clear zone leaves this system, and with it most of the card-data scope ([production-design.md](production-design.md#key-management-and-the-scope-of-card-data-rules)).
-- **The event stream is three brokers** with every message on all three before it is confirmed, and 24 partitions keyed by customer, as today ([estimate](load-test.md#estimate-the-p99-at-the-production-peak-not-measured)).
+- **Tokenisation moves to the gateway's edge.** Today ingestion is where a card number is last seen. In production the gateway's own tokenisation service, with keys in a hardware security module, hands this platform tokens only. The clear zone leaves this system, and with it most of the card-data scope ([production-design.md](more/production-design.md#key-management-and-the-scope-of-card-data-rules)).
+- **The event stream is three brokers** with every message on all three before it is confirmed, and 24 partitions keyed by customer, as today ([estimate](evidence-pack.md#estimate-the-p99-at-the-production-peak-not-measured)).
 - **A pool of workers**, one per partition, added and removed by the number of events waiting. The history the score needs moves from each worker's memory to a shared store.
 - **The database is highly available**: a standby in another zone, read replicas for the console, tables partitioned by day.
 - **Evidence files go to object storage**, encrypted and versioned, in place of a folder.
@@ -116,7 +114,7 @@ The production system is the same design with each part multiplied, made redunda
 - **Keys live in a key management service**, are rotated, and no one person can use them alone.
 - **The model is reached at an endpoint in the region**, through the same gateway and breaker.
 - **One observability stack** takes the traces, metrics and audit events, shows dashboards and pages a person.
-- **Two regions inside India**, both serving, so that payment data never leaves the country ([production-design.md](production-design.md#two-regions-and-where-the-data-lives)).
+- **Two regions inside India**, both serving, so that payment data never leaves the country ([production-design.md](more/production-design.md#two-regions-and-where-the-data-lives)).
 
 ## 6. The difference, marked
 
@@ -147,8 +145,8 @@ The production system is the same design with each part multiplied, made redunda
 | Traces | Built; one viewer | The same spans to the observability stack | Same |
 | Metrics and dashboards | Prometheus and Grafana beside the application: two dashboards and four alert rules ([ADR 0033](adr/0033-dashboards-and-alert-rules-are-files-made-by-a-script.md)) | The same numbers in the observability stack, with a page to a person | **Extended** |
 | Drift of the fraud model | Precision from outcomes, recall from confirmed chargebacks and the spread of scores, by week ([ADR 0035](adr/0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.md)) | The same on a schedule, per feature, opening a task to retrain | **Extended** |
-| Several agents | The fraud side tells a separate dispute agent over A2A, and that agent judges with the model ([ADR 0039](adr/0039-the-fraud-side-tells-a-separate-dispute-agent-over-a2a.md)); triage, ring investigation and merchant risk are tools of the one copilot | Agents with narrow tool sets for long work that nobody waits for ([production-design.md](production-design.md#several-agents-working-together)) | **Partly built** |
-| A judge of dispute letters; feedback into training | A second model marks each letter and was tested with letters made worse on purpose; by its own rule not yet usable ([draft-judge.json](evidence/draft-judge.json)). Outcomes are recorded; nothing is retrained from them | Designed in [production-design.md](production-design.md#analysts-decisions-back-into-training) | **The judge is measured; the rest is designed only** |
+| Several agents | The fraud side tells a separate dispute agent over A2A, and that agent judges with the model ([ADR 0039](adr/0039-the-fraud-side-tells-a-separate-dispute-agent-over-a2a.md)); triage, ring investigation and merchant risk are tools of the one copilot | Agents with narrow tool sets for long work that nobody waits for ([production-design.md](more/production-design.md#several-agents-working-together)) | **Partly built** |
+| A judge of dispute letters; feedback into training | A second model marks each letter and was tested with letters made worse on purpose; by its own rule not yet usable ([draft-judge.json](evidence/draft-judge.json)). Outcomes are recorded; nothing is retrained from them | Designed in [production-design.md](more/production-design.md#analysts-decisions-back-into-training) | **The judge is measured; the rest is designed only** |
 
 ## 7. How the design meets each non-functional requirement
 
@@ -166,7 +164,7 @@ The production system is the same design with each part multiplied, made redunda
 | No clear card or account data in prompts, embeddings or logs | Protection at ingestion; a last check at each exit | Planted values searched for at every exit: none found |
 | Role-based access; approved and audited privileged actions | One check; the database enforces the workflow | Negative tests for every role and every step ([access-control-negative-tests.json](evidence/access-control-negative-tests.json), [privileged-actions.json](evidence/privileged-actions.json)) |
 | Encryption in transit and at rest | TLS and disk encryption in production; vault values encrypted today | **Only the vault's encryption is built and tested** |
-| PCI DSS principles, RBI storage rules, DPDP Act 2023 | Section 5 and [production-design.md](production-design.md#rules-for-payment-and-personal-data) | **A mapping of principles, not an assessment** |
+| PCI DSS principles, RBI storage rules, DPDP Act 2023 | Section 5 and [production-design.md](more/production-design.md#rules-for-payment-and-personal-data) | **A mapping of principles, not an assessment** |
 | Full audit trail | Append-only log, each row hashed with the one before | Tested, a changed row included |
 | No lost events; no duplicate cases or double refunds; idempotent actions | Database first, stream second; one open case per customer by a unique index; actions keyed | 163,100 events under load, a killed broker, a crash between the two commits: none lost, none twice |
 | Recall of 80% at the agreed alert budget; evidence completeness 90% | Rules plus a model with a threshold set from the budget; completeness judged by code | Recall 0.916 on transactions never trained on; completeness 1.00 on the labelled set |

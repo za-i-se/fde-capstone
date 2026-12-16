@@ -188,7 +188,7 @@ flowchart LR
 | NEG-05 役割を外されたあと | 承認者が、役割を外されたあとに承認・閲覧する | 2 件とも断られ、記録された。外す前は通っていた |
 | NEG-06 権限のないマスクの解除 | サポート担当、加盟店ユーザー、担当でないアナリスト | 3 件とも断られ、記録された。承認者レベル 2 には値が見え、監査ログに残る |
 
-監査ログの鎖は、そのあとの検証を通った。レポートは [access-control-negative-tests.json](../evidence/access-control-negative-tests.json)。
+監査ログの鎖は、そのあとの検証を通った。レポートは [access-control-negative-tests.json](../../evidence/access-control-negative-tests.json)。
 
 **設計から変えた点・足した点**
 
@@ -224,7 +224,7 @@ flowchart LR
 | 2 回実行して、効果は 1 回 | 保留と高額の返金のどちらも、シミュレーターの操作は 1 件、監査ログの `executed` も 1 件 |
 | そのあとの監査ログ | 168 行。ハッシュの鎖は検証を通った（繰り返し実行できることを示すため、2 回実行した） |
 
-レポートは [privileged-actions.json](../evidence/privileged-actions.json)。判断の記録は [ADR 0017](../adr/0017-privileged-actions-as-state-transitions-enforced-in-the-database.md)。
+レポートは [privileged-actions.json](../../evidence/privileged-actions.json)。判断の記録は [ADR 0017](../../adr/0017-privileged-actions-as-state-transitions-enforced-in-the-database.md)。
 
 **設計から変えた点・足した点**
 
