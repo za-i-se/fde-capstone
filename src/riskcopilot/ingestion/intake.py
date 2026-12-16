@@ -369,6 +369,17 @@ def main() -> int:
         from riskcopilot.retrieval.__main__ import build
 
         index, embedder = build(settings)
+    # Where handed-over transactions go: scored here, or published for the worker (ADR 0043). The
+    # topics are the worker's to make; a broker that does not answer marks that file "failed" and
+    # the intake goes on.
+    # 渡された取引の行き先: ここで scoring するか、worker のためにストリームへ出すか（ADR 0043）。トピックを
+    # 作るのは worker。ブローカーが答えなければ、そのファイルを "failed" にして、intake は先へ進む。
+    stream = None
+    if settings.source_files_to_stream:
+        from riskcopilot.stream.kafka import KafkaProducer
+
+        stream = KafkaProducer(settings.kafka_bootstrap)
+        logger.info("source files: transactions go to the event stream")
     with psycopg.connect(owner_conninfo(settings)) as connection:
         while True:
             counts = take_in(
@@ -377,8 +388,10 @@ def main() -> int:
             counts += take_in_case_files(
                 connection, settings.upload_inbox_dir, tokenizer, vault_key, detector
             )
-            # Source files from the console: inspected, taken in and, for transactions, scored here.
-            # コンソールからのソースのファイル: 確認し、取り込み、取引ならここで scoring する。
+            # Source files from the console: inspected, taken in and, for transactions, scored here
+            # or published for the worker.
+            # コンソールからのソースのファイル: 確認し、取り込み、取引なら、ここで scoring するか、
+            # worker のためにストリームへ出す。
             from riskcopilot.receiving.console import take_in_source_files
 
             counts += take_in_source_files(
@@ -390,6 +403,7 @@ def main() -> int:
                 app_conninfo(settings),
                 index,
                 embedder,
+                stream,
             )
             if counts:
                 logger.info("added %d  rejected %d", counts["added"], counts["rejected"])

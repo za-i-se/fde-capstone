@@ -288,3 +288,103 @@ def test_a_file_that_breaks_its_reader_is_marked_failed_and_the_files_after_it_a
     )
     assert row_of(db, good["file_id"])[0] == "taken_in"
     assert list(inbox.iterdir()) == []
+
+
+def test_with_a_stream_the_intake_publishes_transactions_and_the_worker_scores_them(desk):
+    """With a stream, two payments are published and not scored by the intake; the worker scores them.
+
+    The file's row says how many events were published (ADR 0043).
+
+    ストリームがあると、支払い2件はストリームに出され、intake は scoring しない。scoring するのは worker。
+    ファイルの行には、出したイベントの数が書かれる（ADR 0043）。
+    """
+    from riskcopilot.receiving import console
+    from riskcopilot.stream.memory import InMemoryBroker
+
+    db, inbox = desk
+    broker = InMemoryBroker()
+    taken = hand_over(db, inbox, "payments.csv", table([row(331), row(332)]))
+    stored = "SELECT count(*) FROM scores WHERE txn_id IN ('T0331', 'T0332')"
+
+    counts = take_in_source_files(
+        db.owner, inbox, Tokenizer(TOKEN_KEY), VAULT_KEY, None, db.conninfo, stream=broker.producer()
+    )
+    status, result = row_of(db, taken["file_id"])
+    before = db.owner.execute(stored).fetchone()[0]
+    db.owner.commit()
+    worked = console._score(broker, db.conninfo)
+    after = db.owner.execute(stored).fetchone()[0]
+    db.owner.commit()
+
+    assert counts == {"taken_in": 1} and status == "taken_in"
+    assert result["scoring"] == {"published": 2}
+    assert before == 0
+    assert worked["stored"] == 2 and after == 2
+    assert not list(inbox.glob(f"{source_files.PREFIX}*"))
+
+
+def test_a_stream_that_does_not_answer_fails_that_file_and_the_intake_goes_on(desk):
+    """When the broker acknowledges nothing, the file is not reported as published, and the next file is read.
+
+    ブローカーが何も確認しないとき、そのファイルを「出した」とは報告しない。次のファイルは読む。
+    """
+
+    class Silent:
+        """A producer whose broker never acknowledges. / ブローカーが確認を返さない producer。"""
+
+        def publish(self, topic, key, value, headers=None) -> None:
+            """Accept the event and do nothing. / イベントを受け取り、何もしない。"""
+
+        def flush(self) -> None:
+            """Fail as the Kafka producer does. / Kafka の producer と同じように失敗する。"""
+            raise RuntimeError("2 messages were not acknowledged by the broker")
+
+    db, inbox = desk
+    lost = hand_over(db, inbox, "payments.csv", table([row(341), row(342)]))
+    note = hand_over(db, inbox, "note.txt", b"I was charged twice for one order and want my money back.")
+
+    counts = take_in_source_files(
+        db.owner, inbox, Tokenizer(TOKEN_KEY), VAULT_KEY, None, db.conninfo, stream=Silent()
+    )
+    status, result = row_of(db, lost["file_id"])
+    stored = db.owner.execute(
+        "SELECT count(*) FROM transactions WHERE txn_id IN ('T0341', 'T0342')"
+    ).fetchone()[0]
+    db.owner.commit()
+
+    assert counts == {"failed": 1, "taken_in": 1}
+    assert status == "failed" and "event stream" in result["why"] and "scoring" not in result
+    assert stored == 0
+    assert row_of(db, note["file_id"])[0] == "taken_in"
+    assert list(inbox.iterdir()) == []
+
+
+def test_on_a_real_broker_the_handed_over_transactions_arrive_on_the_topic(desk, bootstrap, monkeypatch):
+    """Through the real Kafka producer, two payments are acknowledged and can be read from the topic.
+
+    本物の Kafka の producer を通して、支払い2件が確認され、トピックから読める。
+    """
+    import secrets
+
+    from riskcopilot.ingestion import runner
+    from riskcopilot.stream.kafka import KafkaConsumer, KafkaProducer, ensure_topics
+
+    db, inbox = desk
+    topic = f"test.source-files-{secrets.token_hex(3)}"
+    monkeypatch.setattr(runner, "TRANSACTIONS_TOPIC", topic)
+    ensure_topics(bootstrap, [topic])
+    taken = hand_over(db, inbox, "payments.csv", table([row(351), row(352)]))
+
+    counts = take_in_source_files(
+        db.owner, inbox, Tokenizer(TOKEN_KEY), VAULT_KEY, None, db.conninfo, stream=KafkaProducer(bootstrap)
+    )
+    consumer = KafkaConsumer(bootstrap, topic, f"test-{secrets.token_hex(3)}")
+    try:
+        arrived = [message for message in (consumer.poll(10), consumer.poll(10)) if message]
+    finally:
+        consumer.close()
+
+    assert counts == {"taken_in": 1}
+    assert row_of(db, taken["file_id"])[1]["scoring"] == {"published": 2}
+    assert len(arrived) == 2 and all(b"PAN_" in message.value for message in arrived)
+    assert not any(row(351)[4].encode() in message.value for message in arrived)

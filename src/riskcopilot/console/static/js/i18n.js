@@ -566,6 +566,7 @@ const JA_PATTERNS = [
   [/^(\d+) disputes? told$/, "dispute $1 件に通知"],
   [/^No assessment by the dispute agent: (.*)$/, "dispute のエージェントの判断はありません: $1"],
   [/^([\d,]+) scored, ([\d,]+) alerts?$/, "$1 件を scoring、alert $2 件"],
+  [/^([\d,]+) sent to the event stream$/, "$1 件をイベントストリームへ（worker が scoring）"],
   [/^([\d,]+) passages? searchable$/, "$1 か所を検索できるようにした"],
   [/^A suggestion written with a model \(([^)]*)\); each statement was checked against its sources, (\d+) dropped\. The decision is yours\.$/,
     "モデル（$1）が書いた提案です。文はそれぞれ出典と照らし合わせ、$2 件は落としました。決めるのはあなたです。"],

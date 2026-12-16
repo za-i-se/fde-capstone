@@ -37,6 +37,7 @@ test("a refused file gives its reason, and a file seen before says so / 断っ�
 
 test("what followed: scoring for transactions, the search index for documents / その後: 取引は scoring、文書は検索の索引", () => {
   assert.equal(afterOf({ result: { scoring: { stored: 3, alerts: 1 } } }), "3 scored, 1 alert");
+  assert.equal(afterOf({ result: { scoring: { published: 3 } } }), "3 sent to the event stream");
   assert.equal(afterOf({ result: { search: { chunks_added: 4, vectors: true } } }), "4 passages searchable");
   assert.equal(afterOf({ result: null }), "—");
 });

@@ -58,12 +58,15 @@ export function findingsOf(file) {
 /**
  * What followed the intake: scoring of transactions, or the search index for complaints and
  * policies. Example: {scoring: {stored: 3, alerts: 1}} -> "3 scored, 1 alert";
+ * {scoring: {published: 3}} -> "3 sent to the event stream" (the worker scores them);
  * {search: {chunks_added: 4}} -> "4 passages searchable".
  *
- * 取り込みのあとに起きたこと: 取引なら scoring、苦情とポリシーなら検索の索引。
+ * 取り込みのあとに起きたこと: 取引なら scoring（worker が scoring する場所では、ストリームに出した件数）、
+ * 苦情とポリシーなら検索の索引。
  */
 export function afterOf(file) {
   const { scoring, search } = file.result || {};
+  if (scoring && scoring.published !== undefined) return `${count(scoring.published)} sent to the event stream`;
   if (scoring) return `${count(scoring.stored)} scored, ${count(scoring.alerts)} ${scoring.alerts === 1 ? "alert" : "alerts"}`;
   if (search) return `${count(search.chunks_added)} ${search.chunks_added === 1 ? "passage" : "passages"} searchable`;
   return "—";

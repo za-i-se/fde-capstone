@@ -91,6 +91,14 @@ class Settings(BaseSettings):
     # 採点ワーカーが読むトピック。dead-letter は、同じ名前に ".dead-letters" を付けたトピックへ送る。
     # 訓練では、これでワーカーに専用のトピックを与える。ワーカーの本物の入口をそのまま使える。
     transactions_topic: str = "transactions.v1"
+    # Where the intake sends the transactions of a source file an administrator handed over.
+    # False: it scores them itself, at once, so it also works where there is no broker (a laptop
+    # without the stream, a test). True: it publishes them to the event stream and the worker scores
+    # them, the same way as every other transaction (staging; ADR 0043).
+    # 管理者が渡したソースのファイルの取引を、intake がどこへ送るか。
+    # False: intake がその場で採点する。ブローカーがない場所（ストリームなしのノート PC、テスト）でも動く。
+    # True: イベントストリームに出し、worker が採点する。ほかの取引と同じ道（staging。ADR 0043）。
+    source_files_to_stream: bool = False
 
     # Search. The vector database (Qdrant) holds vectors and IDs; the embedding model runs on this
     # machine and its file is kept in `embedding_cache_dir` (downloaded once, 66 MB).

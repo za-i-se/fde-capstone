@@ -1,0 +1,28 @@
+# What Prometheus collects in staging (Azure Container Apps), and how often.
+#
+# It runs beside Grafana in one container app and listens on that app's own address only, so
+# nothing else reaches it. Inside the environment a container app answers under its name: the API
+# and the worker serve their numbers on a port each, and the broker tells how far each consumer
+# group has read. Same jobs as on a laptop (prometheus.yml), so the dashboards are the same files.
+#
+# staging（Azure Container Apps）で Prometheus が何を集めるか、どの間隔で集めるか。
+#
+# Grafana と同じコンテナアプリの中で動き、そのアプリ自身のアドレスでだけ待ち受ける。ほかからは届かない。
+# 環境の中では、コンテナアプリは自分の名前で答える: API と worker は、自分の数字をそれぞれのポートから出し、
+# ブローカーは、consumer group がどこまで読んだかを出す。job はノート PC（prometheus.yml）と同じなので、
+# ダッシュボードは同じファイルを使う。
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["api:9101"]
+  - job_name: worker
+    static_configs:
+      - targets: ["worker:9102"]
+  - job_name: redpanda
+    metrics_path: /public_metrics
+    static_configs:
+      - targets: ["redpanda:9644"]
