@@ -22,7 +22,7 @@ import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Path, Query, Request, Response
 
 from riskcopilot import tracing
-from riskcopilot.access import notes, sessions, unmask, uploads, users, views
+from riskcopilot.access import case_files, notes, sessions, unmask, uploads, users, views
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
@@ -336,6 +336,32 @@ def add_note(case_id: int, body: NoteIn, user_id: User, connection: Db, services
     note_id = notes.add_note(connection, services.access, user_id, case_id, body.body, services.names)
     connection.commit()
     return {"note_id": note_id}
+
+
+@router.post("/cases/{case_id}/files", status_code=202, dependencies=[Changing])
+def attach_file(
+    case_id: int,
+    body: FileBody,
+    user_id: User,
+    connection: Db,
+    services: Shared,
+    kind: Annotated[str, Query(max_length=40)],
+) -> dict:
+    """Attach a file to a case. The body is the file; it is taken unopened and read by the intake.
+
+    Only the protected text of the file is ever shown; the file itself is deleted once read.
+
+    ケースにファイルを付ける。本体が、ファイルそのもの。開かずに受け取り、取り込みの処理が読む。
+    見せるのは、ファイルの保護した文章だけ。ファイルそのものは、読んだら消す。
+    """
+    with tracing.span("case_file.attach", case__id=case_id):
+        if body is None:
+            case_files.refuse_too_large(connection, services.access, user_id, case_id)
+        taken = case_files.attach(
+            connection, services.access, user_id, case_id, kind, body, services.settings.upload_inbox_dir
+        )
+    connection.commit()
+    return taken
 
 
 @router.get("/rings")

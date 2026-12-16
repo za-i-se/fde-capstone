@@ -50,6 +50,15 @@ Tests ([test_uploads.py](../../tests/access/test_uploads.py), [test_api.py](../.
 
 In a browser, on the full dataset, as the demo users: the merchant user of M-20431 opened dispute CB-27805 (missing order confirmation and delivery proof), submitted a PDF as delivery proof, saw "Received, being read" and a few seconds later "Added to the dispute" with only the order confirmation still missing. The stored document reads "Customer: NAM_… Email: EML_… Phone: PHN_…". The same person's request for another merchant's dispute and for an unknown ID got the same refusal. An analyst then saw the document in the evidence pack and the list of what the merchant submitted, and no form.
 
+## Added on 2026-12-16: an analyst's files on a case, the same way, and the original is never kept
+
+Analysts asked to attach what reaches them outside the system: a bank's answer, a merchant's letter, a screenshot. Two ways were weighed. **A**: keep only the text, protected like any ingested document. **B**: also keep the original and let the case's analyst and a level 2 approver open it under the unmask rule. B was not taken: a file may show a full card number or a CVV, and a CVV may not be stored after authorisation even encrypted, while this system's strongest promise is that it stores neither in any form; a whole file sent to a browser can also be saved, which breaks the promise that a clear value is on screen for seconds only. A keeps every boundary as it was.
+
+- **Taken like merchant evidence.** Those who write investigation notes attach, to an open case; a PDF, PNG or JPEG of at most 5 MB judged by its first bytes; a PDF with scripts, forms or embedded files is refused; ten files an hour a case; the same file once. The API writes it unopened to the inbox (mode 0600) and a row "received" ([migration 0025](../../src/riskcopilot/db/migrations/0025_case_files.sql)).
+- **Read by the intake, kept as protected text only.** The text is read inside the clear zone (OCR for an image, which is then protected strictly), the case's own customer's name, email and phone are read back from the vault to be found even without a label, every sensitive value becomes a token, the text is stored on the row, and the file is deleted whatever the outcome.
+- **Read by the people who read notes**, on the case page; nobody else sees that a file exists. The text is not indexed for search or sent to the model in this release.
+- **Checked**: tests attach a bank's letter that names the customer without a label and shows a card number, a CVV and an account number made at run time; none of them is in the stored text, the file is gone, and a support agent is refused. A web page, an active PDF, an unknown kind and a repeated file are refused with a reason and recorded.
+
 ## Trade-offs
 
 - **The result is not immediate.** The merchant sees "received" first and the outcome a few seconds later (the page looks again every three seconds). In return, parsing and clear text stay out of the API.

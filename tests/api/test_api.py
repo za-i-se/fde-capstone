@@ -482,6 +482,36 @@ def test_open_disputes_a_customer_wrote_about_can_be_listed_alone(site):
     assert one["messages"] and one["evidence"]["complaints"]
 
 
+def test_an_analyst_attaches_a_file_to_a_case_and_others_cannot_attach_or_read_it(site):
+    """The route takes the file (202); the case shows it to those who read notes, and to nobody else.
+
+    A support agent's case shows no files at all, and a merchant user cannot attach.
+
+    ルートはファイルを受け取る（202）。ケースは、メモを読める人にだけ、それを見せる。
+    サポート担当のケースには、ファイルが一切出ない。加盟店ユーザーは付けられない。
+    """
+    case_id = site.world.owner.execute(
+        "SELECT case_id FROM cases WHERE status = 'open' ORDER BY case_id LIMIT 1"
+    ).fetchone()[0]
+    letter = b"%PDF-1.4\n% a letter of the bank\n%%EOF"
+    analyst = site.login(ANALYST_1)
+    taken = analyst.post(f"/api/cases/{case_id}/files?kind=bank_response", content=letter)
+    seen = analyst.get(f"/api/cases/{case_id}").json()["files"]
+    support = site.login(SUPPORT).get(f"/api/cases/{case_id}").json()
+    merchant = site.login(MERCHANT_A_USER).post(f"/api/cases/{case_id}/files?kind=other", content=letter)
+    wrong = analyst.post(f"/api/cases/{case_id}/files?kind=other", content=b"<html></html>")
+
+    assert taken.status_code == 202 and taken.json()["status"] == "received"
+    assert [(f["file_id"], f["status"], f["body"]) for f in seen] == [
+        (taken.json()["file_id"], "received", None)
+    ]
+    assert support["files"] is None and support["notes"] is None
+    assert merchant.status_code == 403
+    assert wrong.status_code == 422 and "Only PDF, PNG and JPEG" in wrong.json()["error"]
+    site.world.owner.execute("DELETE FROM case_files")
+    site.world.owner.commit()
+
+
 def test_support_agent_sees_cases_without_notes_and_no_merchant_or_audit(site):
     """A support agent reads the case queue; notes are withheld, and other screens answer 403.
 

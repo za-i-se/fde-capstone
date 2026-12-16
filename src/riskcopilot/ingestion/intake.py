@@ -59,14 +59,20 @@ from PIL import Image
 from psycopg.rows import dict_row
 
 from riskcopilot.access import audit
+from riskcopilot.access.case_files import PREFIX as CASE_PREFIX
 from riskcopilot.access.uploads import SUFFIX
 from riskcopilot.config import get_settings
 from riskcopilot.db.connection import owner_conninfo
+from riskcopilot.db.vault_pg import MaskStore, PostgresVault
+from riskcopilot.ingestion.clear_zone import IngestionError, in_clear_zone
+from riskcopilot.ingestion.documents import image_text, pdf_text
 from riskcopilot.ingestion.mapping import to_evidence
 from riskcopilot.ingestion.readers import EvidenceReader
 from riskcopilot.ingestion.runner import IngestionAborted, Source, ingest_source
 from riskcopilot.log_safety import install_log_redaction
 from riskcopilot.protection import Tokenizer
+from riskcopilot.protection.text import TextProtector
+from riskcopilot.protection.tokens import Kind
 from riskcopilot.retrieval import indexer
 
 logger = logging.getLogger("riskcopilot.intake")
@@ -217,6 +223,123 @@ def take_in(
     return counts
 
 
+def _known_of_case(
+    connection: psycopg.Connection, vault: PostgresVault, case_id: int
+) -> list[tuple[Kind, str]]:
+    """The case's customer's own name, email and phone, read back from the vault inside the clear zone.
+
+    A bank's letter names the customer without a label as often as with one; looking for the very
+    values catches what no pattern would.
+
+    ケースの顧客自身の氏名・メール・電話番号。平文の範囲の中で、保管庫から読み戻す。
+    銀行の手紙は、ラベルなしで顧客を名指しすることが多い。その値そのものを探せば、どんな形の決まりにも
+    かからないものも拾える。
+    """
+    rows = connection.execute(
+        "SELECT DISTINCT t.name_token, t.email_token, t.phone_token FROM transactions t "
+        "JOIN cases c ON c.customer_ref = t.customer_ref WHERE c.case_id = %s",
+        (case_id,),
+    ).fetchall()
+    known = []
+    for row in rows:
+        for kind, token in zip((Kind.NAME, Kind.EMAIL, Kind.PHONE), row, strict=True):
+            if token:
+                try:
+                    known.append((kind, vault.reveal(token)))
+                except KeyError:
+                    continue
+    return known
+
+
+def _finish_case_file(
+    connection: psycopg.Connection, row: dict, status: str, detail: str = "", **stored
+) -> None:
+    """Write what became of a case file, on its row and in the audit log.
+
+    ケースのファイルの結果を、行と監査ログに書く。
+    """
+    connection.execute(
+        "UPDATE case_files SET status = %s, detail = %s, extraction = %s, body = %s, finished_at = now() "
+        "WHERE file_id = %s",
+        (status, detail, stored.get("extraction"), stored.get("body"), row["file_id"]),
+    )
+    audit.append(
+        connection, ACTOR, f"case_file_{status}", audit.DONE if status == "added" else audit.DENIED,
+        resource=f"case:{row['case_id']}",
+        detail={
+            "file_id": str(row["file_id"]), "kind": row["kind"], "why": detail, **stored.get("counts", {}),
+        },
+    )  # fmt: skip
+
+
+def take_in_case_files(
+    connection: psycopg.Connection, inbox: Path, tokenizer: Tokenizer, vault_key: bytes, detector=None
+) -> Counter:
+    """Read every file attached to a case that is waiting. Out: how many were added and how many rejected.
+
+    Each file is read inside the clear zone (its text from the PDF, or by OCR from the image), every
+    sensitive value in it is replaced by a token with the same protection as ingested documents,
+    the text is stored on the row, and the file is deleted whatever the outcome. The text of an
+    image counts as untrusted (strict): what looks like the rest of an identifier is removed too.
+
+    ケースに付けられ、待っているファイルを、すべて読む。出力: 追加した数と、却下した数。
+
+    ファイルは1つずつ平文の範囲の中で読み（PDF なら文章、画像なら OCR）、中の機密の値を、取り込んだ文書と
+    同じ保護でトークンに置き換え、その文章を行に保存し、結果がどうであってもファイルを消す。画像の文章は
+    信用できないものとして扱う（strict）: 識別子の残りに見えるものも取り除く。
+    """
+    with connection.cursor(row_factory=dict_row) as cursor:
+        waiting = cursor.execute(
+            "SELECT file_id, case_id, kind, format FROM case_files WHERE status = 'received' "
+            "ORDER BY received_at"
+        ).fetchall()
+    connection.commit()
+    if not waiting:
+        return Counter()
+    vault, masks = PostgresVault(connection, vault_key), MaskStore(connection)
+    merchants = [row[0] for row in connection.execute("SELECT legal_name FROM merchants")]
+    protect = TextProtector(tokenizer, vault, detector, merchants)
+    done: Counter = Counter()
+    for position, row in enumerate(waiting, start=1):
+        path = inbox / f"{CASE_PREFIX}{row['file_id']}{SUFFIX[row['format']]}"
+        problem = unusable(path, row["format"])
+        if problem is None:
+
+            def read(hidden: list[str], row: dict = row, path: Path = path):
+                """Read and protect one file; its clear text stays inside.
+
+                ファイル1つを読み、保護する。平文は外に出さない。
+                """
+                text = pdf_text(path) if row["format"] == "pdf" else image_text(path)
+                if not text:
+                    return None
+                known = _known_of_case(connection, vault, row["case_id"])
+                hidden += [text, *(value for _, value in known)]
+                return protect(text, known, strict=row["format"] != "pdf")
+
+            try:
+                protected = in_clear_zone("case_files", position, read)
+            except IngestionError:
+                protected = None
+            if protected is None:
+                problem = NOT_READ
+        if problem:
+            _finish_case_file(connection, row, "rejected", problem)
+            done["rejected"] += 1
+        else:
+            vault.flush()
+            masks.add(protected.masks)
+            masks.flush()
+            _finish_case_file(
+                connection, row, "added", extraction="pdf" if row["format"] == "pdf" else "ocr",
+                body=protected.text, counts={"values_replaced": sum(protected.found.values())},
+            )  # fmt: skip
+            done["added"] += 1
+        connection.commit()
+        path.unlink(missing_ok=True)
+    return done
+
+
 def main() -> int:
     """Command-line entry point: read what is waiting, once or every few seconds.
 
@@ -250,6 +373,9 @@ def main() -> int:
         while True:
             counts = take_in(
                 connection, settings.upload_inbox_dir, tokenizer, vault_key, detector, index, embedder
+            )
+            counts += take_in_case_files(
+                connection, settings.upload_inbox_dir, tokenizer, vault_key, detector
             )
             if counts:
                 logger.info("added %d  rejected %d", counts["added"], counts["rejected"])

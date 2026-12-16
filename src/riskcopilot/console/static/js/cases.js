@@ -9,7 +9,7 @@
  * false alarm として閉じる。閉じたケースは、別の一覧で見られる。
  */
 
-import { get, post } from "./api.js";
+import { get, post, sendFile } from "./api.js";
 import * as chat from "./chat.js";
 import { busy, chips, facts, fill, h, lead, message, moment, pager, raw, scoreBar, section, sortTitle, table, tiles } from "./dom.js";
 import { count, eventText, money, percent, score, shortWhen, when, words } from "./format.js";
@@ -267,11 +267,80 @@ function notes(found, me, reload) {
   );
 }
 
+const FILE_KINDS = ["bank_response", "merchant_correspondence", "screenshot", "other"];
+const FILE_STATUS = { received: ["badge warn", "Received, being read"], added: ["badge ok", "Read"], rejected: ["badge bad", "Not accepted"] };
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const LOOK_AGAIN_MS = 3000;
+
+/**
+ * The files attached to a case: each with how it was read and its protected text. The file itself
+ * is never shown and is not kept; card numbers, names and contact details in it are tokens.
+ * Those who may write notes get the form to attach one more.
+ *
+ * ケースに付けたファイル: それぞれ、どう読んだかと、保護した文章。ファイルそのものは見せないし、残っていない。
+ * その中のカード番号・氏名・連絡先は、トークンになっている。メモを書ける人には、もう1つ付けるフォームを出す。
+ */
+function files(found, me, reload) {
+  if (found.files === null) return null;
+  const items = found.files.map((file) => {
+    const [look, text] = FILE_STATUS[file.status] || ["badge", words(file.status)];
+    return h(
+      "details",
+      { class: "customer-message" }
+      h("summary", null, h("span", { class: look }, text), ` ${words(file.kind)} · ${file.format.toUpperCase()} · ${when(file.received_at)} · ${file.uploaded_by}`),
+      file.body ? h("pre", null, file.body) : h("p", { class: "hint" }, file.detail || "The text appears here once the file is read."),
+    );
+  });
+  let form = null;
+  if (found.status === "open" && me.permissions.includes("write_case_notes")) {
+    const kind = h("select", { "aria-label": "What the file is" }, FILE_KINDS.map((name) => h("option", { value: name }, words(name))));
+    const chosen = h("input", { type: "file", required: true, accept: "application/pdf,image/png,image/jpeg", "aria-label": "File" });
+    const send = h("button", { type: "submit" }, "Attach file");
+    const status = h("div");
+    form = h(
+      "form",
+      {
+        class: "row",
+        onsubmit: async (event) => {
+          event.preventDefault();
+          const picked = chosen.files[0];
+          if (picked.size > MAX_FILE_BYTES) {
+            fill(status, message("error", "The file is larger than 5 MB."));
+            return;
+          }
+          const path = `/api/cases/${found.case_id}/files?kind=${encodeURIComponent(kind.value)}`;
+          const taken = await busy(send, status, () => sendFile(path, picked));
+          if (taken) reload("The file was received. It is being read now.");
+        },
+      },
+      kind,
+      chosen,
+      send,
+      status,
+    );
+  }
+  return section(
+    `Files (${items.length})`,
+    h("p", { class: "hint" }, "Only the text of a file is kept, with card numbers, names and contact details replaced by tokens. The file itself is deleted once it is read."),
+    items.length ? items : h("p", { class: "hint" }, "No file attached."),
+    form,
+  );
+}
+
 /**
  * One case in full. / ケース1件の全体。
  */
 async function detail(main, me, caseId, note = "") {
   const found = await get(`/api/cases/${encodeURIComponent(caseId)}`);
+  // While an attached file is being read, look again in a few seconds, as long as the person is
+  // still on this case.
+  // 付けたファイルを読んでいるあいだは、数秒後にもう一度見る。その人が、まだこのケースを開いているかぎり。
+  if ((found.files || []).some((file) => file.status === "received")) {
+    const here = window.location.hash;
+    window.setTimeout(() => {
+      if (window.location.hash === here && main.isConnected) detail(main, me, caseId, note);
+    }, LOOK_AGAIN_MS);
+  }
 
   /**
    * Draw the case again with a message on top. / メッセージを上に付けて、ケースを描き直す。
@@ -346,6 +415,7 @@ async function detail(main, me, caseId, note = "") {
       "div",
       { class: "columns" },
       notes(found, me, reload),
+      files(found, me, reload),
       section(
         "Actions on this case",
         found.events.length

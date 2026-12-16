@@ -24,7 +24,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from riskcopilot import tracing
-from riskcopilot.access import notes, scoped, uploads
+from riskcopilot.access import case_files, notes, scoped, uploads
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
     APPROVE_SINGLE,
@@ -230,6 +230,11 @@ def get_case(connection: psycopg.Connection, access: Access, user_id: str, case_
     )
     case["notes"] = (
         notes.read_notes(connection, access, user_id, case_id) if actor.may(READ_RESTRICTED_NOTES) else None
+    )
+    case["files"] = (
+        case_files.files_of(connection, access, user_id, case_id)
+        if actor.may(READ_RESTRICTED_NOTES)
+        else None
     )
     return case
 
