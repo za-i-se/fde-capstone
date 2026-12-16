@@ -1,13 +1,13 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 07:13 UTC, on commit `79fd5b6`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 07:35 UTC, on commit `a21977c`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 444 | 444 | 0 | 0 | 0 | 470 |
-| Security gate | 281 | 281 | 0 | 0 | 0 | 233 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 75 |
-| **All** | **745** | **745** | **0** | **0** | **0** | **778** |
+| Functional gate | 444 | 444 | 0 | 0 | 0 | 442 |
+| Security gate | 289 | 289 | 0 | 0 | 0 | 242 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 67 |
+| **All** | **753** | **753** | **0** | **0** | **0** | **751** |
 
 ## Functional gate
 
@@ -64,6 +64,7 @@ Written by `make test-report` on 2026-12-16 07:13 UTC, on commit `79fd5b6`. The 
 | [tests/access/test_a2a.py](../../tests/access/test_a2a.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
+| [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 8 | 8 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/api/test_api.py](../../tests/api/test_api.py) | 10 | 10 | 0 | 0 | 0 |
