@@ -300,7 +300,7 @@ class TextProtector:
         """
         if not text:
             return TextResult(text)
-        findings = [*self._secrets(text), *self._card_data(text), *self._known(text, known)]
+        findings = [*self._secrets(text), *self._card_data(text), *self._known(text, known, parts=True)]
         findings += _patterns(text)
         if self._detector is not None:
             kept = [m.span() for m in self._not_names.finditer(text)] if self._not_names else []
@@ -372,16 +372,21 @@ class TextProtector:
         return found
 
     @staticmethod
-    def _known(text: str, known: Sequence[tuple[Kind, str]]) -> list[_Finding]:
+    def _known(text: str, known: Sequence[tuple[Kind, str]], parts: bool = False) -> list[_Finding]:
         """Step 3: the record's own values, wherever they are written out in the text.
 
         Matching ignores case and treats any run of spaces as one, so "vedant  doctor" is found
-        when the record says "Vedant Doctor".
+        when the record says "Vedant Doctor". With `parts`, each word of a known name of two words
+        or more is also found on its own, written with its capital ("Dear Vedant", "Mr Doctor"):
+        a first name alone was what the leak measurement still found. A word of fewer than three
+        letters is left, and so is the word in lower case ("my doctor"), which is ordinary text.
 
         3 段目: そのレコード自身の値が、文章の中にそのまま書かれている箇所。
 
         大文字小文字を区別せず、空白の連続は1つとして比べる。レコードに "Vedant Doctor" とあれば、
-        "vedant  doctor" も見つかる。
+        "vedant  doctor" も見つかる。`parts` のときは、2語以上の既知の氏名の各語も、大文字で始まる
+        形で単独に書かれていれば見つける（"Dear Vedant"、"Mr Doctor"）。漏れの測定でまだ残っていたのは、
+        名だけの呼びかけだったため。3文字未満の語と、小文字の語（"my doctor"）は、ふつうの文として残す。
         """
         found = []
         for kind, value in known:
@@ -390,6 +395,14 @@ class TextProtector:
                 continue
             pattern = re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
             found += [_Finding(match.start(), match.end(), KNOWN, kind) for match in pattern.finditer(text)]
+            if parts and kind is Kind.NAME and len(words) > 1:
+                for word in value.split():
+                    if len(word) < 3 or not word[0].isalpha():
+                        continue
+                    capital = word[0].upper() + word[1:].lower()
+                    either = re.escape(capital) + "|" + re.escape(word.upper())
+                    alone = re.compile(r"(?<!\w)(?:" + either + r")(?!\w)")
+                    found += [_Finding(m.start(), m.end(), KNOWN, kind) for m in alone.finditer(text)]
         return found
 
     def _replace(self, text: str, findings: list[_Finding]) -> TextResult:

@@ -165,7 +165,7 @@
         "complaints:NAME": {
           "present": 10000,
           "left": 0,
-          "part_left": 4
+          "part_left": 0
         },
         "complaints:PHONE": {
           "present": 7062,
@@ -229,8 +229,8 @@
         },
         "evidence:NAME": {
           "present": 188,
-          "left": 48,
-          "part_left": 48
+          "left": 0,
+          "part_left": 0
         },
         "evidence:PHONE": {
           "present": 176,
@@ -296,7 +296,7 @@
       "found": {
         "3:EMAIL": 9985,
         "3:PHONE": 5682,
-        "3:NAME": 10000,
+        "3:NAME": 10216,
         "2:PAN": 61,
         "2:removed": 120,
         "4:ACCOUNT": 389,
@@ -306,7 +306,7 @@
         "4:WALLET": 37,
         "4:IP": 3282,
         "1:removed": 88,
-        "4:NAME": 166,
+        "4:NAME": 3,
         "4:PHONE": 1556,
         "4:EMAIL": 158,
         "4:DEVICE": 158
@@ -321,8 +321,8 @@
         },
         "complaints:NAME": {
           "present": 10000,
-          "left": 2296,
-          "part_left": 2412
+          "left": 2837,
+          "part_left": 2953
         },
         "complaints:PHONE": {
           "present": 7062,
@@ -453,8 +453,8 @@
       "found": {
         "4:EMAIL": 10143,
         "4:PHONE": 7238,
-        "5:NAME": 16809,
-        "6:NAME": 5301,
+        "5:NAME": 16168,
+        "6:NAME": 5302,
         "2:PAN": 61,
         "2:removed": 120,
         "4:ACCOUNT": 389,
@@ -479,7 +479,7 @@
         "complaints:NAME": {
           "present": 10000,
           "left": 0,
-          "part_left": 3
+          "part_left": 0
         },
         "complaints:PHONE": {
           "present": 7062,
@@ -543,8 +543,8 @@
         },
         "evidence:NAME": {
           "present": 188,
-          "left": 16,
-          "part_left": 17
+          "left": 0,
+          "part_left": 0
         },
         "evidence:PHONE": {
           "present": 176,
@@ -610,9 +610,9 @@
       "found": {
         "3:EMAIL": 9985,
         "3:PHONE": 5682,
-        "3:NAME": 10000,
-        "5:NAME": 9105,
-        "6:NAME": 5301,
+        "3:NAME": 10216,
+        "5:NAME": 8971,
+        "6:NAME": 5305,
         "2:PAN": 61,
         "2:removed": 120,
         "4:ACCOUNT": 389,
@@ -623,7 +623,7 @@
         "4:IP": 3282,
         "1:removed": 88,
         "5:PHONE": 138,
-        "4:NAME": 166,
+        "4:NAME": 3,
         "4:PHONE": 1556,
         "4:EMAIL": 158,
         "4:DEVICE": 158

@@ -46,7 +46,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from riskcopilot.protection import InMemoryVault, Kind, TextProtector, Tokenizer  # noqa: E402
-from riskcopilot.protection.text import Span  # noqa: E402
+from riskcopilot.protection.text import LABELLED_NAME, Span  # noqa: E402
 
 CUSTOMER_FIELDS = {
     Kind.NAME: "customer_name",
@@ -198,11 +198,23 @@ def load_texts(out: Path) -> list[dict]:
     dispute_txn.update(
         re.findall(r"<CaseId>(.+?)</CaseId>\s*<AcquirerReference>(.+?)</AcquirerReference>", xml)
     )
-    for line in (out / "labels" / "evidence_text.jsonl").read_text().splitlines():
-        document = json.loads(line)
-        customer_ref = by_txn.loc[
-            dispute_txn[uploads.loc[document["file_name"], "dispute_id"]], "customer_ref"
-        ]
+    # The names ingestion gives the protection of merchant evidence (runner.py, `_protect`): the
+    # dispute's account holder from the network's file, and every labelled name in the same pack.
+    # 加盟店の証拠の保護に、取り込みが渡す名前（runner.py の `_protect`）: ネットワークのファイルにある
+    # 異議の口座名義と、同じパックの中でラベルの付いた名前すべて。
+    holder = dict(zip(disputes["dispute_id"], disputes["account_holder_name"].fillna(""), strict=True))
+    holder_in_xml = r"<CaseId>(.+?)</CaseId>(?:(?!</Chargeback>).)*?<AccountHolder>(.*?)</AccountHolder>"
+    holder.update(re.findall(holder_in_xml, xml, re.S))
+    evidence_lines = (out / "labels" / "evidence_text.jsonl").read_text().splitlines()
+    documents = [json.loads(line) for line in evidence_lines]
+    in_pack: dict[str, set] = collections.defaultdict(set)
+    for document in documents:
+        pack = uploads.loc[document["file_name"], "dispute_id"]
+        in_pack[pack] |= {name.strip() for name in LABELLED_NAME.findall(document["text"] or "")}
+    for document in documents:
+        dispute_id = uploads.loc[document["file_name"], "dispute_id"]
+        customer_ref = by_txn.loc[dispute_txn[dispute_id], "customer_ref"]
+        names = sorted(in_pack[dispute_id] | ({holder[dispute_id]} if holder.get(dispute_id) else set()))
         candidates = set(by_customer[customer_ref])
         candidates |= {("ADDRESS", a) for a in re.findall(r"ddress(?: on file)?: (.+)", document["text"])}
         truth = present(document["text"], candidates)
@@ -210,7 +222,7 @@ def load_texts(out: Path) -> list[dict]:
             {
                 "source": "evidence",
                 "text": document["text"],
-                "known": [],
+                "known": [(Kind.NAME, name) for name in names],
                 "truth": truth,
                 "file_name": document["file_name"],
             }

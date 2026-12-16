@@ -208,6 +208,24 @@ def test_known_values_are_found_whatever_their_case_and_spacing(protect, tokeniz
     assert result.found == {"3:NAME": 2}
 
 
+def test_a_word_of_a_known_name_is_found_on_its_own_but_not_as_an_ordinary_word(protect, tokenizer):
+    """A first name or a surname written alone is replaced too; the same word in lower case stays.
+
+    The leak measurement found complaints that greeted the customer by the first name only.
+
+    名だけ・姓だけで書かれていても置き換わる。小文字の同じ語（ふつうの言葉）は残る。
+
+    漏れの測定で、名だけで呼びかける苦情が残っていたため。
+    """
+    first, last = tokenizer.token(Kind.NAME, "Vedant"), tokenizer.token(Kind.NAME, "Doctor")
+    full = tokenizer.token(Kind.NAME, "Vedant Doctor")
+    result = protect(
+        "Dear Vedant, my doctor said Mr Doctor called. VEDANT Doctor again.", [(Kind.NAME, "Vedant Doctor")]
+    )
+
+    assert result.text == f"Dear {first}, my doctor said Mr {last} called. {full} again."
+
+
 def test_name_is_not_found_without_the_known_value_or_a_detector(protect):
     """Rules alone cannot know that two words are a name. This is what step 5 is for.
 
