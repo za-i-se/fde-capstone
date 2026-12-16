@@ -55,7 +55,9 @@ def _secret(vault: str, name: str) -> str | None:
         return az(
             "keyvault", "secret", "show", "--vault-name", vault, "-n", name, "--query", "value", "-o", "tsv"
         ).strip()
-    except Exception:  # noqa: BLE001 - "not found" and "no access" both mean: make it
+    # `az` stops the script with SystemExit when a command fails; here that means "not there yet".
+    # `az` は、コマンドが失敗すると SystemExit でスクリプトを止める。ここでは「まだない」という意味。
+    except (Exception, SystemExit):  # noqa: BLE001 - "not found" and "no access" both mean: make it
         return None
 
 
@@ -173,7 +175,7 @@ def main() -> int:
     for name in ("api", NAME):
         try:
             found = json.loads(az("containerapp", "show", "-g", GROUP, "-n", name, "-o", "json"))
-        except Exception:  # noqa: BLE001 - not created yet
+        except (Exception, SystemExit):  # noqa: BLE001 - not created yet
             print(f"{name}: does not exist")
             continue
         names = [item["name"] for item in found["properties"]["template"]["containers"][0]["env"]]
