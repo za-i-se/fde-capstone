@@ -1,20 +1,20 @@
 # Test report
 
-Written by `make test-report` on 2026-12-16 02:31 UTC, on commit `c0c128e`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-16 02:48 UTC, on commit `142ee0c`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 434 | 434 | 0 | 0 | 0 | 432 |
-| Security gate | 266 | 266 | 0 | 0 | 0 | 190 |
-| Quality gate | 14 | 14 | 0 | 0 | 0 | 62 |
-| **All** | **714** | **714** | **0** | **0** | **0** | **684** |
+| Functional gate | 437 | 437 | 0 | 0 | 0 | 435 |
+| Security gate | 266 | 266 | 0 | 0 | 0 | 192 |
+| Quality gate | 14 | 14 | 0 | 0 | 0 | 61 |
+| **All** | **717** | **717** | **0** | **0** | **0** | **688** |
 
 ## Functional gate
 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
-| [tests/api/test_api.py](../../tests/api/test_api.py) | 33 | 33 | 0 | 0 | 0 |
+| [tests/api/test_api.py](../../tests/api/test_api.py) | 36 | 36 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 32 | 32 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 11 | 11 | 0 | 0 | 0 |
