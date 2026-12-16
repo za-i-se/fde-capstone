@@ -27,6 +27,8 @@ node_modules/
 data/raw/
 data/generated/
 data/uploads/
+data/inbox/
+data/practice/
 models/*.pkl
 models/*.joblib
 # Downloaded embedding model (fetched again when missing) / ダウンロードした embedding のモデル（なければ取り直す）

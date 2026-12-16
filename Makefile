@@ -1,4 +1,4 @@
-.PHONY: setup lint test inspect simulate-outcomes drift monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
+.PHONY: setup lint test inspect receive simulate-outcomes drift monitor dashboards demo-up demo-check demo-down prepush test-report charts package load drill-release scan-dependencies scan-secrets seed-scan traces intake drills check-reqs fetch-loghub fetch-cfpb cfpb-sample data data-small up down logs db migrate db-reset ingest stream worker rescore train correlate evaluate-rings vectors index evaluate-search
 
 PAYSIM ?= data/raw/paysim/PS_20174392719_1491204439457_log.csv
 LOGHUB ?= data/raw/loghub
@@ -97,6 +97,9 @@ worker: migrate stream ## Score and store the transactions waiting on the stream
 
 console: migrate ## Start the API and the analyst console at http://127.0.0.1:8000 / API と、アナリスト用のコンソールを http://127.0.0.1:8000 で起動する
 	METRICS_PORT=$(or $(METRICS_PORT),9101) uv run uvicorn riskcopilot.api.main:app --port 8000
+
+receive: migrate stream ## Take in the files waiting in data/inbox: inspect each, hand what passed to ingestion, move it to done/, refused/ or held/ with a report; status 1 when something was stopped: make receive [INBOX=folder] [WATCH=2] / data/inbox で待っているファイルを取り込む: 1つずつ確認し、通ったものを取り込みに渡し、報告を付けて done/・refused/・held/ に移す。何かを止めたら状態 1: make receive [INBOX=フォルダー] [WATCH=2]
+	uv run python -m riskcopilot.receiving $(if $(INBOX),--inbox $(INBOX),) $(if $(WATCH),--watch $(WATCH),)
 
 inspect: ## Inspect a file, a folder or a zip somebody hands over, without running or storing anything; status 1 when something is stopped: make inspect F=path [OUT=report.json] / 渡されたファイル・フォルダー・zip を、何も実行せず保存もせずに調べる。何かを止めたら状態 1: make inspect F=path [OUT=report.json]
 	uv run python -m riskcopilot.inspection $(F) $(if $(OUT),--out $(OUT),)

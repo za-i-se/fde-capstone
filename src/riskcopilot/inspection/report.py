@@ -94,7 +94,7 @@ def _refused(name: str, kind: str, *reasons: str) -> FileReport:
     return FileReport(name, kind, "refused", list(reasons))
 
 
-def _records(kind: str, text: str) -> tuple[list[str], list[tuple[dict[str, str], bool]]]:
+def records_of(kind: str, text: str) -> tuple[list[str], list[tuple[dict[str, str], bool]]]:
     """The records of a table-like text.
 
     Out: the column names, and per record its values and whether it is whole.
@@ -154,7 +154,7 @@ def _inspect_records(report: FileReport, text: str, now: datetime) -> None:
 
     レコードのファイルの報告を埋める: 列、止めた行、保護するもの、不正の疑い。
     """
-    header, records = _records(report.kind, text)
+    header, records = records_of(report.kind, text)
     report.mapping, report.unmapped = match(header)
     report.rows = len(records)
     seen: set[str] = set()
