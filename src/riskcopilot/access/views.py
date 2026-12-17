@@ -340,12 +340,17 @@ def _written_about(connection: psycopg.Connection) -> set[str]:
 
 
 def _queue(
-    connection: psycopg.Connection, now: datetime, bucket: str | None, incomplete: bool, written: bool = False
+    connection: psycopg.Connection,
+    now: datetime,
+    bucket: str | None,
+    incomplete: bool,
+    written: bool = False,
+    complete: bool = False,
 ) -> list:
-    """The open disputes in urgency order, narrowed to a bucket, to those with missing evidence, and
-    to those a customer wrote about.
+    """The open disputes in urgency order, narrowed to a bucket, to those with missing evidence or
+    to those whose evidence is complete, and to those a customer wrote about.
 
-    開いている異議を、急ぐ順に。区分、証拠が足りないもの、顧客が書いてきたものに絞る。
+    開いている異議を、急ぐ順に。区分、証拠が足りないもの、証拠がそろっているもの、顧客が書いてきたものに絞る。
     """
     about = _written_about(connection) if written else set()
     return [
@@ -353,6 +358,7 @@ def _queue(
         for item in work_queue(connection, now)
         if (bucket is None or item.bucket == bucket)
         and (not incomplete or not item.evidence_complete)
+        and (not complete or item.evidence_complete)
         and (not written or item.dispute_id in about)
     ]
 
@@ -369,24 +375,27 @@ def dispute_queue(
     bucket: str | None = None,
     incomplete: bool = False,
     written: bool = False,
+    complete: bool = False,
 ) -> list[dict]:
     """The open disputes, sorted and filtered as asked; by default the most urgent first.
 
     In: the moment to treat as now; `only_at_risk` for those overdue or due within 48 hours; what
     to sort by (a name of `DISPUTE_SORTS`) and the direction; a bucket ("overdue", "due_soon",
-    "later"); `incomplete` for those with required evidence missing; `written` for those a
+    "later"); `incomplete` for those with required evidence missing; `complete` for those with
+    every required kind on file (the ones a response can be drafted for); `written` for those a
     customer wrote about.
     A merchant user gets the disputes of their own merchant instead (without deadline buckets).
 
     開いている異議を、頼まれたとおりに並べ、絞り込んで返す。既定は、急ぐものから。
     `only_at_risk` を付けると、期限切れか、48 時間以内に期限が来るものだけ。
+    `complete` を付けると、必要な証拠がすべてそろっているもの（反論文を下書きできるもの）だけ。
     加盟店ユーザーには、代わりに、自分の加盟店の異議を返す。
     """
     if not access.actor(connection, user_id).may(READ_DISPUTES):
         return scoped.list_disputes(connection, access, user_id)
     if sort not in DISPUTE_SORTS or (bucket is not None and bucket not in DISPUTE_BUCKETS):
         raise ValueError("unknown sort or bucket")
-    items = _queue(connection, now, bucket, incomplete, written)
+    items = _queue(connection, now, bucket, incomplete, written, complete)
     if only_at_risk:
         items = [item for item in items if item.bucket != "later"]
     keys = {"due": lambda i: i.due_at, "amount": lambda i: i.amount, "merchant": lambda i: i.merchant_id}
@@ -438,11 +447,12 @@ def dispute_summary(
     bucket: str | None = None,
     incomplete: bool = False,
     written: bool = False,
+    complete: bool = False,
 ) -> dict:
-    """How many open disputes there are: in all, by deadline bucket, with missing evidence, written
-    about by a customer, and matching.
+    """How many open disputes there are: in all, by deadline bucket, with missing evidence, with
+    complete evidence, written about by a customer, and matching.
 
-    Out: {"open", "overdue", "due_soon", "later", "incomplete", "written", "matching"}.
+    Out: {"open", "overdue", "due_soon", "later", "incomplete", "complete", "written", "matching"}.
 
     開いている異議の件数: 全体、期限の区分ごと、証拠が足りないもの、顧客が書いてきたもの、絞り込みに合うもの。
     """
@@ -453,8 +463,9 @@ def dispute_summary(
         "open": len(everything),
         **counts,
         "incomplete": sum(1 for item in everything if not item.evidence_complete),
+        "complete": sum(1 for item in everything if item.evidence_complete),
         "written": len(_written_about(connection)),
-        "matching": len(_queue(connection, now, bucket, incomplete, written)),
+        "matching": len(_queue(connection, now, bucket, incomplete, written, complete)),
     }
 
 

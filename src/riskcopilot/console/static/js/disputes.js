@@ -240,8 +240,8 @@ async function ownList(main) {
 async function list(main, me, params) {
   if (!me.permissions.includes("read_disputes")) return ownList(main);
   const [disputes, numbers] = await Promise.all([
-    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "written", "sort", "order"])}`),
-    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "written"], 0)}`),
+    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "sort", "order"])}`),
+    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "complete", "written"], 0)}`),
   ]);
   const current = { sort: params.get("sort") || "urgency", order: params.get("order") || "asc" };
   const page = pageOf(params);
@@ -285,7 +285,7 @@ async function list(main, me, params) {
     }),
   );
   rows = [...listing.querySelectorAll("tbody tr")];
-  const all = !bucket && !params.get("incomplete") && !params.get("written");
+  const all = !bucket && !params.get("incomplete") && !params.get("complete") && !params.get("written");
   fill(
     main,
     h("h2", null, "Disputes"),
@@ -294,7 +294,8 @@ async function list(main, me, params) {
       { label: "Overdue", value: count(numbers.overdue), tone: "bad", href: address("disputes", params, { bucket: "overdue" }), on: bucket === "overdue" },
       { label: "Due in 48 hours", value: count(numbers.due_soon), tone: "warn", href: address("disputes", params, { bucket: "due_soon" }), on: bucket === "due_soon" },
       { label: "Later", value: count(numbers.later), href: address("disputes", params, { bucket: "later" }), on: bucket === "later" },
-      { label: "Evidence missing", value: count(numbers.incomplete), href: address("disputes", params, { incomplete: 1 }), on: Boolean(params.get("incomplete")) },
+      { label: "Evidence missing", value: count(numbers.incomplete), href: address("disputes", params, { incomplete: 1, complete: null }), on: Boolean(params.get("incomplete")) },
+      { label: "Evidence complete", value: count(numbers.complete), href: address("disputes", params, { complete: 1, incomplete: null }), on: Boolean(params.get("complete")) },
       { label: "Customer wrote", value: count(numbers.written), href: address("disputes", params, { written: 1 }), on: Boolean(params.get("written")) },
     ]),
     h(
@@ -303,7 +304,8 @@ async function list(main, me, params) {
       chips([
         { label: "All", href: "#disputes", on: all },
         ...Object.entries(BUCKETS).map(([name, label]) => ({ label, href: address("disputes", params, { bucket: bucket === name ? null : name }), on: bucket === name })),
-        { label: "Evidence missing", href: address("disputes", params, { incomplete: params.get("incomplete") ? null : 1 }), on: Boolean(params.get("incomplete")) },
+        { label: "Evidence missing", href: address("disputes", params, { incomplete: params.get("incomplete") ? null : 1, complete: null }), on: Boolean(params.get("incomplete")) },
+        { label: "Evidence complete", href: address("disputes", params, { complete: params.get("complete") ? null : 1, incomplete: null }), on: Boolean(params.get("complete")) },
         { label: "Customer wrote", href: address("disputes", params, { written: params.get("written") ? null : 1 }), on: Boolean(params.get("written")) },
       ]),
       h("span", { class: "hint" }, `${count(numbers.matching)} disputes match. Select a column title to sort.`),

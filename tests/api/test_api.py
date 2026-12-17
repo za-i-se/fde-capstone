@@ -344,6 +344,11 @@ def test_disputes_actions_and_the_audit_log_are_filtered_as_asked(site):
         assert len(found) == summary[bucket] and {item["bucket"] for item in found} <= {bucket}
     incomplete = browser.get("/api/disputes?limit=2000&incomplete=true").json()
     assert len(incomplete) == summary["incomplete"] and not any(i["evidence_complete"] for i in incomplete)
+    complete = browser.get("/api/disputes?limit=2000&complete=true").json()
+    assert len(complete) == summary["complete"] and all(i["evidence_complete"] for i in complete)
+    assert summary["complete"] + summary["incomplete"] == summary["open"]
+    assert browser.get("/api/disputes/summary?complete=true").json()["matching"] == summary["complete"]
+    assert browser.get("/api/disputes?limit=2000&complete=true&incomplete=true").json() == []
     amounts = [
         float(i["amount"]) for i in browser.get("/api/disputes?limit=2000&sort=amount&order=desc").json()
     ]

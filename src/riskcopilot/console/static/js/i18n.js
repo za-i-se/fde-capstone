@@ -380,6 +380,7 @@ const JA = new Map(
     Complete: "そろっている",
     "No open dispute matches these filters.": "条件に合う未完了の Dispute はありません。",
     "Evidence missing": "Evidence 不足",
+    "Evidence complete": "Evidence あり",
     "Every required kind of evidence is on file.": "必要な種類の Evidence が、すべてそろっています。",
     Required: "必要",
     "On file": "保管済み",
