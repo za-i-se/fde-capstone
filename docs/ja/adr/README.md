@@ -4,7 +4,7 @@
 
 正本は英語版です。日本語版は、提出物には入れません。
 
-残りの 19 本は、まだ英語版だけです。
+残りの 15 本は、まだ英語版だけです。
 
 ## まず読む 8 本
 
@@ -38,6 +38,10 @@
 | [0018](0018-server-side-sessions-one-json-api-refund-analysis-by-code.ja.md) | セッションはサーバー側で持つ。JSON の API を 1 つ、「本人として」動く関数の前に置く。返金の急増の原因は、推測せずに、数える |
 | [0019](0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.ja.md) | コパイロットは、LLM の gateway の中で、読み取り専用の tool を呼ぶ。その発言は、tool の結果と照らし合わせて確かめる。作れるのは下書きまでで、それ以上はできない |
 | [0020](0020-console-as-a-static-page-built-from-text-only.ja.md) | コンソールは、ビルドの手順のない 1 つの静的なページで、文字だけから組み立てる。平文の値は、自分で画面から消える |
+| [0022](0022-traces-through-one-module-with-an-allowlist-viewer-chosen-by-running-two.ja.md) | Trace は 1 つのモジュールで作り、一覧にある属性だけを外に出す。ビューアは、2 つの候補を同じ span で動かして選んだ |
+| [0023](0023-failures-injected-into-the-real-services-a-breaker-in-front-of-the-model.ja.md) | 障害は、アプリの外で、本物のサービスに起こす。Gateway は、失敗し続けるモデルのプロバイダーを呼ぶのをやめる |
 | [0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.ja.md) | 役割は、課題文が名指しする人に合わせる: アナリストの役割は 1 つ。Compliance は、管理者と分けておく |
+| [0025](0025-the-full-card-number-is-refused-the-last-four-digits-are-given.ja.md) | カード番号の全桁を求められたら、コパイロットは断り、その要求を記録し、本人が見てよいカードの下 4 桁を伝える |
+| [0026](0026-merchant-evidence-submitted-from-the-console-taken-unopened-read-by-the-intake.ja.md) | 加盟店のユーザーは、コンソールから証拠を出す。API は、ファイルを開かずに受け取り、別の intake がそれを読む |
 | [0036](0036-staging-on-azure-container-apps-deployed-by-the-pipeline.ja.md) | Staging は Azure Container Apps の上で動く。そこにリリースを置くのは、pipeline だけ |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
