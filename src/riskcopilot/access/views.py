@@ -212,8 +212,8 @@ def get_case(connection: psycopg.Connection, access: Access, user_id: str, case_
     case = found[0]
     case["alert_list"] = _rows(
         connection,
-        "SELECT a.alert_id, a.txn_id, a.score, a.band, a.reason_codes, a.raised_at, t.amount, t.currency, "
-        "t.merchant_id, t.payment_method FROM alerts a JOIN transactions t USING (txn_id) "
+        "SELECT a.alert_id, a.txn_id, a.score, a.band, a.reason_codes, a.raised_at, a.outcome, t.amount, "
+        "t.currency, t.merchant_id, t.payment_method FROM alerts a JOIN transactions t USING (txn_id) "
         "WHERE a.case_id = %s ORDER BY a.raised_at DESC, a.alert_id LIMIT 50",
         (case_id,),
     )

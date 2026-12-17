@@ -18,7 +18,7 @@ because a note is indexed for search like any other text.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 import psycopg
@@ -80,11 +80,21 @@ NO_SUCH_CASE = "No such case."
 
 
 def close_case(
-    connection: psycopg.Connection, access: Access, user_id: str, case_id: int, outcome: str, now: datetime
+    connection: psycopg.Connection,
+    access: Access,
+    user_id: str,
+    case_id: int,
+    outcome: str,
+    now: datetime,
+    not_fraud: Sequence[str] = (),
 ) -> None:
     """Close a case with what was found: `fraud` or `false_alarm`. Only its assignee can.
 
-    The database decides and writes (function `close_case`, migration 0018): the case and its
+    `not_fraud` are the transaction IDs of alerts of this case that were not fraud, in a case
+    closed as fraud: each alert gets its own outcome (migration 0030), and at least one stays fraud.
+    Example: close_case(connection, access, "u-analyst-1", 12, "fraud", now, ["T-000123"]).
+
+    The database decides and writes (function `close_case`, migrations 0018 and 0030): the case and its
     alerts are closed and an audit row is written, in one transaction. Closed as fraud, the message
     to the dispute agent is written to the outbox in the same transaction. A refusal changes
     nothing and is recorded as a refusal. `now` is the application's clock, the one the
@@ -92,6 +102,9 @@ def close_case(
     unknown outcome, `AccessDenied` with a sentence for the person otherwise.
 
     ケースを、確かめた結果を付けて閉じる: `fraud` か `false_alarm`。閉じられるのは、担当者だけ。
+
+    `not_fraud` は、不正として閉じるケースの alert のうち、不正ではなかった取引の ID。alert は、それぞれ
+    自分の outcome を持つ（migration 0030）。少なくとも1件は、不正のまま残す。
 
     判断と書き込みは、データベースが行う（関数 `close_case`、migration 0018）: ケースとそのアラートを
     閉じ、監査ログに1行書く。1つのトランザクションで行う。不正として閉じたときは、dispute のエージェントへの
@@ -104,7 +117,8 @@ def close_case(
     if outcome not in OUTCOMES:
         raise ValueError(f"unknown outcome {outcome!r}")
     closed, why = connection.execute(
-        "SELECT closed, why FROM close_case(%s, %s, %s, %s)", (user_id, case_id, outcome, now)
+        "SELECT closed, why FROM close_case(%s, %s, %s, %s, %s)",
+        (user_id, case_id, outcome, now, list(not_fraud)),
     ).fetchone()
     if why == NO_SUCH_CASE:
         raise LookupError(f"no case {case_id}")

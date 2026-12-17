@@ -532,6 +532,77 @@ def test_overview_counts_the_period_from_the_views_and_open_work_as_it_stands(lo
     assert found["release"]["healthy"] is True and found["days"] == 7 and PERIODS == (7, 30, 90)
 
 
+def test_a_case_closed_as_fraud_sets_payments_apart_and_every_number_counts_each_alert(loaded, database):
+    """Closed as fraud with two payments set apart: each alert has its own outcome, and the numbers follow.
+
+    A payment of another case, every payment of the case, and payments set apart in a false alarm
+    are refused and change nothing. Then the overview's judged alerts and the model's weeks count
+    the two payments as false alarms, while the case itself counts as one case closed as fraud.
+
+    2件の支払いを分けて、不正として閉じる: alert はそれぞれ自分の outcome を持ち、数字はそれに従う。
+
+    ほかのケースの支払い、ケースの支払い全部、誤検知のケースで分けた支払いは、断られ、何も変わらない。
+    そのあと、Overview の判定済みの alert と、モデルの週ごとの数字は、その2件を誤検知として数える。
+    ケース自体は、不正として閉じたケース1件として数える。
+    """
+    close = "SELECT closed, why FROM close_case(%s, %s, %s, %s, %s)"
+    try:
+        user = analyst(loaded)
+        now = loaded.execute("SELECT max(raised_at) FROM alerts").fetchone()[0] + timedelta(hours=1)
+        case_id = loaded.execute(
+            "SELECT case_id FROM cases WHERE status = 'open' ORDER BY alerts DESC, case_id LIMIT 1"
+        ).fetchone()[0]
+        payments = [
+            row[0]
+            for row in loaded.execute(
+                "SELECT txn_id FROM alerts WHERE case_id = %s ORDER BY alert_id", (case_id,)
+            )
+        ]
+        elsewhere = loaded.execute(
+            "SELECT txn_id FROM alerts WHERE case_id <> %s ORDER BY alert_id LIMIT 1", (case_id,)
+        ).fetchone()[0]
+        loaded.execute("UPDATE cases SET assigned_to = %s WHERE case_id = %s", (user, case_id))
+
+        refused = [
+            loaded.execute(close, (user, case_id, "fraud", now, [elsewhere])).fetchone(),
+            loaded.execute(close, (user, case_id, "fraud", now, payments)).fetchone(),
+            loaded.execute(close, (user, case_id, "false_alarm", now, payments[:1])).fetchone(),
+        ]
+        still_open = loaded.execute(
+            "SELECT c.status, count(a.outcome) FROM cases c JOIN alerts a USING (case_id) "
+            "WHERE c.case_id = %s GROUP BY 1",
+            (case_id,),
+        ).fetchone()
+        done = loaded.execute(close, (user, case_id, "fraud", now, payments[:2])).fetchone()
+        stored = dict(loaded.execute("SELECT txn_id, outcome FROM alerts WHERE case_id = %s", (case_id,)))
+        detail = loaded.execute(
+            "SELECT detail FROM audit_log WHERE action = 'case_closed' AND resource = %s",
+            (f"case:{case_id}",),
+        ).fetchone()[0]
+        found = risk_overview(loaded, Access(database["app"]), user, now, 7)
+        weeks = loaded.execute(
+            "SELECT sum(judged_alerts), sum(fraud_alerts) FROM metrics.model_quality_by_week"
+        ).fetchone()
+    finally:
+        loaded.rollback()
+
+    assert len(payments) >= 3
+    assert [closed for closed, _ in refused] == [False, False, False]
+    assert [why.split(":")[0].split(" ")[0] for _, why in refused] == ["A", "No", "Payments"]
+    assert still_open == ("open", 0)
+    assert done == (True, "")
+    assert stored == {txn: "false_alarm" if txn in payments[:2] else "fraud" for txn in payments}
+    assert detail == {"outcome": "fraud", "alerts": len(payments), "not_fraud": 2}
+    assert found["false_positives"] == {
+        "closed_alerts": len(payments),
+        "fraud_alerts": len(payments) - 2,
+        "false_alarms": 2,
+        "rate": round(2 / len(payments), 4),
+    }
+    assert found["cases"]["closed"] == {"fraud": 1, "false_alarm": 0}
+    assert weeks == (len(payments), len(payments) - 2)
+
+
 def test_overview_and_the_grafana_panels_give_the_same_numbers_for_the_same_days(loaded, database):
     """One definition: the console's alerts and win rate equal what the dashboard's own queries return.
 

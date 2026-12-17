@@ -47,7 +47,7 @@ No analyst works the synthetic cases, so a script closes the oldest open ones ([
 
 - **A wrong press cannot be undone.** Opening a case again is not built; the console asks once before closing.
 - **The outcome is one of two.** "Could not tell" does not exist; such a case stays open.
-- **One outcome for all alerts of a case.** A case with one real fraud and three harmless alerts counts four alerts as right.
+- **One outcome for all alerts of a case.** A case with one real fraud and three harmless alerts counts four alerts as right. Changed on 2026-12-18: closing as fraud sets payments apart as not fraud, and each alert has its own outcome ([ADR 0046](0046-an-alert-gets-its-own-outcome-when-its-case-is-closed.md)).
 - **The rate depends on which cases are closed.** Oldest first is not a random sample of all alerts.
 - **The demo's rate comes from a simulation that is never wrong.** It shows the pipeline from decision to number, not how well analysts decide.
 - **The owner of the tables can still switch a trigger off.** The rule holds against the application's role and against plain statements, not against whoever administers the database.

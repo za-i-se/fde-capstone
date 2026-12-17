@@ -39,11 +39,112 @@ export function scoreWithBand(value) {
 }
 
 /**
+ * The words on the button that closes a case as fraud, by how many of its alerts are set apart as not fraud.
+ * Example: (5, 0) -> "Yes, close as fraud"; (5, 2) -> "Yes, close: 3 fraud, 2 not fraud".
+ *
+ * ケースを不正として閉じるボタンの文字。不正ではないとして分けた alert の件数で変わる。
+ */
+export function closeAsFraudLabel(alerts, apart) {
+  return apart ? `Yes, close: ${count(alerts - apart)} fraud, ${count(apart)} not fraud` : "Yes, close as fraud";
+}
+
+/**
+ * What the page says once a case is closed. Example: ("fraud", 2) -> "The case is closed as fraud; 2 of its payments as not fraud."
+ *
+ * ケースを閉じたあとに、ページが言うこと。
+ */
+export function closedText(outcome, apart = 0) {
+  if (outcome !== "fraud") return "The case is closed as a false alarm.";
+  return apart ? `The case is closed as fraud; ${count(apart)} of its payments as not fraud.` : "The case is closed as fraud.";
+}
+
+/**
+ * How one alert of a closed case was judged, as a badge: its own outcome, or its case's when the
+ * case was closed before alerts had one. Example: ({outcome: "false_alarm"}, {outcome: "fraud"}) -> "Not fraud".
+ *
+ * 閉じたケースの alert 1件がどう判定されたかを、バッジで示す: alert 自身の outcome。alert が outcome を
+ * 持つ前に閉じたケースなら、ケースの outcome。
+ */
+export function judged(alert, found) {
+  const outcome = alert.outcome || found.outcome;
+  if (!outcome) return null;
+  return outcome === "fraud" ? ["badge bad", "Fraud"] : ["badge ok", "Not fraud"];
+}
+
+/**
+ * What is asked before a case is closed as fraud: its alerts, each ticked as fraud. A payment
+ * that was not fraud is unticked, and gets its own outcome (migration 0030). At least one alert
+ * stays fraud; a case with none is closed as a false alarm.
+ *
+ * ケースを不正として閉じる前に聞くこと: ケースの alert。それぞれに「不正」のチェックが入っている。
+ * 不正ではなかった支払いは、チェックを外す。その alert は、自分の outcome を持つ（migration 0030）。
+ * 少なくとも1件は、不正のまま残す。1件も残らないケースは、誤検知として閉じる。
+ */
+function fraudQuestion(found, status, done) {
+  const apart = new Set();
+  const yes = h(
+    "button",
+    {
+      type: "button",
+      class: "primary",
+      onclick: async () => {
+        const closed = await busy(yes, status, () => post(`/api/cases/${found.case_id}/close`, { outcome: "fraud", not_fraud: [...apart] }));
+        if (closed) done(closedText("fraud", apart.size));
+      },
+    },
+    closeAsFraudLabel(found.alerts, 0),
+  );
+  const none = h("p", { class: "hint", role: "status" });
+  /**
+   * The tick of one alert: unticked, its payment is set apart, and the button counts again.
+   *
+   * alert 1件のチェック。外すと、その支払いを分け、ボタンの件数を数え直す。
+   */
+  const tick = (row) =>
+    h(
+      "label",
+      { class: "check" },
+      h("input", {
+        type: "checkbox",
+        checked: true,
+        onchange: (event) => {
+          if (event.target.checked) apart.delete(row.txn_id);
+          else apart.add(row.txn_id);
+          fill(yes, closeAsFraudLabel(found.alerts, apart.size));
+          yes.disabled = apart.size >= found.alerts;
+          fill(none, yes.disabled ? "No payment is left as fraud: close the case as a false alarm." : null);
+        },
+      }),
+      "Fraud",
+    );
+  return section(
+    "Which payments were fraud?",
+    h("p", { class: "hint" }, "Untick a payment that was not fraud. A closed case cannot be opened again."),
+    table(
+      [
+        { title: "Fraud?", cell: tick },
+        { title: "Transaction", cell: (row) => h("code", null, row.txn_id) },
+        { title: "Amount", class: "number", cell: (row) => money(row.amount, row.currency) },
+        { title: "Merchant", cell: (row) => h("code", null, row.merchant_id) },
+        { title: "Score", class: "number", cell: (row) => score(row.score) },
+        { title: "Raised", cell: (row) => when(row.raised_at) },
+      ],
+      found.alert_list,
+      "No alerts.",
+    ),
+    none,
+    h("div", { class: "row" }, yes, h("button", { type: "button", onclick: () => fill(status) }, "Cancel")),
+  );
+}
+
+/**
  * The two buttons that close a case, for the person it is assigned to. A closed case cannot be opened
  * again, so the first press only asks, in the message line of the page; the second one closes.
+ * Closing as fraud asks which payments were fraud (`fraudQuestion`).
  *
  * ケースを閉じる2つのボタン。担当者にだけ出す。閉じたケースは開き直せないので、1回目に押したときは、
- * ページのメッセージの行で確かめるだけ。2回目で閉じる。
+ * ページのメッセージの行で確かめるだけ。2回目で閉じる。不正として閉じるときは、どの支払いが不正だったかを
+ * 聞く（`fraudQuestion`）。
  */
 function closeButtons(found, me, status, done) {
   if (found.status !== "open" || found.assigned_to !== me.user_id || !me.permissions.includes("work_cases")) return [];
@@ -56,6 +157,10 @@ function closeButtons(found, me, status, done) {
       {
         type: "button",
         onclick: () => {
+          if (outcome === "fraud") {
+            fill(status, fraudQuestion(found, status, done));
+            return;
+          }
           const yes = h(
             "button",
             {
@@ -63,7 +168,7 @@ function closeButtons(found, me, status, done) {
               class: "primary",
               onclick: async () => {
                 const closed = await busy(yes, status, () => post(`/api/cases/${found.case_id}/close`, { outcome }));
-                if (closed) done(`The case is closed as ${outcome === "fraud" ? "fraud" : "a false alarm"}.`);
+                if (closed) done(closedText(outcome));
               },
             },
             `Yes, ${label.toLowerCase()}`,
@@ -84,6 +189,13 @@ function closeButtons(found, me, status, done) {
  */
 function outcomeBadge(found) {
   return found.outcome ? h("span", { class: `badge ${found.outcome === "fraud" ? "bad" : "ok"}` }, words(found.outcome)) : null;
+}
+
+/**
+ * A badge from [class, words], or nothing. / [クラス, 言葉] からバッジを作る。なければ、何も作らない。
+ */
+function mark(look) {
+  return look ? h("span", { class: look[0] }, look[1]) : null;
 }
 
 /**
@@ -432,6 +544,7 @@ async function detail(main, me, caseId, note = "") {
           { title: "Method", cell: (row) => (row.payment_method === "upi" ? "UPI" : words(row.payment_method)) },
           { title: "Why", cell: (row) => reasonList(row.reason_codes) },
           { title: "Raised", cell: (row) => when(row.raised_at) },
+          ...(found.status === "closed" ? [{ title: "Judged", cell: (row) => mark(judged(row, found)) }] : []),
         ],
         found.alert_list,
         "No alerts.",

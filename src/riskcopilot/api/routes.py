@@ -355,11 +355,19 @@ def take_case(case_id: int, user_id: User, connection: Db, services: Shared) -> 
 def close_case(case_id: int, body: CloseIn, user_id: User, connection: Db, services: Shared) -> dict:
     """Close a case as fraud or as a false alarm; only the person it is assigned to can.
 
+    Closed as fraud, `not_fraud` names the alerts (by transaction ID) that were not fraud.
+
     ケースを、fraud か false alarm として閉じる。閉じられるのは、担当者だけ。
+
+    fraud として閉じるとき、`not_fraud` で、不正ではなかった alert（取引 ID）を指定できる。
     """
-    notes.close_case(connection, services.access, user_id, case_id, body.outcome, services.now())
+    if body.not_fraud and body.outcome != "fraud":
+        raise HTTPException(status_code=422, detail="not_fraud is given only with the outcome fraud")
+    apart = sorted(set(body.not_fraud))
+    notes.close_case(connection, services.access, user_id, case_id, body.outcome, services.now(), apart)
     connection.commit()
-    return {"case_id": case_id, "status": "closed", "outcome": body.outcome}
+    closed = {"case_id": case_id, "status": "closed", "outcome": body.outcome}
+    return closed | ({"not_fraud": len(apart)} if apart else {})
 
 
 @router.post("/cases/{case_id}/notes", status_code=201, dependencies=[Changing])

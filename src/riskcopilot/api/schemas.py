@@ -53,6 +53,9 @@ class CloseIn(Strict):
     """What was found when a case is closed. / ケースを閉じるときの、確かめた結果。"""
 
     outcome: Literal["fraud", "false_alarm"]
+    # Alerts of the case that were not fraud, by transaction ID; only with `fraud`.
+    # ケースの alert のうち、不正ではなかったもの（取引 ID）。`fraud` のときだけ。
+    not_fraud: list[Identifier] = Field(default_factory=list, max_length=500)
 
 
 Note = Annotated[str, StringConstraints(max_length=300, strip_whitespace=True)]

@@ -1231,3 +1231,49 @@ def test_a_dispute_says_what_the_customers_fraud_case_found_whenever_the_case_wa
     assert own and all("customer_case" not in row for row in own)
     assert own_page["evidence"] is None and "customer_case" not in own_page
     assert refused.status_code == 403
+
+
+def test_a_case_is_closed_as_fraud_with_the_payments_that_were_not_fraud_set_apart(site):
+    """Closed as fraud with one payment named as not fraud: each alert says how it was judged.
+
+    Payments set apart in a false alarm are not accepted (422); a payment that is not an alert of
+    the case is refused (403) and the case stays open.
+
+    支払い1件を「不正ではない」として、不正として閉じる: alert はそれぞれ、どう判定されたかを言う。
+
+    誤検知として閉じるときに支払いを分けることは、受け付けない（422）。そのケースの alert ではない支払いは、
+    断られ（403）、ケースは開いたまま。
+    """
+    owner = site.world.owner
+    case_id = owner.execute(
+        "SELECT case_id FROM cases WHERE status = 'open' AND alerts >= 2 AND case_id <> %s "
+        "ORDER BY alerts, case_id LIMIT 1",
+        (site.world.case_id,),
+    ).fetchone()[0]
+    elsewhere = owner.execute(
+        "SELECT txn_id FROM alerts WHERE case_id <> %s ORDER BY alert_id LIMIT 1", (case_id,)
+    ).fetchone()[0]
+    owner.commit()
+    analyst = site.login(ANALYST_1)
+    analyst.post(f"/api/cases/{case_id}/assign")
+    payments = [alert["txn_id"] for alert in analyst.get(f"/api/cases/{case_id}").json()["alert_list"]]
+    address = f"/api/cases/{case_id}/close"
+
+    as_alarm = analyst.post(address, json={"outcome": "false_alarm", "not_fraud": payments[:1]})
+    stranger = analyst.post(address, json={"outcome": "fraud", "not_fraud": [elsewhere]})
+    open_still = analyst.get(f"/api/cases/{case_id}").json()
+    closed = analyst.post(address, json={"outcome": "fraud", "not_fraud": payments[:1]})
+    case = analyst.get(f"/api/cases/{case_id}").json()
+
+    assert (as_alarm.status_code, stranger.status_code) == (422, 403)
+    assert open_still["status"] == "open" and {alert["outcome"] for alert in open_still["alert_list"]} == {
+        None
+    }
+    assert (closed.status_code, closed.json()) == (
+        200,
+        {"case_id": case_id, "status": "closed", "outcome": "fraud", "not_fraud": 1},
+    )
+    assert (case["status"], case["outcome"]) == ("closed", "fraud")
+    assert {alert["txn_id"]: alert["outcome"] for alert in case["alert_list"]} == {
+        txn: "false_alarm" if txn == payments[0] else "fraud" for txn in payments
+    }

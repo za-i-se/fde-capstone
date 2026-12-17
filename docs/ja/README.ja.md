@@ -17,7 +17,7 @@ Prodapt の Forward Deployed Engineer（FDE）研修のキャップストーン�
 | 課題文が求めるもの | 文書 |
 |---|---|
 | アーキテクチャ: 本番の目標と試作、その違い、信頼の境界、機密のデータが平文になる場所 | [architecture.ja.md](architecture.ja.md)（[English](../architecture.md)） |
-| Architecture Decision Records（設計の決定の記録） | [adr/](adr/README.md)（[English](../adr/README.md)）: 45 本。[主な 8 本](adr/README.md#まず読む-8-本)から |
+| Architecture Decision Records（設計の決定の記録） | [adr/](adr/README.md)（[English](../adr/README.md)）: 46 本。[主な 8 本](adr/README.md#まず読む-8-本)から |
 | 試作と本番の範囲 | [scope.ja.md](scope.ja.md)（[English](../scope.md)） |
 | リリースノート | [release-notes.ja.md](release-notes.ja.md)（[English](../release-notes.md)） |
 | 残存リスクの一覧 | [risks.ja.md](risks.ja.md)（[English](../risks.md)） |
