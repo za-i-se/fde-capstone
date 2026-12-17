@@ -4,8 +4,6 @@
 
 正本は英語版です。日本語版は、提出物には入れません。
 
-残りの 9 本は、まだ英語版だけです。
-
 ## まず読む 8 本
 
 アーキテクチャと技術の選定を決めている 8 本です。
@@ -48,6 +46,15 @@
 | [0029](0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.ja.md) | 悪いリリースは、alert の割合で見つけ、前の manifest を起動してロールバックし、そのリリースが採点したものを計算し直して直す。どの score も、使ったルールの版を持つ |
 | [0030](0030-search-filters-are-labels-on-the-chunk-applied-to-both-sides.ja.md) | 検索の絞り込みは、チャンクに付けたラベル。全文検索の側にも、ベクトルの側にも、同じようにかける |
 | [0031](0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.ja.md) | ケースは、結果を付けて、データベースが閉じる。人が判断したものは、計算し直さない |
+| [0032](0032-monitoring-numbers-come-from-two-places-and-a-dashboard-reads-through-views.ja.md) | 監視の数字は、2 つの場所から来る。ダッシュボードは、view を通してだけ、データベースを読む |
+| [0033](0033-dashboards-and-alert-rules-are-files-made-by-a-script.ja.md) | ダッシュボードと alert のルールは、ファイル。ダッシュボードは、スクリプトが作る。クエリは、すべてテストする |
+| [0034](0034-risk-numbers-are-shown-in-the-console-and-grafana-is-for-running-the-service.ja.md) | リスクの数字は、仕事をする人たちに、コンソールで見せる。Grafana は、サービスを動かす人のためのもの |
+| [0035](0035-model-drift-is-read-from-outcomes-chargebacks-and-the-spread-of-scores.ja.md) | モデルの drift は、3 つの信号から読む: ケースの結果、確定したチャージバック、score の広がり |
 | [0036](0036-staging-on-azure-container-apps-deployed-by-the-pipeline.ja.md) | Staging は Azure Container Apps の上で動く。そこにリリースを置くのは、pipeline だけ |
+| [0037](0037-a-handed-over-file-is-inspected-before-anything-is-admitted.ja.md) | 誰かが渡してきたファイルは、その中の何かを受け入れる前に、検査する |
+| [0038](0038-the-console-speaks-two-languages-from-one-table-and-the-records-stay-as-stored.ja.md) | コンソールは、1 つの表から、2 つの言語で話す。レコードは、保存されたままにする |
+| [0039](0039-the-fraud-side-tells-a-separate-dispute-agent-over-a2a.ja.md) | ケースが不正と確定したら、不正の側が、別の dispute agent に、A2A で伝える |
+| [0040](0040-an-administrator-hands-source-files-over-in-the-console.ja.md) | 管理者は、コンソールから、ソースのファイルを渡す。Intake が、検査し、取り込み、採点する |
+| [0041](0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.ja.md) | コパイロットは、質問に明らかに必要な tool を、モデルに尋ねる前に動かす |
 | [0042](0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.ja.md) | コパイロットの答えは、モデルが考えているあいだ、データベースの接続を返す |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
