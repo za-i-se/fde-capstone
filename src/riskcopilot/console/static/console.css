@@ -467,6 +467,7 @@ figure { margin: 0; }
 .hbar-name { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hbars.sentences .hbar { grid-template-columns: minmax(10rem, 1.3fr) minmax(4rem, 1fr) 4.5rem; }
 .hbars.sentences .hbar-name { white-space: normal; }
+.hbar-note { display: block; color: var(--muted); font-size: 0.78rem; }
 .hbar-line { width: 100%; height: 8px; }
 .hbar-line .track { fill: var(--track); }
 .hbar-line .fill { fill: var(--accent); }

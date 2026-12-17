@@ -521,6 +521,7 @@ def test_overview_counts_the_period_from_the_views_and_open_work_as_it_stands(lo
     assert alerts["by_reason"] and all(row["code"] != "M_TRANSACTION_TYPE" for row in alerts["by_reason"])
     assert found["false_positives"] == {
         "closed_alerts": closing[0][1] + closing[1][1],
+        "fraud_alerts": closing[0][1],
         "false_alarms": closing[1][1],
         "rate": round(closing[1][1] / (closing[0][1] + closing[1][1]), 4),
     }

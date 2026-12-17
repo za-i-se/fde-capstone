@@ -59,18 +59,29 @@ def risk_overview(
     """The risk numbers over the last `days` days up to `now`, for a person who may see them.
 
     Out: {"as_of", "days", "alerts": {"total", "high", "review", "by_day", "by_reason"},
-    "false_positives": {"closed_alerts", "false_alarms", "rate"}, "cases": {"open", "unassigned",
-    "median_age_days", "by_age", "closed": {"fraud", "false_alarm"}, "median_hours_to_close"},
+    "false_positives": {"closed_alerts", "fraud_alerts", "false_alarms", "rate"},
+    "cases": {"open", "unassigned", "median_age_days", "by_age", "closed": {"fraud", "false_alarm"},
+    "median_hours_to_close"},
     "disputes": {"won", "lost", "win_rate", "overdue", "due_soon", "later"}, "release": {...},
     "model": the drift check (riskcopilot.monitoring.drift.check)}.
     Alerts, closed cases and decided disputes are those of the period; open cases and deadlines
     are as they stand at `now`. `disputes` is None for a person who does not read disputes.
+    `false_positives` counts alerts, and an alert is raised for one transaction: `closed_alerts`
+    are the alerts of the cases closed in the period, `fraud_alerts` and `false_alarms` those of
+    the cases closed as fraud and as a false alarm (they add up to `closed_alerts`), `rate` the
+    share of false alarms. The outcome is given to a case, so every alert of a case counts with
+    the outcome of its case (ADR 0031). `cases.closed` counts the cases themselves.
     Raises `ValueError` for a period that is not offered.
 
     直近 `days` 日（`now` まで）のリスクの数字を、見てよい人に返す。
 
     出力: 上の辞書。alert、閉じたケース、決着した dispute は、その期間のもの。開いているケースと期限は、
-    `now` の時点のもの。dispute を読めない人には、`disputes` は None。用意していない期間には `ValueError`。
+    `now` の時点のもの。dispute を読めない人には、`disputes` は None。
+    `false_positives` は alert の件数（alert は取引1件につき1件）: `closed_alerts` は期間内に閉じた
+    ケースの alert、`fraud_alerts` と `false_alarms` は不正・誤検知として閉じたケースの alert（足すと
+    `closed_alerts`）、`rate` は誤検知の割合。結果はケース単位で付けるので、ケースの結果を、そのケースの
+    alert すべてに当てはめて数える（ADR 0031）。`cases.closed` は、ケースそのものの件数。
+    用意していない期間には `ValueError`。
     """
     actor = access.require(connection, user_id, READ_CASES, "risk-overview")
     if days not in PERIODS:
@@ -89,8 +100,9 @@ def risk_overview(
         f"WHERE a.raised_at {in_period} AND code <> %(skip)s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %(top)s",
         window | {"skip": NOT_A_REASON, "top": TOP_REASONS},
     ).fetchall()
-    closed_alerts, false_alarms = connection.execute(
-        "SELECT count(*), count(*) FILTER (WHERE outcome = 'false_alarm') FROM metrics.alerts "  # noqa: S608
+    closed_alerts, fraud_alerts, false_alarms = connection.execute(
+        "SELECT count(*), count(*) FILTER (WHERE outcome = 'fraud'), "  # noqa: S608
+        "count(*) FILTER (WHERE outcome = 'false_alarm') FROM metrics.alerts "
         f"WHERE case_status = 'closed' AND closed_at {in_period}",
         window,
     ).fetchone()
@@ -143,6 +155,7 @@ def risk_overview(
         },
         "false_positives": {
             "closed_alerts": closed_alerts,
+            "fraud_alerts": fraud_alerts,
             "false_alarms": false_alarms,
             "rate": share(false_alarms, closed_alerts),
         },

@@ -43,11 +43,30 @@ function dayLabel(iso) {
 }
 
 /**
+ * How many cases a number of alerts came from. Example: 978 -> "in 978 cases"; 1 -> "in 1 case".
+ *
+ * その alert が、いくつのケースのものか。
+ */
+export function inCases(cases) {
+  return `in ${count(cases)} ${cases === 1 ? "case" : "cases"}`;
+}
+
+/**
+ * A share with the number of alerts behind it. Example: (0.855, 3706) -> "85.5% (3,706 alerts)"; (null, 0) -> "–".
+ *
+ * 割合と、そのもとになった alert の件数。
+ */
+export function ofAlerts(share, alerts) {
+  return share === null ? "–" : `${rate(share)} (${count(alerts)} ${alerts === 1 ? "alert" : "alerts"})`;
+}
+
+/**
  * Horizontal bars, one for each row: a name, a bar as long as its share of the largest value, the value.
- * In: [{name, value, tone}]; `sentences` when the names are whole sentences, which then get more room and may wrap.
+ * In: [{name, value, tone, note}]; `note` is a smaller line under the name. `sentences` when the names
+ * are whole sentences, which then get more room and may wrap.
  * Example: bars([{name: "over 14 days", value: 2135}, {name: "under 1 day", value: 279}]).
  *
- * 横向きの棒。行ごとに1本: 名前、いちばん大きい値に対する長さの棒、値。
+ * 横向きの棒。行ごとに1本: 名前、いちばん大きい値に対する長さの棒、値。`note` は、名前の下の小さな1行。
  */
 function bars(rows, sentences = false) {
   const most = Math.max(1, ...rows.map((row) => row.value));
@@ -58,7 +77,7 @@ function bars(rows, sentences = false) {
       h(
         "div",
         { class: "hbar" },
-        h("span", { class: "hbar-name" }, row.name),
+        h("span", { class: "hbar-name" }, row.name, row.note ? h("span", { class: "hbar-note" }, row.note) : null),
         s(
           "svg",
           { viewBox: "0 0 100 8", class: "hbar-line", preserveAspectRatio: "none", "aria-hidden": "true" },
@@ -209,14 +228,15 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       { class: "columns" },
       section(
         "Were the alerts right?",
-        h("p", { class: "hint" }, "Counted from the outcome a case is closed with: fraud or false alarm. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."),
+        h("p", { class: "hint" }, "Counted in alerts, and an alert is raised for one transaction. The outcome, fraud or false alarm, is given to a case, so every alert of a case counts with the outcome of its case. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."),
         bars([
-          { name: "Closed as fraud", value: cases.closed.fraud, tone: "bad" },
-          { name: "Closed as false alarm", value: cases.closed.false_alarm },
+          { name: "Alerts closed as fraud", value: positives.fraud_alerts, tone: "bad", note: inCases(cases.closed.fraud) },
+          { name: "Alerts closed as false alarm", value: positives.false_alarms, note: inCases(cases.closed.false_alarm) },
         ]),
         facts([
-          ["Alerts in closed cases", count(positives.closed_alerts)],
-          ["Of those, in false alarms", `${count(positives.false_alarms)} (${rate(positives.rate)})`],
+          ["Judged alerts (transactions)", count(positives.closed_alerts)],
+          ["Precision", ofAlerts(positives.rate === null ? null : 1 - positives.rate, positives.fraud_alerts)],
+          ["False positive rate", ofAlerts(positives.rate, positives.false_alarms)],
           ["Median time to close", cases.median_hours_to_close === null ? "–" : `${cases.median_hours_to_close} h after the last alert`],
         ]),
       ),
