@@ -444,6 +444,10 @@ def build_gateway(settings: Settings, fake: bool = False, keep_transcript: bool 
         return LlmGateway(FakeLlm(), FAKE_MODEL, keep_transcript)
     if settings.openai_api_key is None:
         return LlmGateway(None, settings.llm_model, keep_transcript)
-    client = OpenAIClient(settings.openai_api_key.get_secret_value(), settings.llm_timeout_seconds)
+    client = OpenAIClient(
+        settings.openai_api_key.get_secret_value(),
+        settings.llm_timeout_seconds,
+        settings.llm_max_output_tokens,
+    )
     breaker = Breaker(settings.llm_breaker_failures, settings.llm_breaker_pause_seconds)
     return LlmGateway(client, settings.llm_model, keep_transcript, breaker, settings.llm_daily_call_limit)

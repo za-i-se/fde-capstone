@@ -116,6 +116,13 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     llm_model: str = "gpt-6-luna"
     llm_timeout_seconds: float = 30.0
+    # The most tokens one answer may use (what the model reasons counts too). A copilot answer uses
+    # about 400 and a letter about 1,000 (measured), so 4,000 never cuts an honest answer and an
+    # answer that runs away costs at most this much. A cut-off answer is a failed call.
+    # 1つの答えが使えるトークンの上限（モデルの推論の分も数える）。コパイロットの答えは約 400、手紙は
+    # 約 1,000（計測）。だから 4,000 は、ふつうの答えを切らない。暴走した答えの費用も、ここまで。
+    # 途中で切れた答えは、失敗した呼び出しとして扱う。
+    llm_max_output_tokens: int = 4000
     # When the provider keeps failing: after this many failed calls in a row the gateway stops
     # calling it for the pause and answers in degraded mode at once (see `llm.gateway.Breaker`).
     # プロバイダーの失敗が続くとき: この回数だけ続けて失敗したら、窓口は、待ち時間のあいだ呼び出しをやめ、

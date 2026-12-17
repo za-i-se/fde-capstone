@@ -88,23 +88,46 @@ class LlmClient(Protocol):
         ...
 
 
+class CutOff(RuntimeError):
+    """The model's answer ended at the output limit, so it is not a whole answer.
+
+    モデルの答えが、出力の上限で終わった。だから、完全な答えではない。
+    """
+
+
+def whole(response) -> None:
+    """Raise `CutOff` when the provider says the answer is incomplete. In: a Responses API response.
+
+    プロバイダーが「答えは不完全」と言っているとき、`CutOff` を出す。入力: Responses API の応答。
+    """
+    if getattr(response, "status", None) == "incomplete":
+        why = getattr(getattr(response, "incomplete_details", None), "reason", None) or "unknown"
+        raise CutOff(f"the answer is incomplete ({why})")
+
+
 class OpenAIClient:
     """The OpenAI Responses API with structured output: the answer must fit the given shape.
 
     `store=False` asks OpenAI not to keep the exchange. The library retries twice on its own
     after a network error or a rate limit, and gives up after `timeout` seconds per attempt.
 
+    Every call carries a limit on the tokens of its answer (`max_output_tokens`). An answer the
+    limit cut off is not used: `CutOff` is raised, and the gateway treats it like any failure.
+
     OpenAI の Responses API。構造化出力を使うので、答えは、指定した形に必ず合う。
 
     `store=False` で、やり取りを保存しないよう OpenAI に頼む。通信エラーやレート制限のあとは、
     ライブラリが自分で2回やり直し、1回の試行は `timeout` 秒であきらめる。
+    どの呼び出しにも、答えのトークン数の上限（`max_output_tokens`）を付ける。上限で途中で切れた答えは、
+    使わない: `CutOff` を出し、窓口は、ほかの失敗と同じように扱う。
     """
 
-    def __init__(self, api_key: str, timeout: float = 30.0) -> None:
+    def __init__(self, api_key: str, timeout: float = 30.0, max_output_tokens: int = 4000) -> None:
         """Create the client. Nothing is sent yet. / クライアントを作る。まだ何も送らない。"""
         from openai import OpenAI
 
         self._client = OpenAI(api_key=api_key, timeout=timeout, max_retries=2)
+        self._max_output_tokens = max_output_tokens
 
     def generate(self, model: str, instructions: str, content: str, shape: type[BaseModel]) -> Generated:
         """Send the instructions and the content, and read the answer as an object of `shape`.
@@ -112,8 +135,10 @@ class OpenAIClient:
         指示と内容を送り、答えを `shape` の形のオブジェクトとして読む。
         """
         response = self._client.responses.parse(
-            model=model, instructions=instructions, input=content, text_format=shape, store=False
-        )
+            model=model, instructions=instructions, input=content, text_format=shape, store=False,
+            max_output_tokens=self._max_output_tokens,
+        )  # fmt: skip
+        whole(response)
         usage = response.usage
         return Generated(
             parsed=response.output_parsed,
@@ -154,8 +179,10 @@ class OpenAIClient:
             else:
                 sent.append({"role": item["role"], "content": item["content"]})
         response = self._client.responses.parse(
-            model=model, instructions=instructions, input=sent, tools=tools, text_format=shape, store=False
-        )
+            model=model, instructions=instructions, input=sent, tools=tools, text_format=shape, store=False,
+            max_output_tokens=self._max_output_tokens,
+        )  # fmt: skip
+        whole(response)
         calls = tuple(
             ToolCall(item.call_id, item.name, json.loads(item.arguments or "{}"))
             for item in response.output
