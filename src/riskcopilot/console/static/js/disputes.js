@@ -197,6 +197,16 @@ function summary(found) {
 }
 
 /**
+ * Whether a row of a merchant's own list is one the operator asked evidence for and that is
+ * still open. Example: {status: "open", asked_at: "2026-12-02T00:00:00Z"} -> true.
+ *
+ * 加盟店自身の一覧の行が、運営側から証拠を依頼されていて、まだ open かどうか。
+ */
+export function askedOfMerchant(row) {
+  return row.status === "open" && Boolean(row.asked_at);
+}
+
+/**
  * The disputes of a merchant user: their own merchant's, as the server returns them.
  *
  * 加盟店ユーザーの異議: 自分の加盟店のもの。サーバーが返したとおりに出す。
@@ -206,10 +216,11 @@ async function ownList(main) {
   fill(
     main,
     h("h2", null, "Disputes"),
-    h("p", { class: "hint" }, `${disputes.length} disputes of your merchant, nearest deadline first.`),
+    h("p", { class: "hint" }, `${disputes.length} disputes of your merchant: open ones first, nearest deadline first.`),
     table(
       [
         { title: "Dispute", cell: (row) => h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id) },
+        { title: "Asked of you", cell: (row) => (askedOfMerchant(row) ? h("span", { class: "badge warn" }, "Evidence requested") : "—") },
         { title: "Reason", cell: (row) => `${row.reason_code} ${row.reason_text}` },
         { title: "Amount", class: "number", cell: (row) => money(row.amount, row.currency) },
         { title: "Due", cell: (row) => when(row.due_at) },

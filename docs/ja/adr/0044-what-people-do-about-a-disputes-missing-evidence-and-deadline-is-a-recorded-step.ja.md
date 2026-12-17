@@ -28,6 +28,7 @@
 - **ステップは 3 種類**で、`dispute_steps` に入ります: `evidence_requested`、`decided`、`overdue_recorded`。ステップは、変更も削除もできません。Dispute の status には、触りません。
 - **データベースの関数 `record_dispute_step` が、1 つで、判定して書きます。** Dispute の行をロックし、その時点の本人の役割を読み、ルールを確かめ、ステップを入れ、監査の行を、同じトランザクションで書きます。アプリ用の役割は、ステップを読むことと、関数を呼ぶことはできます。直接の挿入は、できません。
 - **証拠の依頼**: アナリストが、期限の前に、24 時間に 1 回まで。どの文書が足りないかは、サーバーが、理由コードから求めます。ページからは送りません。加盟店のユーザーには、自分の dispute の「まだ不足」の上に、依頼が出ます: いつ、どの文書か、メモ。誰が依頼したかは、出ません。
+- **加盟店ユーザーの一覧は、手を打てるものから始まります**: 証拠を依頼された open の dispute（「Evidence requested」の印が付く）、ほかの open の dispute、終わった dispute の順です。
 - **判断**: チームリーダー（承認者。レベル 1 か 2）が、期限の前の 48 時間の中でだけ、`accept` か `contest` を、理由を付けて決めます。いちばん新しい判断が有効で、すべての判断が残ります。`accept` のあとは、反論文を下書きせず、モデルにも尋ねません。`contest` と決め直すと、また下書きできます。
 - **過ぎた期限**: チームリーダーが、期限のあとにだけ、1 回、記録します。理由は、5 つのコードのどれかです。**損失は、dispute 自身の金額で、データベースが写します。** 金額を打ち込む人は、いません。
 - **open ではない dispute と、反論をすでに提出した dispute には、何も記録しません。**
@@ -43,6 +44,10 @@
 - API 経由で、期限を時計の前後に動かして: [test_api.py](../../../tests/api/test_api.py) の `test_dispute_follow_up_goes_through_the_api_by_role_and_by_the_deadline`。
 - 画面の文と印の、英語と日本語: [disputes.test.mjs](../../../tests/console/disputes.test.mjs)。
 
+## Staging で見つけて、直したこと（2026-12-17）
+
+Staging での最初の依頼は、記録されました。しかし、加盟店ユーザーは、その dispute を見つけられませんでした。一覧が「期限の古い順に 50 件」だったからです。この加盟店には dispute が 293 件あり、そのうち 117 件が open で、依頼された dispute は 91 番目でした。いまは、open の dispute が先に来て、依頼されたものが、さらにその前に来ます。テストでは、いちばん古い期限の、終わった dispute をその加盟店に 1 件貸して、1 件だけの一覧を求めます: [test_dispute_steps.py](../../../tests/access/test_dispute_steps.py)。
+
 ## トレードオフ
 
 - **依頼が加盟店に届くのは、コンソールの中だけです。** メールやメッセージは、送りません。通知は、プロトタイプのほかの部分と同じく、スタブです。
@@ -55,8 +60,9 @@
 
 - [src/riskcopilot/db/migrations/0029_dispute_steps.sql](../../../src/riskcopilot/db/migrations/0029_dispute_steps.sql): `dispute_steps`、`record_dispute_step`、`dispute_escalation_hours`
 - [src/riskcopilot/access/dispute_steps.py](../../../src/riskcopilot/access/dispute_steps.py): `request_evidence`、`decide`、`record_overdue`、`steps_of`、`requests_for_merchant`
+- [src/riskcopilot/access/scoped.py](../../../src/riskcopilot/access/scoped.py): `list_disputes`（順番、`asked_at`）
 - [src/riskcopilot/access/roles.py](../../../src/riskcopilot/access/roles.py): `REQUEST_EVIDENCE`、`DECIDE_DISPUTES`
 - [src/riskcopilot/access/views.py](../../../src/riskcopilot/access/views.py): `get_dispute`（`deadline`、`steps`、`evidence_requests`）、`_followed_up`
 - [src/riskcopilot/api/routes.py](../../../src/riskcopilot/api/routes.py): `ask_for_evidence`、`decide_dispute`、`record_missed_deadline`
 - [src/riskcopilot/disputes/drafting.py](../../../src/riskcopilot/disputes/drafting.py): `draft_representment`（`accept` のあとは not contested）
-- [src/riskcopilot/console/static/js/disputes.js](../../../src/riskcopilot/console/static/js/disputes.js): `followUpForms`、`stepsBlock`、`requestNotice`、`followUpMarks`
+- [src/riskcopilot/console/static/js/disputes.js](../../../src/riskcopilot/console/static/js/disputes.js): `followUpForms`、`stepsBlock`、`requestNotice`、`followUpMarks`、`askedOfMerchant`

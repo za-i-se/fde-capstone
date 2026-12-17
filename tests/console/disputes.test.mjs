@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { followUpMarks, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
+import { askedOfMerchant, followUpMarks, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
 import { setLanguage, t } from "../../src/riskcopilot/console/static/js/i18n.js";
 
 const AT = "2026-12-01T09:00:00+00:00";
@@ -42,6 +42,19 @@ test("the sentences and the marks have their Japanese, and IDs, times and amount
     assert.equal(t("The team lead decided to accept the chargeback (u-approver1-1, 2026-12-01 09:00 UTC)"), "チームリーダーが、Chargeback を受け入れると決めました（u-approver1-1、2026-12-01 09:00 UTC）");
     assert.equal(t(stepText(missed)), "過ぎた期限を記録: 加盟店から返答がなかった。損失: 10,600.50 INR（u-approver1-1、2026-12-01 09:00 UTC）");
     assert.equal(t("You were asked for: Order confirmation, Delivery proof (2026-12-01 09:00 UTC)").startsWith("依頼されています: "), true);
+  } finally {
+    setLanguage("en");
+  }
+});
+
+test("a merchant's own row is marked only while the dispute is open and evidence was asked for / 加盟店自身の行に印が付くのは、dispute が open で、証拠を依頼されているあいだだけ", () => {
+  assert.equal(askedOfMerchant({ status: "open", asked_at: AT }), true);
+  assert.equal(askedOfMerchant({ status: "open", asked_at: null }), false);
+  assert.equal(askedOfMerchant({ status: "lost", asked_at: AT }), false);
+  setLanguage("ja");
+  try {
+    assert.equal(t("Evidence requested"), "Evidence の依頼あり");
+    assert.equal(t("12 disputes of your merchant: open ones first, nearest deadline first."), "あなたの加盟店の Dispute 12 件。Open のものが先で、期限の近い順です。");
   } finally {
     setLanguage("en");
   }

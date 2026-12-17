@@ -352,6 +352,8 @@ const JA = new Map(
     Accepted: "受け入れ",
     Contest: "反論する",
     "Merchant asked": "加盟店に依頼済み",
+    "Asked of you": "依頼",
+    "Evidence requested": "Evidence の依頼あり",
     "Recorded steps. The dispute's status follows the network's file and is not changed by them.":
       "記録されたステップです。Dispute の状態は、ネットワークのファイルに従います。ステップでは変わりません。",
     "Ask the merchant for the missing evidence": "足りない Evidence を加盟店に依頼する",
@@ -627,7 +629,7 @@ const JA_PATTERNS = [
   [/^in ([\d.]+) h$/, "あと $1 時間"],
   [/^([\d,]+) cases match\. Select a column title to sort\.$/, "$1 件の Case が該当。列の名前を押すと並べ替えます。"],
   [/^([\d,]+) disputes match\. Select a column title to sort\.$/, "$1 件の Dispute が該当。列の名前を押すと並べ替えます。"],
-  [/^(\d+) disputes of your merchant, nearest deadline first\.$/, "あなたの加盟店の Dispute $1 件。期限の近い順です。"],
+  [/^(\d+) disputes of your merchant: open ones first, nearest deadline first\.$/, "あなたの加盟店の Dispute $1 件。Open のものが先で、期限の近い順です。"],
   [/^([\d,]+)–([\d,]+) of ([\d,]+)$/, "$3 件中 $1–$2"],
   [/^Sorted (\w+)\. Select to turn round\.$/, "並べ替え済み。押すと逆順にします。"],
   [/^Investigation notes \((\d+)\)$/, "調査メモ（$1）"],

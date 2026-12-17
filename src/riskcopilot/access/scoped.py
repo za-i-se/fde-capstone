@@ -178,13 +178,27 @@ def list_disputes(
     merchant_id: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
-    """Disputes this person may see, nearest deadline first. A merchant user gets their own merchant's.
+    """Disputes this person may see. A merchant user gets their own merchant's.
 
-    その人が見てよい異議の一覧。期限の近い順。加盟店ユーザーには、自分の加盟店のものを返す。
+    The order is what a person can still act on first: open disputes for which evidence was asked
+    (ADR 0044), then the other open ones, then the finished ones; inside each, nearest deadline
+    first. With the limit, a merchant with hundreds of finished disputes still sees the open ones.
+    Each row also says when evidence was last asked for (`asked_at`, or None).
+
+    その人が見てよい異議の一覧。加盟店ユーザーには、自分の加盟店のものを返す。
+    順番は、まだ手を打てるものが先: 証拠を依頼された open の異議（ADR 0044）、ほかの open の異議、
+    終わった異議。それぞれの中では、期限の近い順。件数の上限があっても、終わった異議が何百件もある
+    加盟店に、open の異議が見える。各行は、最後に証拠を依頼された時刻（`asked_at`。なければ None）も持つ。
     """
+    asked = (
+        "(SELECT max(s.at) FROM dispute_steps s "
+        "WHERE s.dispute_id = d.dispute_id AND s.kind = 'evidence_requested') AS asked_at"
+    )
     query = (
-        f"{_DISPUTE} WHERE (%(merchant_id)s::text IS NULL OR merchant_id = %(merchant_id)s) "  # noqa: S608
-        "ORDER BY due_at, dispute_id LIMIT %(limit)s"
+        f"SELECT * FROM (SELECT d.*, {asked} FROM ({_DISPUTE}) d "  # noqa: S608
+        "WHERE (%(merchant_id)s::text IS NULL OR d.merchant_id = %(merchant_id)s)) listed "
+        "ORDER BY (status = 'open' AND asked_at IS NOT NULL) DESC, (status = 'open') DESC, "
+        "due_at, dispute_id LIMIT %(limit)s"
     )
     return _many(connection, access, user_id, READ_DISPUTES, query, merchant_id, limit)
 

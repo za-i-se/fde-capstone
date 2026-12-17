@@ -18,7 +18,7 @@ from datetime import timedelta
 import psycopg
 import pytest
 
-from riskcopilot.access import dispute_steps, views
+from riskcopilot.access import dispute_steps, scoped, views
 from riskcopilot.access.control import AccessDenied
 from riskcopilot.access.dispute_steps import StepRejected
 from riskcopilot.disputes.deadlines import ESCALATION_HOURS
@@ -107,6 +107,55 @@ def test_an_analyst_asks_the_merchant_for_what_is_missing_and_the_merchant_sees_
     recorded = audit_of(ANALYST_1, "dispute_step")[-1]
     assert recorded[1] == "done" and recorded[2] == f"dispute:{dispute_id}"
     assert recorded[3]["kind"] == "evidence_requested" and recorded[3]["kinds"] == missing
+
+
+def test_a_merchants_list_shows_what_was_asked_of_them_first_and_open_before_finished(case):
+    """The dispute evidence was asked for leads the merchant user's list, even with a limit of one.
+
+    Found on staging: a merchant with hundreds of finished disputes got the 50 with the oldest
+    deadlines, all finished, and never saw the open one they were asked about. Here a dispute
+    of another merchant is lent to this one, finished and with the oldest deadline; it must come last.
+
+    証拠を依頼された dispute が、加盟店ユーザーの一覧の先頭に来る。上限が 1 件でも。
+    Staging で見つけた問題: 終わった dispute が何百件もある加盟店には、期限の古い 50 件（すべて終了）だけが
+    返り、依頼された open の dispute が見えなかった。ここでは、別の加盟店の dispute を 1 件借りて、終了にし、
+    いちばん古い期限にする。それが、最後に来なければならない。
+    """
+    db, dispute_id, due_at, _, _ = case
+    now = due_at - timedelta(days=5)
+    finished, was_due, was_status, was_merchant = db.owner.execute(
+        "SELECT dispute_id, due_at, status, merchant_id FROM disputes "
+        "WHERE merchant_id NOT IN (%s, %s) ORDER BY dispute_id LIMIT 1",
+        (db.merchant_a, db.merchant_b),
+    ).fetchone()
+    db.owner.execute(
+        "UPDATE disputes SET status = 'lost', due_at = %s, merchant_id = %s WHERE dispute_id = %s",
+        (due_at - timedelta(days=90), db.merchant_a, finished),
+    )
+    db.owner.commit()
+
+    try:
+        before = scoped.list_disputes(db.app, db.access, MERCHANT_A_USER, limit=500)
+        dispute_steps.request_evidence(db.app, db.access, ANALYST_1, dispute_id, "", now)
+        db.app.commit()
+        after = scoped.list_disputes(db.app, db.access, MERCHANT_A_USER, limit=500)
+        only_one = scoped.list_disputes(db.app, db.access, MERCHANT_A_USER, limit=1)
+        db.app.rollback()
+    finally:
+        db.owner.rollback()
+        db.owner.execute(
+            "UPDATE disputes SET status = %s, due_at = %s, merchant_id = %s WHERE dispute_id = %s",
+            (was_status, was_due, was_merchant, finished),
+        )
+        db.owner.commit()
+
+    still_open = [row["status"] == "open" for row in after]
+    assert {row["asked_at"] for row in before} == {None}
+    assert (after[0]["dispute_id"], after[0]["asked_at"]) == (dispute_id, now)
+    assert [row["dispute_id"] for row in only_one] == [dispute_id]
+    assert still_open == sorted(still_open, reverse=True) and after[-1]["dispute_id"] == finished
+    assert {row["dispute_id"] for row in after} == {row["dispute_id"] for row in before}
+    assert {row["merchant_id"] for row in after} == {db.merchant_a}
 
 
 def test_a_request_for_evidence_is_refused_for_the_wrong_person_time_or_text(case, audit_of):
