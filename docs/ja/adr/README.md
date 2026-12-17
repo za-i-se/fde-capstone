@@ -4,7 +4,7 @@
 
 正本は英語版です。日本語版は、提出物には入れません。
 
-残りの 25 本は、まだ英語版だけです。
+残りの 19 本は、まだ英語版だけです。
 
 ## まず読む 8 本
 
@@ -33,5 +33,11 @@
 | [0010](0010-stream-first-transactions-idempotent-worker.ja.md) | 取引は、先にストリームを通す。worker が、冪等に保存する |
 | [0011](0011-reading-documents-pdf-tables-and-strict-ocr.ja.md) | 文書は、表を意識して読む。OCR の文章は、厳しく保護する。名前は、案件から取る |
 | [0013](0013-cases-and-rings-through-conspicuous-links.ja.md) | 顧客 1 人につき、open のケースは 1 つ。不正グループ（ring）は、目立つつながりから見つける。family token が、よく似た値のつながりを残す |
+| [0016](0016-access-checked-in-one-place-append-only-audit-log-gated-unmask.ja.md) | アクセスは 1 か所で検査し、役割は呼び出しのたびに読む。監査ログは、追記だけで、ハッシュの鎖つき。マスクの解除は、データベースの関門を通す |
+| [0017](0017-privileged-actions-as-state-transitions-enforced-in-the-database.ja.md) | 特権のある操作は、状態の移り変わりで、そのルールはデータベースが強制する。実行は、冪等なシミュレーターを通す。取り消しは、それ自体が 1 つの操作 |
+| [0018](0018-server-side-sessions-one-json-api-refund-analysis-by-code.ja.md) | セッションはサーバー側で持つ。JSON の API を 1 つ、「本人として」動く関数の前に置く。返金の急増の原因は、推測せずに、数える |
+| [0019](0019-copilot-tools-inside-the-gateway-statements-checked-drafts-only.ja.md) | コパイロットは、LLM の gateway の中で、読み取り専用の tool を呼ぶ。その発言は、tool の結果と照らし合わせて確かめる。作れるのは下書きまでで、それ以上はできない |
+| [0020](0020-console-as-a-static-page-built-from-text-only.ja.md) | コンソールは、ビルドの手順のない 1 つの静的なページで、文字だけから組み立てる。平文の値は、自分で画面から消える |
+| [0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.ja.md) | 役割は、課題文が名指しする人に合わせる: アナリストの役割は 1 つ。Compliance は、管理者と分けておく |
 | [0036](0036-staging-on-azure-container-apps-deployed-by-the-pipeline.ja.md) | Staging は Azure Container Apps の上で動く。そこにリリースを置くのは、pipeline だけ |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
