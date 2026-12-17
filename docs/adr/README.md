@@ -11,7 +11,7 @@ The decisions that shape the architecture and the choice of technology. The othe
 | ADR | The decision, and why |
 |---|---|
 | [0002](0002-modular-monolith-two-processes.md) | One codebase, two processes: scoring never waits for, or even loads, a language model |
-| [0003](0003-postgresql-system-of-record.md) | PostgreSQL is the system of record, locally and as a managed service; schema changes are migration files |
+| [0003](0003-postgresql-system-of-record.md) | PostgreSQL is the system of record: a container locally and on staging, a managed service in the production design; schema changes are migration files |
 | [0004](0004-redpanda-event-stream.md) | Redpanda (the Kafka protocol) carries transactions; delivery is at least once and the worker stores each event once |
 | [0007](0007-keyed-hash-tokens-and-vault.md) | Sensitive values are protected once, at the door: keyed-hash tokens, a vault for what may be unmasked, no card number stored |
 | [0012](0012-logistic-regression-with-rules-and-alert-threshold.md) | Rules plus a logistic regression, with the threshold set from an agreed alert budget: explainable reason codes |
@@ -25,7 +25,7 @@ The decisions that shape the architecture and the choice of technology. The othe
 |---|---|---|
 | [0001](0001-python-fastapi.md) | Python 3.12, FastAPI and Pydantic for the whole prototype | Accepted |
 | [0002](0002-modular-monolith-two-processes.md) | One codebase, two processes: scoring worker and API | Accepted |
-| [0003](0003-postgresql-system-of-record.md) | PostgreSQL as the system of record; managed service on Azure | Accepted |
+| [0003](0003-postgresql-system-of-record.md) | PostgreSQL as the system of record; a container locally and on staging, a managed service in production | Accepted |
 | [0004](0004-redpanda-event-stream.md) | Redpanda (Kafka API) as the event stream | Accepted |
 | [0005](0005-single-llm-gateway-module.md) | Every LLM and embedding call goes through one gateway module | Superseded by 0015 (embeddings: 0014) |
 | [0006](0006-docker-compose-local-stack.md) | Docker Compose is the local stack and the unit of failure testing | Accepted |
