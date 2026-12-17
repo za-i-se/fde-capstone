@@ -31,7 +31,7 @@ test("the panel's words are Japanese and keep the numbers / パネルの言葉�
     assert.equal(t(ofAlerts(0.1449, 628)), "14.5%（628 件）");
     assert.equal(t("Alerts closed as fraud"), "不正として完了した Alert");
     assert.equal(t("Judged alerts (transactions)"), "判定済みの Alert（取引）");
-    assert.match(t("Counted in alerts, and an alert is raised for one transaction. The outcome, fraud or false alarm, is given to a case, so every alert of a case counts with the outcome of its case. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."), /取引1件につき1件/);
+    assert.match(t("Counted from the outcome a case is closed with: fraud or false alarm. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."), /^Case を完了するときの結果/);
   } finally {
     setLanguage("en");
   }

@@ -158,8 +158,8 @@ const JA = new Map(
     "Why alerts were raised": "Alert が出た理由",
     "The reasons named on the alerts of the period; an alert can name several.": "期間内の Alert に付いた理由。1つの Alert に複数付くことがあります。",
     "Were the alerts right?": "Alert は正しかったか",
-    "Counted in alerts, and an alert is raised for one transaction. The outcome, fraud or false alarm, is given to a case, so every alert of a case counts with the outcome of its case. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms.":
-      "Alert の件数で数えます。Alert は取引1件につき1件です。結果（不正か誤検知か）は Case 単位で付けるため、Case の結果を、その Case の Alert すべてに当てはめて数えています。Precision は、判定済みの Alert のうち不正だった割合。False positive rate は残りで、誤検知だった割合です。",
+    "Counted from the outcome a case is closed with: fraud or false alarm. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms.":
+      "Case を完了するときの結果（不正か誤検知か）から数えます。Precision は、判定済みの Alert のうち不正だった割合。False positive rate は残りで、誤検知だった割合です。",
     "Only one release has scored.": "これまでに scoring した release は1つだけです。",
     and: "と",
     none: "なし",

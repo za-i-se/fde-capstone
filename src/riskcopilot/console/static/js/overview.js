@@ -228,7 +228,7 @@ export async function render(main, me, rest, params = new URLSearchParams()) {
       { class: "columns" },
       section(
         "Were the alerts right?",
-        h("p", { class: "hint" }, "Counted in alerts, and an alert is raised for one transaction. The outcome, fraud or false alarm, is given to a case, so every alert of a case counts with the outcome of its case. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."),
+        h("p", { class: "hint" }, "Counted from the outcome a case is closed with: fraud or false alarm. Alert precision is the share of judged alerts that were fraud; the false positive rate is the rest, the share that were false alarms."),
         bars([
           { name: "Alerts closed as fraud", value: positives.fraud_alerts, tone: "bad", note: inCases(cases.closed.fraud) },
           { name: "Alerts closed as false alarm", value: positives.false_alarms, note: inCases(cases.closed.false_alarm) },
