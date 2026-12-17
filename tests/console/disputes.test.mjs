@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { askedOfMerchant, followUpMarks, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
+import { askedOfMerchant, followUpMarks, fraudSideMark, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
 import { setLanguage, t } from "../../src/riskcopilot/console/static/js/i18n.js";
 
 const AT = "2026-12-01T09:00:00+00:00";
@@ -55,6 +55,23 @@ test("a merchant's own row is marked only while the dispute is open and evidence
   try {
     assert.equal(t("Evidence requested"), "Evidence の依頼あり");
     assert.equal(t("12 disputes of your merchant: open ones first, nearest deadline first."), "あなたの加盟店の Dispute 12 件。Open のものが先で、期限の近い順です。");
+  } finally {
+    setLanguage("en");
+  }
+});
+
+test("a row the fraud side sent a finding about is marked, red only when it says not to contest / 不正の側から記録が届いている行に印を付ける。赤は「反論しない」のときだけ", () => {
+  assert.equal(fraudSideMark({ fraud_side: null }), null);
+  assert.equal(fraudSideMark({}), null);
+  assert.equal(fraudSideMark({ fraud_side: "something_else" }), null);
+  assert.deepEqual(fraudSideMark({ fraud_side: "do_not_contest" }), ["badge bad", "From the fraud side", "Do not contest: accept the chargeback."]);
+  assert.deepEqual(fraudSideMark({ fraud_side: "note" }), ["badge", "From the fraud side", "Consider it before you respond."]);
+  setLanguage("ja");
+  try {
+    assert.equal(t("From the fraud side"), "不正の担当から");
+    assert.equal(t("Do not contest: accept the chargeback."), "反論しないでください: chargeback を受け入れます。");
+    assert.equal(t("Consider it before you respond."), "回答の前に考慮してください。");
+    assert.equal(t("From the fraud side (3)"), "不正の担当から（3）");
   } finally {
     setLanguage("en");
   }

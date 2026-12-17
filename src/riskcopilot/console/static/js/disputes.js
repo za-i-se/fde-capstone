@@ -53,11 +53,41 @@ export function followUpMarks(row) {
 }
 
 /**
- * The marks of `followUpMarks` as elements, or a dash. / `followUpMarks` の印を要素にする。なければ「—」。
+ * What a dispute's finding from the fraud side advises, in words (ADR 0039).
+ *
+ * 不正の側から届いた記録が、その dispute に勧めていること（ADR 0039）。
+ */
+const FRAUD_SIDE_ADVICE = {
+  do_not_contest: "Do not contest: accept the chargeback.",
+  note: "Consider it before you respond.",
+};
+
+/**
+ * The mark of a row the fraud side sent a finding about: [look, label, what it advises], or null.
+ * "Do not contest" is red, "consider it" is plain, as on the dispute's own page.
+ * Example: {fraud_side: "do_not_contest"} -> ["badge bad", "From the fraud side", "Do not contest: …"].
+ *
+ * 不正の側から記録が届いている行に付ける印: [見た目, ラベル, 勧めていること]。なければ null。
+ * 「反論しない」は赤、「考慮する」は地味な色。dispute のページと同じ区別。
+ */
+export function fraudSideMark(row) {
+  const advice = FRAUD_SIDE_ADVICE[row.fraud_side];
+  if (!advice) return null;
+  return [row.fraud_side === "do_not_contest" ? "badge bad" : "badge", "From the fraud side", advice];
+}
+
+/**
+ * The marks of a row as elements, or a dash: first the one from the fraud side (its advice as the
+ * tooltip), then those of `followUpMarks`.
+ *
+ * 行の印を要素にする。なければ「—」。先に、不正の側からの印（助言はツールチップに出す）、次に
+ * `followUpMarks` の印。
  */
 function followUp(row) {
-  const marks = followUpMarks(row);
-  return marks.length ? h("span", null, marks.map(([look, text]) => h("span", { class: look }, text))) : "—";
+  const told = fraudSideMark(row);
+  const marks = followUpMarks(row).map(([look, text]) => h("span", { class: look }, text));
+  if (told) marks.unshift(h("span", { class: told[0], title: told[2] }, told[1]));
+  return marks.length ? h("span", null, marks) : "—";
 }
 
 /**
@@ -191,6 +221,7 @@ function summary(found) {
       ["Transaction", h("code", null, found.txn_id)],
       ["Evidence needed", found.required_evidence.map(words).join(", ")],
       ["Still missing", found.evidence_complete ? "nothing" : found.missing_evidence.map(words).join(", ")],
+      ["From the fraud side", (fraudSideMark(found) || [])[2]],
     ]),
     h("div", { class: "row" }, steps),
   );
@@ -240,8 +271,8 @@ async function ownList(main) {
 async function list(main, me, params) {
   if (!me.permissions.includes("read_disputes")) return ownList(main);
   const [disputes, numbers] = await Promise.all([
-    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "sort", "order"])}`),
-    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "complete", "written"], 0)}`),
+    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "fraud_side", "sort", "order"])}`),
+    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "fraud_side"], 0)}`),
   ]);
   const current = { sort: params.get("sort") || "urgency", order: params.get("order") || "asc" };
   const page = pageOf(params);
@@ -285,7 +316,7 @@ async function list(main, me, params) {
     }),
   );
   rows = [...listing.querySelectorAll("tbody tr")];
-  const all = !bucket && !params.get("incomplete") && !params.get("complete") && !params.get("written");
+  const all = !bucket && !params.get("incomplete") && !params.get("complete") && !params.get("written") && !params.get("fraud_side");
   fill(
     main,
     h("h2", null, "Disputes"),
@@ -307,6 +338,9 @@ async function list(main, me, params) {
         { label: "Evidence missing", href: address("disputes", params, { incomplete: params.get("incomplete") ? null : 1, complete: null }), on: Boolean(params.get("incomplete")) },
         { label: "Evidence complete", href: address("disputes", params, { complete: params.get("complete") ? null : 1, incomplete: null }), on: Boolean(params.get("complete")) },
         { label: "Customer wrote", href: address("disputes", params, { written: params.get("written") ? null : 1 }), on: Boolean(params.get("written")) },
+        // This chip carries its count: an eighth tile would not fit on one row.
+        // このチップには件数を付ける: 8 つめのタイルは、1 行に収まらない。
+        { label: `From the fraud side (${count(numbers.fraud_side)})`, href: address("disputes", params, { fraud_side: params.get("fraud_side") ? null : 1 }), on: Boolean(params.get("fraud_side")) },
       ]),
       h("span", { class: "hint" }, `${count(numbers.matching)} disputes match. Select a column title to sort.`),
     ),

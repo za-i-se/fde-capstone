@@ -488,6 +488,70 @@ def test_open_disputes_a_customer_wrote_about_can_be_listed_alone(site):
     assert one["messages"] and one["evidence"]["complaints"]
 
 
+def test_open_disputes_with_a_finding_from_the_fraud_side_are_marked_and_can_be_listed_alone(site):
+    """Each row of the work list says what the fraud side's finding advises; the filter keeps those rows.
+
+    Two findings on one dispute count as "do_not_contest" when either says so. The count of the
+    summary equals the filtered list. A merchant user's own list says nothing from the fraud
+    side, with or without the filter, and an administrator is refused as before.
+
+    作業の一覧の各行に、不正の側からの記録が勧めていることが付く。絞り込むと、その行だけが残る。
+
+    1 つの dispute に記録が 2 つあるときは、どちらかが "do_not_contest" なら "do_not_contest"。
+    件数は、絞り込んだ一覧と同じ。加盟店ユーザー自身の一覧には、絞り込みを付けても付けなくても、
+    不正の側からのものは出ない。管理者は、これまでどおり断られる。
+    """
+    owner = site.world.owner
+    stop, told, quiet = (
+        row[0]
+        for row in owner.execute(
+            "SELECT dispute_id FROM disputes WHERE status = 'open' AND dispute_id <> %s "
+            "ORDER BY dispute_id LIMIT 3",
+            (site.world.dispute_a,),
+        )
+    )
+    first, second = (row[0] for row in owner.execute("SELECT case_id FROM cases ORDER BY case_id LIMIT 2"))
+    before = owner.execute(
+        "SELECT status FROM disputes WHERE dispute_id = %s", (site.world.dispute_a,)
+    ).fetchone()[0]
+    owner.execute("UPDATE disputes SET status = 'open' WHERE dispute_id = %s", (site.world.dispute_a,))
+    findings = [
+        (stop, first, "note"), (stop, second, "do_not_contest"), (told, first, "note"),
+        (site.world.dispute_a, first, "do_not_contest"),
+    ]  # fmt: skip
+    for dispute_id, case_id, advice in findings:
+        owner.execute(
+            "INSERT INTO dispute_findings (dispute_id, case_id, kind, stated_by, stated_at, advice, task_id) "
+            "VALUES (%s, %s, 'fraud_confirmed', %s, now(), %s, gen_random_uuid())",
+            (dispute_id, case_id, ANALYST_1, advice),
+        )
+    owner.commit()
+    try:
+        analyst = site.login(ANALYST_1)
+        everything = {row["dispute_id"]: row for row in analyst.get("/api/disputes?limit=2000").json()}
+        listed = analyst.get("/api/disputes?fraud_side=true&limit=2000").json()
+        numbers = analyst.get("/api/disputes/summary?fraud_side=true").json()
+        merchant = site.login(MERCHANT_A_USER)
+        own = merchant.get("/api/disputes?limit=200").json()
+        own_filtered = merchant.get("/api/disputes?fraud_side=true&limit=200").json()
+        refused = site.login(ADMIN).get("/api/disputes?fraud_side=true")
+    finally:
+        owner.rollback()
+        owner.execute("DELETE FROM dispute_findings")
+        owner.execute("UPDATE disputes SET status = %s WHERE dispute_id = %s", (before, site.world.dispute_a))
+        owner.commit()
+
+    marked = {stop: "do_not_contest", told: "note", site.world.dispute_a: "do_not_contest"}
+    assert {row["dispute_id"]: row["fraud_side"] for row in listed} == marked
+    assert everything[quiet]["fraud_side"] is None
+    assert {name: row["fraud_side"] for name, row in everything.items() if row["fraud_side"]} == marked
+    assert numbers["fraud_side"] == numbers["matching"] == 3 < numbers["open"]
+    assert site.world.dispute_a in {row["dispute_id"] for row in own}
+    assert [row["dispute_id"] for row in own_filtered] == [row["dispute_id"] for row in own]
+    assert all("fraud_side" not in row for row in [*own, *own_filtered])
+    assert refused.status_code == 403
+
+
 def test_an_analyst_attaches_a_file_to_a_case_and_others_cannot_attach_or_read_it(site):
     """The route takes the file (202); the case shows it to those who read notes, and to nobody else.
 

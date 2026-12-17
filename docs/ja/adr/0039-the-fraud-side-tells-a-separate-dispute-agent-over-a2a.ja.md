@@ -35,7 +35,7 @@
   - 不正のケースについての、こちらの記録（ケース、誰がいつ閉じたか、その顧客の支払いの ID・金額・時刻・加盟店。顧客を名指しするものは、何もない）
 
   そして、出典つきの主張を 2〜4 個と、提案を 1 つ求めます: `accept`、`contest`、`review`。主張は、下書きの主張と同じように、1 つずつ出典と照らし合わせます。合わない主張は、落とします。1 つも残らなければ、判断はありません。モデルが使えないときは、finding に、その理由を記録します。1 つのメッセージにつき、判断する dispute は 5 件までです。提案は、dispute の画面に表示されます。それだけでは、何も変えません。
-- **そこから起きること**: Dispute の画面に、"From the fraud side" として、ケース、誰が確定したか、助言が出ます。`do_not_contest` の dispute について representment の下書きを頼むと、モデルには尋ねず、ケースの番号を付けて `not_contested` と答えます。
+- **そこから起きること**: Dispute の画面に、"From the fraud side" として、ケース、誰が確定したか、助言が出ます。Dispute の作業の一覧でも、その行に同じ言葉の印が付き（助言が `do_not_contest` のときは赤）、その行だけに絞り込めます。加盟店ユーザー自身の一覧には、何も出ません。`do_not_contest` の dispute について representment の下書きを頼むと、モデルには尋ねず、ケースの番号を付けて `not_contested` と答えます。
 - **不正の側**は、ケースを閉じるのと同じトランザクションの中で、メッセージを `a2a_outbox` に書きます: 両方があるか、どちらもないかです。API の中のスレッドが、5 秒ごとに、待っているものを送ります: カードを読み、署名と、カードが設定したアドレスに仕事を送るようになっていることを確かめます。そのあと、トークンを付けて `message/send` を送り、タスクの状態と結果を保存します。Agent がいないときや、カードの検査に通らないときは、メッセージは pending のままです。10 回試したあとは failed になり、ケースの画面に表示されます。
 - **個人に関わるものは、何も運びません**: メッセージが持つのは、ケースの ID、取引の ID、アナリストのユーザー ID、時刻です。名前も、カードも、トークンも、文章も、ありません。
 
@@ -75,6 +75,7 @@
 - [src/riskcopilot/agents/outbox.py](../../../src/riskcopilot/agents/outbox.py): `enqueue`、`deliver`、`MAX_ATTEMPTS`
 - [src/riskcopilot/access/notes.py](../../../src/riskcopilot/access/notes.py): `close_case`（同じトランザクションの中で、outbox に入れる）。[api/main.py](../../../src/riskcopilot/api/main.py): `start_sender`
 - [src/riskcopilot/disputes/drafting.py](../../../src/riskcopilot/disputes/drafting.py): `NOT_CONTESTED`、`draft_representment`
-- [src/riskcopilot/console/static/js/disputes.js](../../../src/riskcopilot/console/static/js/disputes.js): `findingsBlock`。[cases.js](../../../src/riskcopilot/console/static/js/cases.js): `a2aBlock`
+- [src/riskcopilot/access/views.py](../../../src/riskcopilot/access/views.py): `_fraud_side`、`dispute_queue`、`dispute_summary`
+- [src/riskcopilot/console/static/js/disputes.js](../../../src/riskcopilot/console/static/js/disputes.js): `findingsBlock`、`fraudSideMark`。[cases.js](../../../src/riskcopilot/console/static/js/cases.js): `a2aBlock`
 - [src/riskcopilot/db/migrations/0026_agent_to_agent.sql](../../../src/riskcopilot/db/migrations/0026_agent_to_agent.sql)、[0027_dispute_agent_assessment.sql](../../../src/riskcopilot/db/migrations/0027_dispute_agent_assessment.sql)
-- [tests/access/test_a2a.py](../../../tests/access/test_a2a.py)
+- [tests/access/test_a2a.py](../../../tests/access/test_a2a.py)。[tests/api/test_api.py](../../../tests/api/test_api.py): `test_open_disputes_with_a_finding_from_the_fraud_side_are_marked_and_can_be_listed_alone`
