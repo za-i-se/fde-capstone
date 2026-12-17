@@ -15,7 +15,7 @@ Every document the brief asks for, in the brief's order. Start with the architec
 | The brief asks for | Document |
 |---|---|
 | Architecture: the target production architecture and the prototype, the difference marked, trust boundaries, where sensitive data is in clear | [docs/architecture.md](docs/architecture.md) |
-| Architecture Decision Records | [docs/adr/](docs/adr/README.md): 42 records; [the eight key ones](docs/adr/README.md#start-with-these-eight) first |
+| Architecture Decision Records | [docs/adr/](docs/adr/README.md): 44 records; [the eight key ones](docs/adr/README.md#start-with-these-eight) first |
 | Prototype versus production scope | [docs/scope.md](docs/scope.md) |
 | Release notes | [docs/release-notes.md](docs/release-notes.md) |
 | Residual risk register | [docs/risks.md](docs/risks.md) |
@@ -190,7 +190,7 @@ The ground-truth labels of the brief (`gt_fraud`, `gt_ring_id`) are never ingest
 | `make drill-release GOOD=<commit> BAD=<commit>` | The bad-release drill: runs the worker of each commit from that commit's own code with the manifest the pipeline built for it, detects the bad one by its share of alerts, rolls back, computes again what it scored and compares with a control. Writes [docs/evidence/bad-release-drill.json](docs/evidence/bad-release-drill.json) ([ADR 0029](docs/adr/0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.md)) |
 | `uv run python -m riskcopilot.monitoring.releases` | The health of the release that scores now: its share of alerts against the release before it. Ends with status 1 when it is twice as high or more |
 | `uv run python -m riskcopilot.scoring.rescore --scored-by <model version> <rules version>` | After a rollback: computes again only what one release scored and brings its cases back in step. Without the option it scores everything again (`make rescore`) |
-| `make check-reqs` | Proves that `docs/requirements.md` quotes the brief exactly and leaves no part of it without a row |
+| `make check-reqs` | Proves that `docs/more/requirements.md` quotes the brief exactly and leaves no part of it without a row |
 | `uv run pytest -m security` | One gate of the release pipeline on its own: `security` (data protection, access control, the leak tests of every exit, prompt injection), `quality` (the measured thresholds) or `"not security and not quality"` (functional). Which test belongs to which gate is decided in [tests/conftest.py](tests/conftest.py) |
 | `make scan-dependencies` | Looks up every locked dependency in the vulnerability databases (pip-audit); fails on a known vulnerability |
 | `make scan-secrets` | Searches the git history of the checked-out commit for secrets (Gitleaks from its container image, with [.gitleaks.toml](.gitleaks.toml)); fails when one is found |

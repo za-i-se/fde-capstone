@@ -4,6 +4,7 @@
 
 | 日本語版 | 英語版（正本） |
 |---|---|
+| [README.ja.md](README.ja.md) | [README.md](../../README.md) |
 | [architecture.ja.md](architecture.ja.md) | [architecture.md](../architecture.md) |
 | [scope.ja.md](scope.ja.md) | [scope.md](../scope.md) |
 | [release-notes.ja.md](release-notes.ja.md) | [release-notes.md](../release-notes.md) |
