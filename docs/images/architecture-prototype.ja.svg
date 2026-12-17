@@ -5,7 +5,7 @@
 <style>text{font-family:-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic","Noto Sans JP",Helvetica,Arial,sans-serif;fill:#111827}.name{font-size:14px;font-weight:600}.sub{font-size:12px;fill:#374151}.zone{font-size:13px;font-weight:600}.head{font-size:17px;font-weight:700}.mark{font-size:12px;font-weight:700;fill:#FFFFFF}</style></defs>
 <rect width="1000" height="790" fill="#FFFFFF"/>
 <text x="24" y="30" class="head" text-anchor="start">試作: 作ってあって動くもの（1 台の機械、Docker Compose）</text>
-<rect x="20" y="50" width="960" height="510" rx="14" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="20" y="50" width="960" height="510" rx="14" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="1"/>
 <text x="34" y="72" class="zone" fill="#6B7280">1 台の機械</text>
 <rect x="40" y="100" width="150" height="96" rx="8" fill="#F3F4F6" stroke="#6B7280" stroke-width="1.2"/>
 <text x="115.0" y="130.0" class="name" text-anchor="middle" dominant-baseline="central">元ファイル</text>
