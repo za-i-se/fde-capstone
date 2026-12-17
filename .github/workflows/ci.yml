@@ -242,7 +242,13 @@ jobs:
       REGISTRY: ${{ vars.AZURE_REGISTRY }}
       # Staging exists only for the capstone branch, and only in a repository that was set up for it.
       # staging があるのは capstone ブランチだけ。そして、そのための設定がしてあるリポジトリだけ。
-      TO_STAGING: ${{ vars.AZURE_CLIENT_ID != '' && github.ref == 'refs/heads/capstone' }}
+      # The three IDs Azure is asked with are repository secrets: they open nothing by themselves, but in
+      # a public repository a variable is printed in every log, and a secret is masked. A secret cannot be
+      # asked about here, so "set up for staging" is read from the registry's name, a variable.
+      # Azure に尋ねるときの3つの ID は、リポジトリのシークレット: それだけでは何も開かないが、公開の
+      # リポジトリでは、変数はどのログにも表示され、シークレットは伏せられる。ここではシークレットを条件に
+      # 使えないので、「staging 用の設定があるか」は、registry の名前（変数）で判断する。
+      TO_STAGING: ${{ vars.AZURE_REGISTRY != '' && github.ref == 'refs/heads/capstone' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
@@ -278,9 +284,9 @@ jobs:
         if: env.TO_STAGING == 'true'
         uses: azure/login@v3.1.0
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Push the release and the seed image to the registry
         if: env.TO_STAGING == 'true'
         run: |
@@ -299,7 +305,7 @@ jobs:
     # コンテナのアプリそのものは、ops/azure/provision.sh が1回だけ作る。このジョブは、すでにあるアプリに
     # 新しいイメージを渡し、そのあと、配備された API に「どのリリースか」を尋ねる。
     needs: release
-    if: vars.AZURE_CLIENT_ID != '' && github.ref == 'refs/heads/capstone'
+    if: vars.AZURE_REGISTRY != '' && github.ref == 'refs/heads/capstone'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -310,9 +316,9 @@ jobs:
     steps:
       - uses: azure/login@v3.1.0
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       # The database first: the release may read a table or a function a migration of its own makes.
       # The seed job holds the database's passwords, so it runs the migrations of this release with
       # the release's seed image, and nothing else. Migrations only add, so the release before keeps

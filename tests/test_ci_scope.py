@@ -300,3 +300,30 @@ def test_pipeline_gives_compose_every_value_the_compose_file_requires():
 
     assert len(required) >= 4
     assert required <= given, sorted(required - given)
+
+
+def test_the_ids_azure_is_asked_with_are_secrets_so_that_no_log_of_a_public_repository_shows_them():
+    """The login steps read the three IDs from secrets; no variable of that kind is left in the workflow.
+
+    A variable is printed in the log of every run; in a public repository everybody reads the logs.
+
+    ログインの手順は、3つの ID をシークレットから読む。その種類の変数は、ワークフローに残っていない。
+    変数は、実行のたびにログに表示される。公開のリポジトリでは、ログは誰でも読める。
+    """
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    workflow = yaml.safe_load(text)
+    logins = [
+        step["with"]
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if str(step.get("uses", "")).startswith("azure/login@")
+    ]
+
+    assert len(logins) == 2
+    for given in logins:
+        assert given == {
+            "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+            "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+            "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+        }
+    assert not re.search(r"vars\.AZURE_(CLIENT|TENANT|SUBSCRIPTION)_ID", text)

@@ -45,6 +45,7 @@ The six events were stored 35 to 60 seconds after they were published, not withi
 - **Nothing was lost.** An offset is committed only after its transaction is stored, so the new worker read the six events again and scored them.
 - **Seen twice.** The second time with the log open: the same error, again after 14 idle minutes. The API, the intake and the dispute agent showed no such error; none of them waits on a silent connection.
 - **The fix.** While nothing arrives, the worker asks the database `SELECT 1` every 30 seconds. Something travels on the connection, and a connection that is gone is found while no event waits. It cannot happen on one machine, which is why no test had found it.
+- **After the fix (2026-12-17).** A file handed over after the worker had waited six and a half minutes: six events stored 1.5 seconds after they were published on average, five alerts, no restart.
 
 ## Trade-offs
 
