@@ -26,6 +26,7 @@ Pipeline は、functional・security・quality の 3 つの gate がすべて通
 - 6 種類のデータの **ingestion**。機密の値は、入口ですべて保護する。
 - ルールとモデルによる **fraud の scoring**、**case**（顧客ごとに 1 つ）、**fraud ring**。
 - **Dispute**: 期限、evidence がそろっているかの判定、主張ごとに出典を挙げた反論文の下書き。
+- **Dispute のフォローアップ**: アナリストが、足りない evidence を加盟店に依頼する。チームリーダーが、期限まで 48 時間以内の dispute を、受け入れるか反論するか決め、過ぎた期限の理由と損失を記録する。
 - **加盟店ユーザーが、自分の加盟店の dispute に evidence をアップロードする。アナリストが、case にファイルを添付する。**
 - **管理者が、console でデータのファイルを渡す。** 受け入れる前に中身を検査し、そのあと取り込んで scoring する。
 - ポリシー、evidence、苦情に対する **hybrid search**。

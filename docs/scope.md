@@ -45,6 +45,7 @@ Where the prototype falls short of a stated requirement, the reason and the plan
 | Deadlines tracked in the network's own time | **Built** | Due within 48 hours and overdue are listed; the copilot answers the question from the same numbers | Notices before a deadline; the networks' calendars and holidays |
 | Evidence gathered and judged complete or not for the reason code | **Built** | Agrees with the labels for 3,000 of 3,000 disputes ([evidence-completeness.json](evidence/evidence-completeness.json)) | The networks' real reason codes and evidence rules in place of the modelled set |
 | A response drafted with citations | **Built** | 67 letters; every one of 325 claims found in the source it cites ([draft-evaluation.json](evidence/draft-evaluation.json)) | A person's sign-off recorded; the letter in the network's own format |
+| What people do about missing evidence and the deadline | **Built** | An analyst asks the merchant for what is missing, and the merchant sees the request. With 48 hours or less left the team lead accepts or contests; after the deadline the team lead records the reason and the loss. Each is an audited step that the database checks and nobody can change ([ADR 0044](adr/0044-what-people-do-about-a-disputes-missing-evidence-and-deadline-is-a-recorded-step.md)) | A message to the merchant outside the console; the decision sent to the network; teams, so that a lead decides for their own team |
 | Sending the response | **Stubbed** | Nothing is sent | Submission to the network and tracking of its answer |
 
 ## Search and the copilot

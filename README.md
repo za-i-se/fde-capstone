@@ -86,6 +86,8 @@ The **copilot** lies over the right side of whatever screen is open, so no list 
 
 ![Every scored transaction, and one of them beside the list](docs/images/console-transactions.jpg)
 
+On a **dispute**, people act on what the list shows ([ADR 0044](docs/adr/0044-what-people-do-about-a-disputes-missing-evidence-and-deadline-is-a-recorded-step.md)): an analyst asks the merchant for the missing evidence (the merchant user sees the request on the dispute); with 48 hours or less left the team lead (`u-approver1-1`) accepts or contests; after the deadline the team lead records the reason, and the loss is the dispute's amount. Each is a step the database checks and nobody can change.
+
 For running the service there are two Grafana dashboards:
 
 

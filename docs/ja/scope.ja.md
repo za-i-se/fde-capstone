@@ -47,6 +47,7 @@
 | 期限を、ネットワーク自身の時刻で追う | **Built** | 48 時間以内に期限が来るものと、期限を過ぎたものを一覧にする。copilot も、同じ数字から答える | 期限の前の知らせ。ネットワークの暦と休日 |
 | Evidence を集め、reason code に対してそろっているかを判定する | **Built** | 3,000 件の dispute のうち 3,000 件で、ラベルと一致（[evidence-completeness.json](../evidence/evidence-completeness.json)） | 模したものの代わりに、ネットワークの本物の reason code と evidence の決まり |
 | 出典つきの反論文の下書き | **Built** | 67 通。325 の主張のすべてが、挙げた出典の中に見つかった（[draft-evaluation.json](../evidence/draft-evaluation.json)） | 人の承認の記録。ネットワーク自身の様式での反論文 |
+| 足りない evidence と期限について、人がすること | **Built** | アナリストが、足りないものを加盟店に依頼し、加盟店に依頼が見える。期限まで 48 時間以内なら、チームリーダーが、受け入れるか反論するかを決める。期限のあとは、チームリーダーが、理由と損失を記録する。どれも、データベースが検査する、監査つきのステップで、誰も変えられない（[ADR 0044](adr/0044-what-people-do-about-a-disputes-missing-evidence-and-deadline-is-a-recorded-step.ja.md)） | console の外での、加盟店への知らせ。判断をネットワークに送ること。チーム（リーダーが、自分のチームの分を決める） |
 | 反論文の送信 | **Stubbed** | 何も送らない | ネットワークへの提出と、その回答の追跡 |
 
 ## 検索と copilot

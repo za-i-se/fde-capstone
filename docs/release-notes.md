@@ -24,6 +24,7 @@ The pipeline builds the manifest for a commit only after the functional, securit
 - **Ingestion** of six kinds of sources, with every sensitive value protected at the door.
 - **Fraud scoring** by rules and a model, **cases** (one for a customer) and **rings**.
 - **Disputes**: deadlines, evidence judged complete or not, a drafted response in which every claim cites its source.
+- **Dispute follow-up**: an analyst asks the merchant for missing evidence; the team lead accepts or contests a dispute with 48 hours or less left, and records the reason and the loss of a missed deadline.
 - **A merchant user uploads evidence** for a dispute of their own merchant; **an analyst attaches a file to a case**.
 - **An administrator hands source files over** in the console; each is inspected by its content before anything of it is admitted, then taken in and scored.
 - **Hybrid search** over policies, evidence and complaints.

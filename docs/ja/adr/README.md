@@ -58,3 +58,4 @@
 | [0041](0041-the-copilot-runs-the-tools-a-question-plainly-needs-before-the-model-is-asked.ja.md) | コパイロットは、質問に明らかに必要な tool を、モデルに尋ねる前に動かす |
 | [0042](0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.ja.md) | コパイロットの答えは、モデルが考えているあいだ、データベースの接続を返す |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
+| [0044](0044-what-people-do-about-a-disputes-missing-evidence-and-deadline-is-a-recorded-step.ja.md) | Dispute の「足りない証拠」と「期限」について人がすることは、記録されるステップにして、データベースが検査する |
