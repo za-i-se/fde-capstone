@@ -1,6 +1,6 @@
 # ADR 0027: The pipeline runs what a change needs: a newer push replaces the run before it, and a change of listed documents gets the document checks only, measured from the last release
 
-- Status: Accepted (2026-12-14). Extends ADR 0021.
+- Status: Accepted (2026-12-14). Extends ADR 0021. On 2026-12-17 the repository was made public at the instructor's direction, so the pipeline's minutes are no longer counted against an allowance; the month's allowance had run out that day. The decisions below stay: they save waiting time, and a change of documents still gets its checks.
 - Requirements: CICD-01, CICD-02, CICD-05
 
 ## Context

@@ -4,7 +4,7 @@
 
 正本は英語版です。日本語版は、提出物には入れません。
 
-残りの 15 本は、まだ英語版だけです。
+残りの 9 本は、まだ英語版だけです。
 
 ## まず読む 8 本
 
@@ -43,5 +43,11 @@
 | [0024](0024-roles-follow-the-brief-one-analyst-role-compliance-apart-from-administration.ja.md) | 役割は、課題文が名指しする人に合わせる: アナリストの役割は 1 つ。Compliance は、管理者と分けておく |
 | [0025](0025-the-full-card-number-is-refused-the-last-four-digits-are-given.ja.md) | カード番号の全桁を求められたら、コパイロットは断り、その要求を記録し、本人が見てよいカードの下 4 桁を伝える |
 | [0026](0026-merchant-evidence-submitted-from-the-console-taken-unopened-read-by-the-intake.ja.md) | 加盟店のユーザーは、コンソールから証拠を出す。API は、ファイルを開かずに受け取り、別の intake がそれを読む |
+| [0027](0027-the-pipeline-runs-what-a-change-needs-measured-from-the-last-release.ja.md) | Pipeline は、変更に必要なものだけを動かす: 新しい push は、前の実行に取って代わる。一覧にある文書だけの変更には、文書の検査だけを動かす。範囲は、前のリリースから測る |
+| [0028](0028-load-tests-on-one-machine-find-bottlenecks-not-capacity.ja.md) | 1 台の機械での負荷テストが探すのは、処理能力ではなく、最初のボトルネック。Scoring の経路には、自前のスクリプトで、時計に合わせて負荷をかける。API には Locust を使う。見つけた 2 つのボトルネックは、直した |
+| [0029](0029-a-bad-release-is-found-by-its-share-of-alerts-and-repaired-by-what-it-scored.ja.md) | 悪いリリースは、alert の割合で見つけ、前の manifest を起動してロールバックし、そのリリースが採点したものを計算し直して直す。どの score も、使ったルールの版を持つ |
+| [0030](0030-search-filters-are-labels-on-the-chunk-applied-to-both-sides.ja.md) | 検索の絞り込みは、チャンクに付けたラベル。全文検索の側にも、ベクトルの側にも、同じようにかける |
+| [0031](0031-a-case-is-closed-with-an-outcome-and-what-was-judged-stays.ja.md) | ケースは、結果を付けて、データベースが閉じる。人が判断したものは、計算し直さない |
 | [0036](0036-staging-on-azure-container-apps-deployed-by-the-pipeline.ja.md) | Staging は Azure Container Apps の上で動く。そこにリリースを置くのは、pipeline だけ |
+| [0042](0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.ja.md) | コパイロットの答えは、モデルが考えているあいだ、データベースの接続を返す |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
