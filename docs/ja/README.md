@@ -13,5 +13,6 @@
 | [requirements.ja.md](requirements.ja.md) | [requirements.md](../more/requirements.md) |
 | [business-case.ja.md](business-case.ja.md) | [business-case.md](../more/business-case.md) |
 | [vuln/report.ja.md](vuln/report.ja.md) | [vuln/report.md](../vuln/report.md) |
+| [adr/](adr/README.md)（ADR の日本語版。まず読む 8 本から） | [adr/](../adr/README.md) |
 | [vuln/playbook.ja.md](vuln/playbook.ja.md)（他人のコードを渡されたときの手順） | なし |
 | [plan/](plan/)（作りながら書いた設計メモ 11 本） | なし |
