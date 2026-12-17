@@ -1,20 +1,20 @@
 # Test report
 
-Written by `make test-report` on 2026-12-17 01:37 UTC, on commit `a44445b`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-17 06:17 UTC, on commit `3ae20bb`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 471 | 471 | 0 | 0 | 0 | 443 |
-| Security gate | 333 | 333 | 0 | 0 | 0 | 224 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 64 |
-| **All** | **824** | **824** | **0** | **0** | **0** | **731** |
+| Functional gate | 476 | 476 | 0 | 0 | 0 | 437 |
+| Security gate | 340 | 340 | 0 | 0 | 0 | 239 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 61 |
+| **All** | **836** | **836** | **0** | **0** | **0** | **737** |
 
 ## Functional gate
 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
-| [tests/api/test_api.py](../../tests/api/test_api.py) | 38 | 38 | 0 | 0 | 0 |
+| [tests/api/test_api.py](../../tests/api/test_api.py) | 39 | 39 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 40 | 40 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 11 | 11 | 0 | 0 | 0 |
@@ -33,6 +33,7 @@ Written by `make test-report` on 2026-12-17 01:37 UTC, on commit `a44445b`. The 
 | [tests/ingestion/test_parts.py](../../tests/ingestion/test_parts.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/ingestion/test_transactions.py](../../tests/ingestion/test_transactions.py) | 12 | 12 | 0 | 0 | 0 |
 | [tests/inspection/test_inspection.py](../../tests/inspection/test_inspection.py) | 10 | 10 | 0 | 0 | 0 |
+| [tests/llm/test_client.py](../../tests/llm/test_client.py) | 4 | 4 | 0 | 0 | 0 |
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 8 | 8 | 0 | 0 | 0 |
 | [tests/monitoring/test_drift.py](../../tests/monitoring/test_drift.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
@@ -68,6 +69,7 @@ Written by `make test-report` on 2026-12-17 01:37 UTC, on commit `a44445b`. The 
 | [tests/access/test_a2a.py](../../tests/access/test_a2a.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_access.py](../../tests/access/test_access.py) | 31 | 31 | 0 | 0 | 0 |
 | [tests/access/test_case_files.py](../../tests/access/test_case_files.py) | 3 | 3 | 0 | 0 | 0 |
+| [tests/access/test_dispute_steps.py](../../tests/access/test_dispute_steps.py) | 7 | 7 | 0 | 0 | 0 |
 | [tests/access/test_source_files.py](../../tests/access/test_source_files.py) | 13 | 13 | 0 | 0 | 0 |
 | [tests/access/test_uploads.py](../../tests/access/test_uploads.py) | 9 | 9 | 0 | 0 | 0 |
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 6 | 6 | 0 | 0 | 0 |
