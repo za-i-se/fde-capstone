@@ -53,41 +53,59 @@ export function followUpMarks(row) {
 }
 
 /**
- * What a dispute's finding from the fraud side advises, in words (ADR 0039).
- *
- * 不正の側から届いた記録が、その dispute に勧めていること（ADR 0039）。
+ * The marks of `followUpMarks` as elements, or a dash. / `followUpMarks` の印を要素にする。なければ「—」。
  */
-const FRAUD_SIDE_ADVICE = {
-  do_not_contest: "Do not contest: accept the chargeback.",
-  note: "Consider it before you respond.",
-};
-
-/**
- * The mark of a row the fraud side sent a finding about: [look, label, what it advises], or null.
- * "Do not contest" is red, "consider it" is plain, as on the dispute's own page.
- * Example: {fraud_side: "do_not_contest"} -> ["badge bad", "From the fraud side", "Do not contest: …"].
- *
- * 不正の側から記録が届いている行に付ける印: [見た目, ラベル, 勧めていること]。なければ null。
- * 「反論しない」は赤、「考慮する」は地味な色。dispute のページと同じ区別。
- */
-export function fraudSideMark(row) {
-  const advice = FRAUD_SIDE_ADVICE[row.fraud_side];
-  if (!advice) return null;
-  return [row.fraud_side === "do_not_contest" ? "badge bad" : "badge", "From the fraud side", advice];
+function followUp(row) {
+  const marks = followUpMarks(row);
+  return marks.length ? h("span", null, marks.map(([look, text]) => h("span", { class: look }, text))) : "—";
 }
 
 /**
- * The marks of a row as elements, or a dash: first the one from the fraud side (its advice as the
- * tooltip), then those of `followUpMarks`.
+ * How each finding of the customer's fraud case looks in the list (ADR 0045): fraud is red, a
+ * false alarm is plain, an open case is quiet text. The mark stands beside the dispute's ID and
+ * names the case, so that it is not read as the reason of the dispute on the line below.
  *
- * 行の印を要素にする。なければ「—」。先に、不正の側からの印（助言はツールチップに出す）、次に
- * `followUpMarks` の印。
+ * 顧客の fraud case の判定ごとの、一覧での見た目（ADR 0045）: fraud は赤、誤検知は地味な色、
+ * 開いている case は、静かな文字。印は dispute の ID の横に置き、「Case」と書く。下の行にある
+ * dispute の理由と、読み違えないようにするため。
  */
-function followUp(row) {
-  const told = fraudSideMark(row);
-  const marks = followUpMarks(row).map(([look, text]) => h("span", { class: look }, text));
-  if (told) marks.unshift(h("span", { class: told[0], title: told[2] }, told[1]));
-  return marks.length ? h("span", null, marks) : "—";
+const CASE_LOOK = {
+  fraud: ["badge bad", "Case: fraud"],
+  false_alarm: ["badge", "Case: false alarm"],
+  open: ["quiet", "Case: open"],
+};
+
+/**
+ * What the customer's fraud case found, as one sentence: which case, how and by whom it was
+ * closed (or that it is open), and whether the disputed payment was one of its alerts. The
+ * finding belongs to the customer's case, not to the payment alone, and the sentence says so.
+ * Example: {verdict: "fraud", case_id: 812, closed_by: "u-analyst-1", closed_at: …, payment_alerted: false}
+ * -> "Case 812 of this customer was closed as fraud (u-analyst-1, 2026-12-01 09:00 UTC). This
+ * payment is not one of the alerts of that case."
+ *
+ * 顧客の fraud case が確かめたことを、1 文にする: どの case か、どう閉じたか・誰が閉じたか（または、
+ * 開いていること）、異議のある支払いがそのアラートの 1 つだったか。判定は顧客の case のもので、
+ * 支払い 1 件だけのものではない。文が、それを伝える。
+ */
+export function customerCaseText(found) {
+  if (!found) return "This customer has no fraud case.";
+  const payment = found.payment_alerted ? "This payment is one of the alerts of that case." : "This payment is not one of the alerts of that case.";
+  if (found.verdict === "open") return `Case ${found.case_id} of this customer is open: the investigation is not finished. ${payment}`;
+  const what = found.verdict === "fraud" ? "fraud" : "a false alarm";
+  return `Case ${found.case_id} of this customer was closed as ${what} (${found.closed_by}, ${when(found.closed_at)}). ${payment}`;
+}
+
+/**
+ * The mark of a list row for what the customer's fraud case found: [look, word, the sentence of
+ * `customerCaseText`], or null when the customer has no case.
+ * Example: {customer_case: {verdict: "fraud", …}} -> ["badge bad", "Case: fraud", "Case 812 of this customer …"].
+ *
+ * 一覧の行に付ける、顧客の fraud case の判定の印: [見た目, 言葉, `customerCaseText` の文]。
+ * 顧客に case がなければ null。
+ */
+export function customerCaseMark(row) {
+  const look = row.customer_case && CASE_LOOK[row.customer_case.verdict];
+  return look ? [...look, customerCaseText(row.customer_case)] : null;
 }
 
 /**
@@ -201,6 +219,16 @@ function requestNotice(requests) {
 }
 
 /**
+ * The mark of `customerCaseMark` as an element, its sentence as the tooltip; nothing without a case.
+ *
+ * `customerCaseMark` の印を要素にする（文はツールチップ）。case がなければ、何も出さない。
+ */
+function caseMark(row) {
+  const mark = customerCaseMark(row);
+  return mark ? h("span", { class: mark[0], title: mark[2] }, mark[1]) : null;
+}
+
+/**
  * The short view of one dispute next to the list. / 一覧の横に出す、異議1件の要点。
  */
 function summary(found) {
@@ -221,7 +249,7 @@ function summary(found) {
       ["Transaction", h("code", null, found.txn_id)],
       ["Evidence needed", found.required_evidence.map(words).join(", ")],
       ["Still missing", found.evidence_complete ? "nothing" : found.missing_evidence.map(words).join(", ")],
-      ["From the fraud side", (fraudSideMark(found) || [])[2]],
+      ["Customer's case", found.customer_case ? customerCaseText(found.customer_case) : null],
     ]),
     h("div", { class: "row" }, steps),
   );
@@ -271,8 +299,8 @@ async function ownList(main) {
 async function list(main, me, params) {
   if (!me.permissions.includes("read_disputes")) return ownList(main);
   const [disputes, numbers] = await Promise.all([
-    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "fraud_side", "sort", "order"])}`),
-    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "fraud_side"], 0)}`),
+    get(`/api/disputes?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "customer_case", "sort", "order"])}`),
+    get(`/api/disputes/summary?${apiQuery(params, ["bucket", "incomplete", "complete", "written", "customer_case"], 0)}`),
   ]);
   const current = { sort: params.get("sort") || "urgency", order: params.get("order") || "asc" };
   const page = pageOf(params);
@@ -296,7 +324,7 @@ async function list(main, me, params) {
 
   const listing = table(
     [
-      { title: "Dispute", cell: (row) => lead(h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id), `${row.reason_code} · ${words(row.category)}`) },
+      { title: "Dispute", cell: (row) => lead(h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id), `${row.reason_code} · ${words(row.category)}`, caseMark(row)) },
       { title: "Follow-up", cell: (row) => followUp(row) },
       { title: sortable("Time left", "urgency", "asc"), cell: (row) => h("span", { class: `badge bucket-${row.bucket}` }, hoursLeft(row.hours_left)) },
       { title: sortable("Due", "due", "asc"), cell: (row) => moment(shortWhen(row.due_at), when(row.due_at)) },
@@ -316,7 +344,7 @@ async function list(main, me, params) {
     }),
   );
   rows = [...listing.querySelectorAll("tbody tr")];
-  const all = !bucket && !params.get("incomplete") && !params.get("complete") && !params.get("written") && !params.get("fraud_side");
+  const all = !bucket && !params.get("incomplete") && !params.get("complete") && !params.get("written") && !params.get("customer_case");
   fill(
     main,
     h("h2", null, "Disputes"),
@@ -340,7 +368,11 @@ async function list(main, me, params) {
         { label: "Customer wrote", href: address("disputes", params, { written: params.get("written") ? null : 1 }), on: Boolean(params.get("written")) },
         // This chip carries its count: an eighth tile would not fit on one row.
         // このチップには件数を付ける: 8 つめのタイルは、1 行に収まらない。
-        { label: `From the fraud side (${count(numbers.fraud_side)})`, href: address("disputes", params, { fraud_side: params.get("fraud_side") ? null : 1 }), on: Boolean(params.get("fraud_side")) },
+        {
+          label: `Case: fraud (${count(numbers.customer_case.fraud)})`,
+          href: address("disputes", params, { customer_case: params.get("customer_case") === "fraud" ? null : "fraud" }),
+          on: params.get("customer_case") === "fraud",
+        },
       ]),
       h("span", { class: "hint" }, `${count(numbers.matching)} disputes match. Select a column title to sort.`),
     ),
@@ -462,12 +494,28 @@ function findingsBlock(findings) {
       message(
         finding.advice === "do_not_contest" ? "error" : "hint",
         finding.advice === "do_not_contest"
-          ? `Case ${finding.case_id} confirmed this payment as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Do not contest: accept the chargeback.`
-          : `Case ${finding.case_id} confirmed this payment as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Consider it before you respond.`,
+          ? `Case ${finding.case_id} of this customer was closed as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Do not contest: accept the chargeback.`
+          : `Case ${finding.case_id} of this customer was closed as fraud (${finding.stated_by}, ${when(finding.stated_at)}). Consider it before you respond.`,
       ),
       assessmentBlock(finding),
     ]),
     h("p", { class: "hint" }, "Sent by the fraud side to the dispute agent over A2A when the case was closed. The dispute's status is not changed by it."),
+  );
+}
+
+/**
+ * What the customer's fraud case found (ADR 0045), on the dispute's page: the sentence of
+ * `customerCaseText`, red when the case was closed as fraud. It is read from the case each time,
+ * so it is here for a dispute that arrived after the case was closed too.
+ *
+ * dispute のページに出す、顧客の fraud case が確かめたこと（ADR 0045）: `customerCaseText` の文。
+ * fraud として閉じた case のときは赤。毎回 case から読むので、case を閉じたあとに届いた dispute にも出る。
+ */
+function customerCaseBlock(found) {
+  return section(
+    "The customer's fraud case",
+    message(found && found.verdict === "fraud" ? "error" : "hint", customerCaseText(found)),
+    h("p", { class: "hint" }, "A case is about a customer, so what it found holds for the customer's case as a whole, not for this payment alone. It is read from the case, whether the dispute arrived before or after the case was closed."),
   );
 }
 
@@ -660,6 +708,7 @@ async function detail(main, me, disputeId, note = "") {
       ["Due", when(dispute.due_at)],
       ["Status", words(dispute.status)],
     ]),
+    found.evidence ? customerCaseBlock(found.evidence.customer_case) : null,
     findingsBlock(found.findings),
     found.messages ? messagesBlock(found.messages) : null,
     found.evidence ? evidenceBlock(found.evidence) : null,

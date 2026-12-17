@@ -15,7 +15,7 @@ Every document the brief asks for, in the brief's order. Start with the architec
 | The brief asks for | Document |
 |---|---|
 | Architecture: the target production architecture and the prototype, the difference marked, trust boundaries, where sensitive data is in clear | [docs/architecture.md](docs/architecture.md) |
-| Architecture Decision Records | [docs/adr/](docs/adr/README.md): 44 records; [the eight key ones](docs/adr/README.md#start-with-these-eight) first |
+| Architecture Decision Records | [docs/adr/](docs/adr/README.md): 45 records; [the eight key ones](docs/adr/README.md#start-with-these-eight) first |
 | Prototype versus production scope | [docs/scope.md](docs/scope.md) |
 | Release notes | [docs/release-notes.md](docs/release-notes.md) |
 | Residual risk register | [docs/risks.md](docs/risks.md) |

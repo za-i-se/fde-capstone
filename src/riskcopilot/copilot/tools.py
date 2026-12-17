@@ -214,7 +214,10 @@ class Toolbox:
         evidence = found["evidence"]
         if evidence is None:
             return {"dispute": found["dispute"]}, {}
-        told = {key: evidence[key] for key in evidence if key not in ("documents", "transaction", "found")}
+        # What the customer's case found is shown on the screens and is not given to the model (ADR 0045).
+        # 顧客の case が確かめたことは、画面に出すもので、モデルには渡さない（ADR 0045）。
+        left_out = ("documents", "transaction", "found", "customer_case")
+        told = {key: evidence[key] for key in evidence if key not in left_out}
         told["documents"] = [
             {"doc_id": d["doc_id"], "type": d["declared_type"], "read_by": d["extraction"]}
             for d in evidence["documents"]

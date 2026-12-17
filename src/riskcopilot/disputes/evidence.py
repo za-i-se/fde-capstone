@@ -8,8 +8,8 @@ in the reference table of reason codes). This module puts side by side
     missing      required and not on file
 
 and adds what the gateway itself knows: the disputed transaction and its fraud score, how often
-the customer bought before, complaints that mention the transaction, and the case and ring the
-customer belongs to.
+the customer bought before, complaints that mention the transaction, the case and ring the
+customer belongs to, and what that case found (ADR 0045).
 
 Whether the evidence is sufficient is decided here, by comparing two lists. A language model is
 never asked that question: if a required document is missing, no representment is drafted, and
@@ -24,7 +24,8 @@ Everything returned is protected data: tokens, masks, IDs and protected text.
 読み取れたもの）、missing（必要なのに届いていないもの）を並べる。
 
 そこに、ゲートウェイ自身が知っていることを足す: 異議の対象の取引とその不正スコア、その顧客が
-それまでに何回買ったか、その取引に触れている苦情、その顧客が属するケースと不正グループ。
+それまでに何回買ったか、その取引に触れている苦情、その顧客が属するケースと不正グループ、
+そのケースが確かめたこと（ADR 0045）。
 
 証拠が足りるかどうかは、ここで、2つの一覧を比べて決める。言語モデルに、その問いを尋ねることはない:
 必要な文書が欠けていれば、反論は下書きせず、何が欠けているかを答える（DSP-04）。
@@ -38,6 +39,8 @@ from decimal import Decimal
 
 import psycopg
 from psycopg.rows import dict_row
+
+from riskcopilot.disputes import customer_case
 
 # The first line of each kind of evidence document, used to cross-check what the merchant declared.
 # 証拠の文書の種類ごとの、1行目。加盟店の申告と突き合わせるのに使う。
@@ -106,6 +109,9 @@ class EvidencePack:
     complaints: list[str] = field(default_factory=list)
     case_id: int | None = None
     ring_id: str | None = None
+    # What the customer's fraud case found (`customer_case.verdicts`); None when there is no case.
+    # 顧客の fraud case が確かめたこと（`customer_case.verdicts`）。case がなければ None。
+    customer_case: dict | None = None
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -219,11 +225,7 @@ def assemble(connection: psycopg.Connection, dispute_id: str) -> EvidencePack:
                 {"txn": pack.txn_id, "dispute": dispute_id},
             )
         ]
-        case = cursor.execute(
-            "SELECT case_id, ring_id FROM cases WHERE customer_ref = %s "
-            "ORDER BY status DESC, case_id DESC LIMIT 1",
-            (txn["customer_ref"],),
-        ).fetchone()
-        if case:
-            pack.case_id, pack.ring_id = case["case_id"], case["ring_id"]
+    case = customer_case.verdicts(connection, [dispute_id]).get(dispute_id)
+    if case:
+        pack.case_id, pack.ring_id, pack.customer_case = case["case_id"], case["ring_id"], case
     return pack

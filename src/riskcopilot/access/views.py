@@ -34,6 +34,7 @@ from riskcopilot.access.roles import (
     READ_RESTRICTED_NOTES,
     READ_TRANSACTIONS,
 )
+from riskcopilot.disputes import customer_case
 from riskcopilot.disputes.deadlines import bucket_of, work_queue
 from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.disputes.evidence import assemble
@@ -339,21 +340,6 @@ def _written_about(connection: psycopg.Connection) -> set[str]:
     }
 
 
-def _fraud_side(connection: psycopg.Connection) -> dict[str, str]:
-    """For each dispute the fraud side sent a finding about: the advice on record (ADR 0039).
-
-    With several findings on one dispute, "do_not_contest" counts before "note".
-    Example: {"CB-74162": "do_not_contest", "CB-10021": "note"}.
-
-    不正の側から記録が届いている dispute ごとに、記録されている助言（ADR 0039）。
-    1 つの dispute に複数の記録があるときは、"do_not_contest" を "note" より優先する。
-    """
-    rows = connection.execute(
-        "SELECT dispute_id, bool_or(advice = 'do_not_contest') FROM dispute_findings GROUP BY dispute_id"
-    ).fetchall()
-    return {dispute_id: "do_not_contest" if stop else "note" for dispute_id, stop in rows}
-
-
 def _queue(
     connection: psycopg.Connection,
     now: datetime,
@@ -361,17 +347,17 @@ def _queue(
     incomplete: bool,
     written: bool = False,
     complete: bool = False,
-    fraud_side: bool = False,
+    case: str | None = None,
 ) -> list:
     """The open disputes in urgency order, narrowed to a bucket, to those with missing evidence or
-    to those whose evidence is complete, to those a customer wrote about, and to those the fraud
-    side sent a finding about.
+    to those whose evidence is complete, to those a customer wrote about, and to those whose
+    customer's fraud case found `case` ("fraud", "false_alarm" or "open"; ADR 0045).
 
     開いている異議を、急ぐ順に。区分、証拠が足りないもの、証拠がそろっているもの、顧客が書いてきたもの、
-    不正の側から記録が届いているものに絞る。
+    顧客の fraud case の判定が `case`（"fraud"、"false_alarm"、"open"）のものに絞る（ADR 0045）。
     """
     about = _written_about(connection) if written else set()
-    told = _fraud_side(connection) if fraud_side else {}
+    found = customer_case.verdicts(connection) if case else {}
     return [
         item
         for item in work_queue(connection, now)
@@ -379,7 +365,7 @@ def _queue(
         and (not incomplete or not item.evidence_complete)
         and (not complete or item.evidence_complete)
         and (not written or item.dispute_id in about)
-        and (not fraud_side or item.dispute_id in told)
+        and (not case or found.get(item.dispute_id, {}).get("verdict") == case)
     ]
 
 
@@ -396,7 +382,7 @@ def dispute_queue(
     incomplete: bool = False,
     written: bool = False,
     complete: bool = False,
-    fraud_side: bool = False,
+    case: str | None = None,
 ) -> list[dict]:
     """The open disputes, sorted and filtered as asked; by default the most urgent first.
 
@@ -404,23 +390,28 @@ def dispute_queue(
     to sort by (a name of `DISPUTE_SORTS`) and the direction; a bucket ("overdue", "due_soon",
     "later"); `incomplete` for those with required evidence missing; `complete` for those with
     every required kind on file (the ones a response can be drafted for); `written` for those a
-    customer wrote about; `fraud_side` for those the fraud side sent a finding about (ADR 0039).
-    Each row says in "fraud_side" what that finding advises: "do_not_contest", "note" or None.
+    customer wrote about; `case` for those whose customer's fraud case found that ("fraud",
+    "false_alarm" or "open"; ADR 0045).
+    Each row says in "customer_case" what the customer's fraud case found (the verdict, the case,
+    who closed it and when, whether the disputed payment was one of its alerts), or None.
     A merchant user gets the disputes of their own merchant instead (without deadline buckets,
-    and without anything from the fraud side).
+    and without anything about a fraud case).
 
     開いている異議を、頼まれたとおりに並べ、絞り込んで返す。既定は、急ぐものから。
     `only_at_risk` を付けると、期限切れか、48 時間以内に期限が来るものだけ。
     `complete` を付けると、必要な証拠がすべてそろっているもの（反論文を下書きできるもの）だけ。
-    `fraud_side` を付けると、不正の側から記録が届いているものだけ（ADR 0039）。
-    各行の "fraud_side" は、その記録の助言: "do_not_contest"、"note"、なければ None。
-    加盟店ユーザーには、代わりに、自分の加盟店の異議を返す（不正の側からの記録は含めない）。
+    `case` を付けると、顧客の fraud case の判定がそれであるものだけ（ADR 0045）。
+    各行の "customer_case" は、顧客の fraud case が確かめたこと（判定、case、閉じた人と時刻、
+    異議のある支払いがそのアラートの 1 つだったか）。case がなければ None。
+    加盟店ユーザーには、代わりに、自分の加盟店の異議を返す（fraud case のことは含めない）。
     """
     if not access.actor(connection, user_id).may(READ_DISPUTES):
         return scoped.list_disputes(connection, access, user_id)
     if sort not in DISPUTE_SORTS or (bucket is not None and bucket not in DISPUTE_BUCKETS):
         raise ValueError("unknown sort or bucket")
-    items = _queue(connection, now, bucket, incomplete, written, complete, fraud_side)
+    if case is not None and case not in customer_case.VERDICTS:
+        raise ValueError("unknown verdict of a case")
+    items = _queue(connection, now, bucket, incomplete, written, complete, case)
     if only_at_risk:
         items = [item for item in items if item.bucket != "later"]
     keys = {"due": lambda i: i.due_at, "amount": lambda i: i.amount, "merchant": lambda i: i.merchant_id}
@@ -429,12 +420,12 @@ def dispute_queue(
     elif descending:
         items = items[::-1]
     followed = _followed_up(connection)
-    told = _fraud_side(connection)
+    found = customer_case.verdicts(connection)
     return [
         asdict(item)
         | {"evidence_complete": item.evidence_complete, "hours_left": round(item.hours_left, 1)}
         | followed.get(item.dispute_id, NOT_FOLLOWED_UP)
-        | {"fraud_side": told.get(item.dispute_id)}
+        | {"customer_case": found.get(item.dispute_id)}
         for item in items
     ]
 
@@ -475,20 +466,24 @@ def dispute_summary(
     incomplete: bool = False,
     written: bool = False,
     complete: bool = False,
-    fraud_side: bool = False,
+    case: str | None = None,
 ) -> dict:
     """How many open disputes there are: in all, by deadline bucket, with missing evidence, with
-    complete evidence, written about by a customer, with a finding from the fraud side, and matching.
+    complete evidence, written about by a customer, by what the customer's fraud case found, and
+    matching.
 
-    Out: {"open", "overdue", "due_soon", "later", "incomplete", "complete", "written", "fraud_side",
-    "matching"}.
+    Out: {"open", "overdue", "due_soon", "later", "incomplete", "complete", "written",
+    "customer_case": {"fraud", "false_alarm", "open"}, "matching"}.
 
     開いている異議の件数: 全体、期限の区分ごと、証拠が足りないもの、顧客が書いてきたもの、
-    不正の側から記録が届いているもの、絞り込みに合うもの。
+    顧客の fraud case の判定ごと、絞り込みに合うもの。
     """
     access.require(connection, user_id, READ_DISPUTES, "disputes")
+    if case is not None and case not in customer_case.VERDICTS:
+        raise ValueError("unknown verdict of a case")
     everything = work_queue(connection, now)
-    told = _fraud_side(connection)
+    found = customer_case.verdicts(connection)
+    by_verdict = [found.get(item.dispute_id, {}).get("verdict") for item in everything]
     counts = {name: sum(1 for item in everything if item.bucket == name) for name in DISPUTE_BUCKETS}
     return {
         "open": len(everything),
@@ -496,8 +491,8 @@ def dispute_summary(
         "incomplete": sum(1 for item in everything if not item.evidence_complete),
         "complete": sum(1 for item in everything if item.evidence_complete),
         "written": len(_written_about(connection)),
-        "fraud_side": sum(1 for item in everything if item.dispute_id in told),
-        "matching": len(_queue(connection, now, bucket, incomplete, written, complete, fraud_side)),
+        "customer_case": {name: by_verdict.count(name) for name in customer_case.VERDICTS},
+        "matching": len(_queue(connection, now, bucket, incomplete, written, complete, case)),
     }
 
 

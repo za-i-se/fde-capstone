@@ -416,6 +416,7 @@ def ring(ring_id: str, user_id: User, connection: Db, services: Shared) -> dict:
 
 DisputeSort = Literal["urgency", "due", "amount", "merchant"]
 DisputeBucket = Literal["overdue", "due_soon", "later"]
+CaseVerdict = Literal["fraud", "false_alarm", "open"]
 
 
 @router.get("/disputes")
@@ -427,7 +428,7 @@ def disputes(
     incomplete: bool = False,
     complete: bool = False,
     written: bool = False,
-    fraud_side: bool = False,
+    customer_case: CaseVerdict | None = None,
     bucket: DisputeBucket | None = None,
     sort: DisputeSort = "urgency",
     order: Literal["asc", "desc"] = "asc",
@@ -437,18 +438,18 @@ def disputes(
     """The dispute queue, sorted and filtered as asked.
 
     With `at_risk`, what is overdue or due within 48 hours; with `written`, what a customer wrote about;
-    with `complete`, those whose required evidence is all on file; with `fraud_side`, those the
-    fraud side sent a finding about.
+    with `complete`, those whose required evidence is all on file; with `customer_case`, those
+    whose customer's fraud case found that ("fraud", "false_alarm" or "open").
 
     異議のキュー。頼まれたとおりに並べ、絞り込む。
     `at_risk` を付けると、期限切れか、48 時間以内に期限が来るもの。
     `written` を付けると、顧客が書いてきたもの。`complete` を付けると、必要な証拠がそろっているもの。
-    `fraud_side` を付けると、不正の側から記録が届いているもの。
+    `customer_case` を付けると、顧客の fraud case の判定がそれであるもの。
     """
     found = views.dispute_queue(
         connection, services.access, user_id, services.now(), at_risk, sort=sort,
         descending=order == "desc", bucket=bucket, incomplete=incomplete, written=written, complete=complete,
-        fraud_side=fraud_side,
+        case=customer_case,
     )  # fmt: skip
     return found[offset : offset + limit]
 
@@ -461,7 +462,7 @@ def disputes_summary(
     incomplete: bool = False,
     complete: bool = False,
     written: bool = False,
-    fraud_side: bool = False,
+    customer_case: CaseVerdict | None = None,
     bucket: DisputeBucket | None = None,
 ) -> dict:
     """How many open disputes there are, by deadline and matching the filters.
@@ -470,7 +471,7 @@ def disputes_summary(
     """
     return views.dispute_summary(
         connection, services.access, user_id, services.now(), bucket=bucket, incomplete=incomplete,
-        written=written, complete=complete, fraud_side=fraud_side,
+        written=written, complete=complete, case=customer_case,
     )  # fmt: skip
 
 

@@ -291,7 +291,7 @@ tbody tr.selected td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 
 .lead { display: grid; gap: 0.1rem; min-width: 0; }
 .lead-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; white-space: nowrap; }
-.lead-title .person, .lead-title .badge { font-weight: 500; }
+.lead-title .person, .lead-title .badge, .lead-title .quiet { font-weight: 500; }
 .lead-title a { color: var(--text); }
 .lead-title a:hover { color: var(--accent); }
 .lead-sub { color: var(--muted); font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -366,6 +366,7 @@ button.plain { background: transparent; border-color: transparent; }
 .inline-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 
 .hint { color: var(--muted); margin: 0.3rem 0; font-size: 0.88rem; }
+.quiet { color: var(--muted); font-size: 0.88rem; }
 p.ok, p.error { padding: 0.5rem 0.8rem; border-radius: 8px; margin: 0.6rem 0; }
 p.ok { background: var(--ok-bg); color: var(--ok); }
 p.error { background: var(--bad-bg); color: var(--bad); }

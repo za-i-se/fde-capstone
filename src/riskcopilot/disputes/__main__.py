@@ -102,6 +102,7 @@ def main() -> None:
         "complaints": pack.complaints,
         "case_id": pack.case_id,
         "ring_id": pack.ring_id,
+        "customer_case": pack.customer_case and pack.customer_case["verdict"],
         "notes": pack.notes,
     }
     logger.info("%s", json.dumps(summary, indent=2, default=str))

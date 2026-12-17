@@ -59,3 +59,4 @@
 | [0042](0042-a-copilot-answer-gives-its-database-connection-back-while-the-model-thinks.ja.md) | コパイロットの答えは、モデルが考えているあいだ、データベースの接続を返す |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
 | [0044](0044-what-people-do-about-a-disputes-missing-evidence-and-deadline-is-a-recorded-step.ja.md) | Dispute の「足りない証拠」と「期限」について人がすることは、記録されるステップにして、データベースが検査する |
+| [0045](0045-a-dispute-shows-what-the-customers-fraud-case-found-read-from-the-case.ja.md) | Dispute には、顧客の fraud case が確かめたこと（fraud、誤検知、調査中）を出す。毎回、1 つの関数が case から読むので、case を閉じたあとに届いた chargeback にも付く。判定は顧客の case のもので、支払いのものではない。ページがそう伝える |

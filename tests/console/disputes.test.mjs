@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { askedOfMerchant, followUpMarks, fraudSideMark, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
+import { askedOfMerchant, customerCaseMark, customerCaseText, followUpMarks, stepText } from "../../src/riskcopilot/console/static/js/disputes.js";
 import { setLanguage, t } from "../../src/riskcopilot/console/static/js/i18n.js";
 
 const AT = "2026-12-01T09:00:00+00:00";
@@ -60,18 +60,38 @@ test("a merchant's own row is marked only while the dispute is open and evidence
   }
 });
 
-test("a row the fraud side sent a finding about is marked, red only when it says not to contest / 不正の側から記録が届いている行に印を付ける。赤は「反論しない」のときだけ", () => {
-  assert.equal(fraudSideMark({ fraud_side: null }), null);
-  assert.equal(fraudSideMark({}), null);
-  assert.equal(fraudSideMark({ fraud_side: "something_else" }), null);
-  assert.deepEqual(fraudSideMark({ fraud_side: "do_not_contest" }), ["badge bad", "From the fraud side", "Do not contest: accept the chargeback."]);
-  assert.deepEqual(fraudSideMark({ fraud_side: "note" }), ["badge", "From the fraud side", "Consider it before you respond."]);
+test("a row says what the customer's fraud case found, red only for fraud, and the sentence says it is the customer's case / 行に、顧客の fraud case の判定を出す。赤は fraud だけ。文は、顧客の case のことだと伝える", () => {
+  const fraud = { verdict: "fraud", case_id: 812, closed_by: "u-analyst-1", closed_at: AT, payment_alerted: false };
+  const alarm = { verdict: "false_alarm", case_id: 77, closed_by: "u-analyst-2", closed_at: AT, payment_alerted: true };
+  const open = { verdict: "open", case_id: 9, closed_by: null, closed_at: null, payment_alerted: true };
+
+  assert.equal(customerCaseMark({ customer_case: null }), null);
+  assert.equal(customerCaseMark({}), null);
+  assert.equal(customerCaseMark({ customer_case: { verdict: "something_else" } }), null);
+  assert.deepEqual(customerCaseMark({ customer_case: fraud }).slice(0, 2), ["badge bad", "Case: fraud"]);
+  assert.deepEqual(customerCaseMark({ customer_case: alarm }).slice(0, 2), ["badge", "Case: false alarm"]);
+  assert.deepEqual(customerCaseMark({ customer_case: open }).slice(0, 2), ["quiet", "Case: open"]);
+  assert.equal(customerCaseMark({ customer_case: fraud })[2], customerCaseText(fraud));
+  assert.equal(customerCaseText(fraud), "Case 812 of this customer was closed as fraud (u-analyst-1, 2026-12-01 09:00 UTC). This payment is not one of the alerts of that case.");
+  assert.equal(customerCaseText(alarm), "Case 77 of this customer was closed as a false alarm (u-analyst-2, 2026-12-01 09:00 UTC). This payment is one of the alerts of that case.");
+  assert.equal(customerCaseText(open), "Case 9 of this customer is open: the investigation is not finished. This payment is one of the alerts of that case.");
+  assert.equal(customerCaseText(null), "This customer has no fraud case.");
   setLanguage("ja");
   try {
-    assert.equal(t("From the fraud side"), "不正の担当から");
-    assert.equal(t("Do not contest: accept the chargeback."), "反論しないでください: chargeback を受け入れます。");
-    assert.equal(t("Consider it before you respond."), "回答の前に考慮してください。");
-    assert.equal(t("From the fraud side (3)"), "不正の担当から（3）");
+    assert.equal(t(customerCaseText(fraud)), "この顧客の Case 812 は、fraud として完了しています（u-analyst-1、2026-12-01 09:00 UTC）。この支払いは、その Case の Alert には入っていません。");
+    assert.equal(t(customerCaseText(alarm)), "この顧客の Case 77 は、誤検知として完了しています（u-analyst-2、2026-12-01 09:00 UTC）。この支払いは、その Case の Alert の 1 つです。");
+    assert.equal(t(customerCaseText(open)), "この顧客の Case 9 は、調査中です。この支払いは、その Case の Alert の 1 つです。");
+    assert.equal(t(customerCaseText({ ...open, payment_alerted: false })), "この顧客の Case 9 は、調査中です。この支払いは、その Case の Alert には入っていません。");
+    assert.equal(t(customerCaseText({ ...fraud, payment_alerted: true })).endsWith("この支払いは、その Case の Alert の 1 つです。"), true);
+    assert.equal(t(customerCaseText({ ...alarm, payment_alerted: false })).endsWith("この支払いは、その Case の Alert には入っていません。"), true);
+    assert.equal(t(customerCaseText(null)), "この顧客には fraud case がありません。");
+    assert.equal(t("Case: fraud (235)"), "Case: 不正（235）");
+    assert.equal(t("Case 812 of this customer was closed as fraud (u-analyst-1, 2026-12-01 09:00 UTC). Do not contest: accept the chargeback."), "この顧客の Case 812 は、fraud として完了しています（u-analyst-1、2026-12-01 09:00 UTC）。反論しないでください: chargeback を受け入れます。");
+    assert.equal(t("Case 812 of this customer was closed as fraud (u-analyst-1, 2026-12-01 09:00 UTC). Consider it before you respond."), "この顧客の Case 812 は、fraud として完了しています（u-analyst-1、2026-12-01 09:00 UTC）。回答の前に考慮してください。");
+    assert.equal(t("Customer's case"), "顧客の Case");
+    assert.equal(t("Case: fraud"), "Case: 不正");
+    assert.equal(t("Case: false alarm"), "Case: 誤検知");
+    assert.equal(t("Case: open"), "Case: 調査中");
   } finally {
     setLanguage("en");
   }
