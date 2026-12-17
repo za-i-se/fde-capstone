@@ -27,11 +27,148 @@ const BUCKETS = { overdue: "Overdue", due_soon: "Due in 48 hours", later: "Later
 const EVIDENCE_KINDS = ["order_confirmation", "delivery_proof", "customer_history", "merchant_notes"];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const LOOK_AGAIN_MS = 3000;
+// Why a deadline was missed: the codes the server stores, in the order they are offered.
+// 期限を過ぎた理由: サーバーが保存するコード。選択肢に出す順。
+const OVERDUE_REASONS = ["evidence_missing", "merchant_did_not_answer", "missed_by_us", "not_worth_contesting", "other"];
 const UPLOAD_STATUS = {
   received: ["badge", "Received, being read"],
   added: ["badge ok", "Added to the dispute"],
   rejected: ["badge warn", "Not accepted"],
 };
+
+/**
+ * What was done about a dispute, as marks for its row: the merchant was asked, the team lead
+ * decided, a missed deadline was recorded. Example: {decision: "accept"} -> "Accepted".
+ *
+ * dispute について行われたことを、行に付ける印にする: 加盟店に依頼した、チームリーダーが決めた、
+ * 過ぎた期限を記録した。
+ */
+export function followUpMarks(row) {
+  const marks = [];
+  if (row.overdue_recorded) marks.push(["badge", "Loss recorded"]);
+  if (row.decision === "accept") marks.push(["badge warn", "Accepted"]);
+  if (row.decision === "contest") marks.push(["badge ok", "Contest"]);
+  if (row.asked_at) marks.push(["badge", "Merchant asked"]);
+  return marks;
+}
+
+/**
+ * The marks of `followUpMarks` as elements, or a dash. / `followUpMarks` の印を要素にする。なければ「—」。
+ */
+function followUp(row) {
+  const marks = followUpMarks(row);
+  return marks.length ? h("span", null, marks.map(([look, text]) => h("span", { class: look }, text))) : "—";
+}
+
+/**
+ * One recorded step as a sentence. Example: an accepted dispute ->
+ * "The team lead decided to accept the chargeback (u-approver1-1, 2026-12-01 09:00 UTC)".
+ *
+ * 記録されたステップ1つを、文にする。
+ */
+export function stepText(step) {
+  const who = `(${step.by}, ${when(step.at)})`;
+  const detail = step.detail || {};
+  if (step.kind === "evidence_requested") return `Asked the merchant for: ${(detail.kinds || []).map(words).join(", ")} ${who}`;
+  if (step.kind === "decided") {
+    return detail.decision === "accept" ? `The team lead decided to accept the chargeback ${who}` : `The team lead decided to contest ${who}`;
+  }
+  if (step.kind === "overdue_recorded") return `Missed deadline recorded: ${words(detail.reason)}. Loss: ${money(detail.loss, detail.currency)} ${who}`;
+  return `${words(step.kind)} ${who}`;
+}
+
+/**
+ * What people did about missing evidence and the deadline (ADR 0044), oldest first. A note is
+ * shown as it was written.
+ *
+ * 足りない証拠と期限について、人がしたこと（ADR 0044）。古い順。メモは、書かれたまま出す。
+ */
+function stepsBlock(steps) {
+  if (!steps || !steps.length) return null;
+  return section(
+    "Follow-up",
+    h("ul", null, steps.map((step) => h("li", null, stepText(step), step.note ? h("p", { class: "hint" }, raw(step.note)) : null))),
+    h("p", { class: "hint" }, "Recorded steps. The dispute's status follows the network's file and is not changed by them."),
+  );
+}
+
+/**
+ * A small form that posts to one of the follow-up routes and draws the dispute again.
+ * In: the fields, the button's text, a function that gives [path, body], what to say afterwards.
+ *
+ * フォローアップの経路の1つに送り、dispute を描き直す、小さなフォーム。
+ */
+function stepForm(fields, button, request, done, status, reload) {
+  const send = h("button", { type: "submit" }, button);
+  return h(
+    "form",
+    {
+      class: "row",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const [path, body] = request();
+        const stored = await busy(send, status, () => post(path, body));
+        if (stored) reload(done);
+      },
+    },
+    fields,
+    send,
+  );
+}
+
+/**
+ * The follow-up steps this person may take on this dispute now. The server says where the
+ * deadline stands (`found.deadline`); the page reads no clock of its own.
+ *
+ *   an analyst, evidence missing, deadline not passed   -> ask the merchant
+ *   the team lead (an approver), 48 hours or less left  -> accept or contest, with a reason
+ *   the team lead, deadline passed, nothing recorded    -> record the reason; the loss is the amount
+ *
+ * この人が、いま、この dispute でできるフォローアップ。期限がどこにあるかは、サーバーが伝える
+ * （`found.deadline`）。ページは、自分の時計を読まない。
+ */
+function followUpForms(me, found, status, reload) {
+  const dispute = found.dispute;
+  const base = `/api/disputes/${encodeURIComponent(dispute.dispute_id)}`;
+  const recorded = (found.steps || []).some((step) => step.kind === "overdue_recorded");
+  const forms = [];
+  if (dispute.status !== "open" || found.representment) return forms;
+  if (me.permissions.includes("request_evidence") && found.evidence && found.evidence.missing.length && found.deadline !== "overdue") {
+    const note = h("input", { type: "text", maxlength: 300, placeholder: "A short note for the merchant (optional)", "aria-label": "Note for the merchant" });
+    forms.push(
+      stepForm([note], "Ask the merchant for the missing evidence", () => [`${base}/evidence-request`, { note: note.value }], "The merchant was asked. They see the request on their own screen.", status, reload),
+    );
+  }
+  if (me.permissions.includes("decide_disputes") && found.deadline === "due_soon") {
+    const decision = h("select", { required: true, "aria-label": "Decision" }, h("option", { value: "accept" }, "Accept the chargeback"), h("option", { value: "contest" }, "Contest"));
+    const reason = h("input", { type: "text", required: true, maxlength: 300, placeholder: "Why", "aria-label": "Reason" });
+    forms.push(stepForm([decision, reason], "Record the decision", () => [`${base}/decision`, { decision: decision.value, reason: reason.value }], "The decision was recorded.", status, reload));
+  }
+  if (me.permissions.includes("decide_disputes") && found.deadline === "overdue" && !recorded) {
+    const reason = h("select", { required: true, "aria-label": "Why the deadline was missed" }, OVERDUE_REASONS.map((name) => h("option", { value: name }, words(name))));
+    const note = h("input", { type: "text", maxlength: 300, placeholder: "A short note (optional)", "aria-label": "Note" });
+    forms.push(
+      stepForm([reason, note], "Record the missed deadline", () => [`${base}/overdue-record`, { reason: reason.value, note: note.value }], "The reason and the loss were recorded.", status, reload),
+    );
+  }
+  return forms;
+}
+
+/**
+ * What the operator asked a merchant for: the newest request, with its note as written.
+ *
+ * 運営側が加盟店に依頼したもの: いちばん新しい依頼と、書かれたままのメモ。
+ */
+function requestNotice(requests) {
+  if (!requests || !requests.length) return null;
+  const latest = requests[requests.length - 1];
+  return h(
+    "div",
+    null,
+    message("error", `You were asked for: ${latest.kinds.map(words).join(", ")} (${when(latest.at)})`),
+    latest.note ? h("p", { class: "hint" }, raw(latest.note)) : null,
+  );
+}
 
 /**
  * The short view of one dispute next to the list. / 一覧の横に出す、異議1件の要点。
@@ -118,6 +255,7 @@ async function list(main, me, params) {
   const listing = table(
     [
       { title: "Dispute", cell: (row) => lead(h("a", { href: `#disputes/${row.dispute_id}` }, row.dispute_id), `${row.reason_code} · ${words(row.category)}`) },
+      { title: "Follow-up", cell: (row) => followUp(row) },
       { title: sortable("Time left", "urgency", "asc"), cell: (row) => h("span", { class: `badge bucket-${row.bucket}` }, hoursLeft(row.hours_left)) },
       { title: sortable("Due", "due", "asc"), cell: (row) => moment(shortWhen(row.due_at), when(row.due_at)) },
       { title: sortable("Amount", "amount", "desc"), class: "number strong", cell: (row) => money(row.amount) },
@@ -346,7 +484,7 @@ function uploadsTable(uploads) {
  *
  * 加盟店ユーザーに見せる、証拠の部分: 異議に必要な種類、そろっている種類、そして、ファイルを出すフォーム。
  */
-function submitBlock(dispute, needed, uploads, status, reload) {
+function submitBlock(dispute, needed, uploads, status, reload, requests = []) {
   const kind = h(
     "select",
     { required: true, "aria-label": "What the file is" },
@@ -381,6 +519,7 @@ function submitBlock(dispute, needed, uploads, status, reload) {
     : message("ok", "Every required kind of evidence is on file.");
   return section(
     "Evidence",
+    needed.missing.length ? requestNotice(requests) : null,
     state,
     facts([
       ["Needed for this reason", needed.required.map(words).join(", ") || "nothing listed"],
@@ -452,6 +591,7 @@ async function detail(main, me, disputeId, note = "") {
       send,
     );
   }
+  const forms = followUpForms(me, found, status, reload);
   fill(
     main,
     h("p", { class: "crumb" }, h("a", { href: "#disputes" }, "← Disputes")),
@@ -478,10 +618,11 @@ async function detail(main, me, disputeId, note = "") {
     found.evidence ? evidenceBlock(found.evidence) : null,
     found.evidence && uploads.length ? section("Submitted by the merchant from the console", uploadsTable(uploads)) : null,
     found.evidence_needed && me.permissions.includes("submit_evidence")
-      ? submitBlock(dispute, found.evidence_needed, uploads, status, reload)
+      ? submitBlock(dispute, found.evidence_needed, uploads, status, reload, found.evidence_requests)
       : null,
+    stepsBlock(found.steps),
     found.evidence ? draftBlock(found.draft) : null,
-    steps.length || submit ? section("Next step", h("div", { class: "row" }, steps), submit, status) : null,
+    steps.length || submit || forms.length ? section("Next step", h("div", { class: "row" }, steps), submit, forms, status) : null,
   );
 }
 

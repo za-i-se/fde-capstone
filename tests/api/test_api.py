@@ -13,6 +13,7 @@ NEG-01（カード番号の全桁）、NEG-02（他の加盟店の記録）、NE
 
 import hashlib
 import re
+from datetime import timedelta
 from typing import get_args
 
 import psycopg
@@ -837,6 +838,109 @@ def test_analyst_drafts_through_the_api_and_others_cannot(site):
     drafted = site.login(ANALYST_3).post(f"/api/disputes/{dispute_id}/draft")
     assert drafted.status_code == 200
     assert drafted.json()["status"] in ("drafted", "degraded", "insufficient_evidence")
+
+
+def test_dispute_follow_up_goes_through_the_api_by_role_and_by_the_deadline(site):
+    """Ask, decide and record through the API (ADR 0044): who may, when, and what each person then sees.
+
+    The dispute's deadline is moved around the application's clock: five days ahead (an analyst
+    asks the merchant, the team lead cannot decide yet), ten hours ahead (the team lead decides),
+    one hour past (the team lead records the reason, once). The dispute's page says where the
+    deadline stands and lists the steps for staff; the merchant sees only the request.
+
+    依頼・判断・記録を、API 経由で行う（ADR 0044）: 誰ができるか、いつできるか、そのあと誰に何が見えるか。
+    dispute の期限を、アプリの時計の前後に動かす: 5 日先（アナリストが加盟店に依頼する。チームリーダーは、
+    まだ決められない）、10 時間先（チームリーダーが決める）、1 時間過ぎ（チームリーダーが理由を記録する。
+    1 回だけ）。
+    dispute のページは、期限が今どこにあるかを伝え、社員にはステップを並べる。加盟店には、依頼だけが見える。
+    """
+    owner, now = site.world.owner, site.services.now()
+    analyst, lead, merchant = site.login(ANALYST_1), site.login(APPROVER_1), site.login(MERCHANT_A_USER)
+    mine = [
+        row["dispute_id"] for row in merchant.get("/api/disputes?limit=200").json() if row["status"] == "open"
+    ]
+    dispute_id = next(d for d in mine if analyst.get(f"/api/disputes/{d}").json()["evidence"]["missing"])
+    path = f"/api/disputes/{dispute_id}"
+    due_before = owner.execute("SELECT due_at FROM disputes WHERE dispute_id = %s", (dispute_id,)).fetchone()[
+        0
+    ]
+
+    def due_in(**ahead) -> None:
+        """Move the dispute's deadline to that long after now.
+
+        dispute の期限を、今からその時間だけ先に動かす。
+        """
+        owner.execute(
+            "UPDATE disputes SET due_at = %s WHERE dispute_id = %s", (now + timedelta(**ahead), dispute_id)
+        )
+        owner.commit()
+
+    try:
+        due_in(days=5)
+        by_support = site.login(SUPPORT).post(f"{path}/evidence-request", json={})
+        with_a_phone = analyst.post(f"{path}/evidence-request", json={"note": "Call +91 98765 43210."})
+        asked = analyst.post(f"{path}/evidence-request", json={"note": "Please send the signed receipt."})
+        asked_again = analyst.post(f"{path}/evidence-request", json={})
+        too_early = lead.post(f"{path}/decision", json={"decision": "accept", "reason": "No proof."})
+        for_merchant = merchant.get(path).json()
+        later = analyst.get(path).json()
+
+        due_in(hours=10)
+        by_analyst = analyst.post(f"{path}/decision", json={"decision": "accept", "reason": "No proof."})
+        no_reason = lead.post(f"{path}/decision", json={"decision": "accept", "reason": "  "})
+        decided = lead.post(
+            f"{path}/decision", json={"decision": "accept", "reason": "No proof of delivery."}
+        )
+        not_drafted = analyst.post(f"{path}/draft").json()
+        due_soon = analyst.get(path).json()
+        row = next(
+            r
+            for r in analyst.get("/api/disputes?bucket=due_soon&limit=200").json()
+            if r["dispute_id"] == dispute_id
+        )
+
+        due_in(hours=-1)
+        late_decision = lead.post(f"{path}/decision", json={"decision": "contest", "reason": "Too late."})
+        unknown_reason = lead.post(f"{path}/overdue-record", json={"reason": "forgot"})
+        recorded = lead.post(
+            f"{path}/overdue-record", json={"reason": "merchant_did_not_answer", "note": "Asked once."}
+        )
+        twice = site.login(APPROVER_2).post(f"{path}/overdue-record", json={"reason": "other"})
+        overdue = analyst.get(path).json()
+        nowhere = lead.post("/api/disputes/CB-NOT-THERE/overdue-record", json={"reason": "other"})
+    finally:
+        owner.rollback()
+        owner.execute("UPDATE disputes SET due_at = %s WHERE dispute_id = %s", (due_before, dispute_id))
+        owner.commit()
+
+    assert (by_support.status_code, with_a_phone.status_code) == (403, 422)
+    assert "98765" not in with_a_phone.text
+    assert asked.status_code == 200 and asked.json()["kinds"] == later["evidence"]["missing"]
+    assert asked_again.status_code == 403 and "24 hours" in asked_again.json()["error"]
+    assert too_early.status_code == 403 and "not escalated yet" in too_early.json()["error"]
+    assert [(r["kinds"], r["note"]) for r in for_merchant["evidence_requests"]] == [
+        (asked.json()["kinds"], "Please send the signed receipt.")
+    ]
+    assert "steps" not in for_merchant and ANALYST_1 not in str(for_merchant)
+    assert later["deadline"] == "later" and [step["kind"] for step in later["steps"]] == [
+        "evidence_requested"
+    ]
+
+    assert (by_analyst.status_code, no_reason.status_code, decided.status_code) == (403, 422, 200)
+    assert not_drafted["status"] == "not_contested" and APPROVER_1 in not_drafted["message"]
+    assert due_soon["deadline"] == "due_soon"
+    assert row["decision"] == "accept" and row["asked_at"] and row["overdue_recorded"] is False
+
+    assert late_decision.status_code == 403 and unknown_reason.status_code == 422
+    assert recorded.status_code == 200 and recorded.json()["loss"] == float(overdue["dispute"]["amount"])
+    assert twice.status_code == 403 and nowhere.status_code == 404
+    assert overdue["deadline"] == "overdue"
+    assert [step["kind"] for step in overdue["steps"]] == [
+        "evidence_requested",
+        "decided",
+        "overdue_recorded",
+    ]
+    assert last_audit(site, APPROVER_1)[:3] == ("dispute_step", "done", f"dispute:{dispute_id}")
 
 
 # --- the copilot through the API / API 経由のコパイロット ---

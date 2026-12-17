@@ -57,17 +57,25 @@ READ_AUDIT_LOG = "read_audit_log"
 READ_ACTIONS = "read_actions"
 USE_COPILOT = "use_copilot"
 SUBMIT_SOURCE_FILES = "submit_source_files"
+# Asking a merchant for the evidence a dispute lacks (analysts), and deciding on an escalated
+# dispute or recording a missed deadline (the team lead, who is an approver here): ADR 0044.
+# dispute に足りない証拠を加盟店に依頼すること（アナリスト）。エスカレーションされた dispute について
+# 決めること、過ぎた期限を記録すること（チームリーダー。ここでは承認者）: ADR 0044。
+REQUEST_EVIDENCE = "request_evidence"
+DECIDE_DISPUTES = "decide_disputes"
 
 _READING = {READ_CASES, READ_DISPUTES, READ_TRANSACTIONS, SEARCH, USE_COPILOT}
 PERMISSIONS: dict[str, frozenset[str]] = {
     SUPPORT_AGENT: frozenset({READ_CASES, SEARCH, USE_COPILOT}),
     ANALYST: frozenset(
         _READING
-        | {WORK_CASES, READ_RESTRICTED_NOTES, WRITE_CASE_NOTES, READ_ACTIONS}
+        | {WORK_CASES, READ_RESTRICTED_NOTES, WRITE_CASE_NOTES, READ_ACTIONS, REQUEST_EVIDENCE}
         | {PROPOSE_PAYOUT_HOLD, PROPOSE_BLOCK, PROPOSE_REFUND, PROPOSE_REPRESENTMENT}
     ),
-    APPROVER_L1: frozenset(_READING | {APPROVE_SINGLE, READ_ACTIONS}),
-    APPROVER_L2: frozenset(_READING | {APPROVE_SINGLE, APPROVE_ANY, READ_RESTRICTED_NOTES, READ_ACTIONS}),
+    APPROVER_L1: frozenset(_READING | {APPROVE_SINGLE, READ_ACTIONS, DECIDE_DISPUTES}),
+    APPROVER_L2: frozenset(
+        _READING | {APPROVE_SINGLE, APPROVE_ANY, READ_RESTRICTED_NOTES, READ_ACTIONS, DECIDE_DISPUTES}
+    ),
     MERCHANT_USER: frozenset({READ_OWN_MERCHANT, SUBMIT_EVIDENCE}),
     ADMINISTRATOR: frozenset({MANAGE_USERS, SUBMIT_SOURCE_FILES}),
     COMPLIANCE: frozenset({READ_AUDIT_LOG, READ_ACTIONS}),

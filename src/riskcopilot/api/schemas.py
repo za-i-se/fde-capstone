@@ -55,6 +55,40 @@ class CloseIn(Strict):
     outcome: Literal["fraud", "false_alarm"]
 
 
+Note = Annotated[str, StringConstraints(max_length=300, strip_whitespace=True)]
+
+
+class EvidenceRequestIn(Strict):
+    """A short note for the merchant with the request for evidence (optional).
+
+    証拠の依頼に添える、加盟店向けの短いメモ（任意）。
+    """
+
+    note: Note = ""
+
+
+class DisputeDecisionIn(Strict):
+    """The team lead's decision on an escalated dispute, with its reason.
+
+    エスカレーションされた dispute についての、チームリーダーの判断と、その理由。
+    """
+
+    decision: Literal["accept", "contest"]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=300, strip_whitespace=True)]
+
+
+class OverdueIn(Strict):
+    """Why a dispute's deadline was missed, and an optional note.
+
+    dispute の期限を過ぎた理由と、任意のメモ。
+    """
+
+    reason: Literal[
+        "evidence_missing", "merchant_did_not_answer", "missed_by_us", "not_worth_contesting", "other"
+    ]
+    note: Note = ""
+
+
 class ProposeIn(Strict):
     """A proposal for a privileged action. / 特権操作の提案。"""
 

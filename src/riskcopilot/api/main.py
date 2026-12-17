@@ -35,6 +35,7 @@ from fastapi.staticfiles import StaticFiles
 
 from riskcopilot import __version__, tracing
 from riskcopilot.access.control import AccessDenied
+from riskcopilot.access.dispute_steps import StepRejected
 from riskcopilot.access.notes import NoteRejected
 from riskcopilot.access.sessions import LOCKED, LoginRefused
 from riskcopilot.access.uploads import UploadRejected
@@ -253,6 +254,14 @@ def create_app(services: Services | None = None) -> FastAPI:
     @app.exception_handler(NoteRejected)
     async def note_rejected(request: Request, error: NoteRejected) -> JSONResponse:
         """A note that holds a clear value or is empty. / 平文の値を含むメモ、または空のメモ。"""
+        return _error(422, str(error))
+
+    @app.exception_handler(StepRejected)
+    async def step_rejected(request: Request, error: StepRejected) -> JSONResponse:
+        """A note on a dispute step that holds a clear value or is too long.
+
+        dispute のステップのメモが、平文の値を含むか、長すぎる。
+        """
         return _error(422, str(error))
 
     @app.exception_handler(UploadRejected)

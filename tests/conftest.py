@@ -113,7 +113,8 @@ def labels(out):
 
 
 TABLES = [
-    "source_files", "dispute_findings", "a2a_outbox", "chat_messages", "conversations", "sessions",
+    "source_files", "dispute_steps", "dispute_findings", "a2a_outbox", "chat_messages", "conversations",
+    "sessions",
     "simulator.operations",
     "case_events", "action_approvals",
     "actions", "case_notes", "user_roles", "users", "audit_log", "drafts", "llm_calls", "chunks",

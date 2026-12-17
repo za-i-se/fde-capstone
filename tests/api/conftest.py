@@ -90,7 +90,8 @@ def tidy(site):
     owner.rollback()
     owner.execute("SET session_replication_role = replica")
     owner.execute(
-        "TRUNCATE sessions, simulator.operations, case_events, action_approvals, actions, evidence_uploads"
+        "TRUNCATE sessions, simulator.operations, case_events, action_approvals, actions, evidence_uploads, "
+        "dispute_steps"
     )
     owner.execute("SET session_replication_role = DEFAULT")
     owner.commit()

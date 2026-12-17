@@ -330,6 +330,21 @@ def draft_representment(
             "would argue that the cardholder made it. Accept the chargeback, or take it up with the "
             "fraud team.",
         )
+    accepted = connection.execute(
+        "SELECT detail ->> 'decision', by_user FROM dispute_steps WHERE dispute_id = %s AND kind = 'decided' "
+        "ORDER BY at DESC, step_id DESC LIMIT 1",
+        (dispute_id,),
+    ).fetchone()
+    if accepted and accepted[0] == "accept":
+        # The team lead decided to accept this chargeback (ADR 0044): no letter is drafted, and no
+        # model is asked. A later decision to contest opens the way again.
+        # チームリーダーが、この chargeback を受け入れると決めた（ADR 0044）: 反論文は下書きせず、モデルにも
+        # 尋ねない。あとで「反論する」と決め直せば、また下書きできる。
+        return DraftResult(
+            dispute_id,
+            NOT_CONTESTED,
+            message=f"Not contested: the team lead ({accepted[1]}) decided to accept this chargeback.",
+        )
     if not pack.sufficient:
         missing = ", ".join(_words(name) for name in pack.missing) or "the list of required evidence"
         result = DraftResult(

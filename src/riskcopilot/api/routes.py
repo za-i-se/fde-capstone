@@ -22,16 +22,29 @@ import psycopg
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Path, Query, Request, Response
 
 from riskcopilot import tracing
-from riskcopilot.access import case_files, notes, sessions, source_files, unmask, uploads, users, views
+from riskcopilot.access import (
+    case_files,
+    dispute_steps,
+    notes,
+    sessions,
+    source_files,
+    unmask,
+    uploads,
+    users,
+    views,
+)  # fmt: skip
 from riskcopilot.access.roles import READ_AUDIT_LOG, permissions_of
 from riskcopilot.api.schemas import (
     ActionType,
     ChatIn,
     CloseIn,
     DecideIn,
+    DisputeDecisionIn,
+    EvidenceRequestIn,
     LanguageIn,
     LoginIn,
     NoteIn,
+    OverdueIn,
     ProposeIn,
     ReverseIn,
     RoleIn,
@@ -456,7 +469,7 @@ def disputes_summary(
 @router.get("/disputes/{dispute_id}")
 def dispute(dispute_id: str, user_id: User, connection: Db, services: Shared) -> dict:
     """One dispute with its evidence pack and latest draft. / 異議1件と、証拠の一式、最新の下書き。"""
-    return views.get_dispute(connection, services.access, user_id, dispute_id)
+    return views.get_dispute(connection, services.access, user_id, dispute_id, services.now())
 
 
 @router.post("/disputes/{dispute_id}/evidence", status_code=202, dependencies=[Changing])
@@ -486,6 +499,54 @@ def submit_evidence(
         )  # fmt: skip
     connection.commit()
     return taken
+
+
+@router.post("/disputes/{dispute_id}/evidence-request", dependencies=[Changing])
+def ask_for_evidence(
+    dispute_id: str, body: EvidenceRequestIn, user_id: User, connection: Db, services: Shared
+) -> dict:
+    """An analyst asks the merchant for the documents the dispute still lacks; the request is recorded.
+
+    Which documents are missing is worked out by the server, not sent by the page.
+
+    アナリストが、dispute にまだ足りない文書を加盟店に依頼する。依頼は記録される。
+    どの文書が足りないかは、サーバーが求める。ページからは送らない。
+    """
+    asked = dispute_steps.request_evidence(
+        connection, services.access, user_id, dispute_id, body.note, services.now()
+    )
+    connection.commit()
+    return asked
+
+
+@router.post("/disputes/{dispute_id}/decision", dependencies=[Changing])
+def decide_dispute(
+    dispute_id: str, body: DisputeDecisionIn, user_id: User, connection: Db, services: Shared
+) -> dict:
+    """The team lead (an approver) accepts or contests a dispute with 48 hours or less left.
+
+    チームリーダー（承認者）が、期限まで 48 時間以内の dispute を、受け入れるか、反論するかを決める。
+    """
+    decided = dispute_steps.decide(
+        connection, services.access, user_id, dispute_id, body.decision, body.reason, services.now()
+    )
+    connection.commit()
+    return decided
+
+
+@router.post("/disputes/{dispute_id}/overdue-record", dependencies=[Changing])
+def record_missed_deadline(
+    dispute_id: str, body: OverdueIn, user_id: User, connection: Db, services: Shared
+) -> dict:
+    """The team lead (an approver) records why a deadline was missed; the loss is the dispute's amount.
+
+    チームリーダー（承認者）が、期限を過ぎた理由を記録する。損失は、dispute の金額。
+    """
+    kept = dispute_steps.record_overdue(
+        connection, services.access, user_id, dispute_id, body.reason, body.note, services.now()
+    )
+    connection.commit()
+    return kept
 
 
 @router.post("/disputes/{dispute_id}/draft", dependencies=[Changing])

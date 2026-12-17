@@ -24,7 +24,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from riskcopilot import tracing
-from riskcopilot.access import case_files, notes, scoped, uploads
+from riskcopilot.access import case_files, dispute_steps, notes, scoped, uploads
 from riskcopilot.access.control import Access
 from riskcopilot.access.roles import (
     APPROVE_SINGLE,
@@ -34,7 +34,7 @@ from riskcopilot.access.roles import (
     READ_RESTRICTED_NOTES,
     READ_TRANSACTIONS,
 )
-from riskcopilot.disputes.deadlines import work_queue
+from riskcopilot.disputes.deadlines import bucket_of, work_queue
 from riskcopilot.disputes.drafting import draft_representment
 from riskcopilot.disputes.evidence import assemble
 from riskcopilot.llm.gateway import LlmGateway
@@ -394,10 +394,39 @@ def dispute_queue(
         items = sorted(items, key=keys[sort], reverse=descending)
     elif descending:
         items = items[::-1]
+    followed = _followed_up(connection)
     return [
-        asdict(item) | {"evidence_complete": item.evidence_complete, "hours_left": round(item.hours_left, 1)}
+        asdict(item)
+        | {"evidence_complete": item.evidence_complete, "hours_left": round(item.hours_left, 1)}
+        | followed.get(item.dispute_id, NOT_FOLLOWED_UP)
         for item in items
     ]
+
+
+# What a dispute's row says when nobody has asked, decided or recorded anything yet.
+# まだ誰も、依頼も、判断も、記録もしていない dispute の行に入れるもの。
+NOT_FOLLOWED_UP = {"asked_at": None, "decision": None, "overdue_recorded": False}
+
+
+def _followed_up(connection: psycopg.Connection) -> dict[str, dict]:
+    """For each dispute with steps: when evidence was last asked for, the latest decision, and whether
+    a missed deadline was recorded (ADR 0044).
+
+    Example: {"CB-74162": {"asked_at": ..., "decision": "accept", "overdue_recorded": False}}.
+
+    ステップのある dispute ごとに: 最後に証拠を依頼した時刻、最新の判断、過ぎた期限を記録したかどうか
+    （ADR 0044）。
+    """
+    rows = connection.execute(
+        "SELECT dispute_id, max(at) FILTER (WHERE kind = 'evidence_requested'), "
+        "(array_agg(detail ->> 'decision' ORDER BY at DESC, step_id DESC) "
+        "FILTER (WHERE kind = 'decided'))[1], "
+        "coalesce(bool_or(kind = 'overdue_recorded'), false) FROM dispute_steps GROUP BY dispute_id"
+    ).fetchall()
+    return {
+        dispute_id: {"asked_at": asked_at, "decision": decision, "overdue_recorded": recorded}
+        for dispute_id, asked_at, decision, recorded in rows
+    }
 
 
 def dispute_summary(
@@ -456,7 +485,9 @@ def overview(connection: psycopg.Connection, access: Access, user_id: str, now: 
     return numbers
 
 
-def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, dispute_id: str) -> dict:
+def get_dispute(
+    connection: psycopg.Connection, access: Access, user_id: str, dispute_id: str, now: datetime | None = None
+) -> dict:
     """One dispute: for staff the evidence pack and the latest draft, for a merchant user their own dispute.
 
     Both get what was submitted from the console for this dispute and what became of it. A
@@ -466,6 +497,11 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
     Raises `LookupError` when staff ask for a dispute that does not exist. A merchant user who
     asks for another merchant's dispute is refused like for one that does not exist (recorded).
 
+    Staff also get the steps people took about missing evidence and the deadline, and with `now`
+    where the deadline stands ("overdue", "due_soon", "later"), so that the page offers the step
+    that is possible without reading a clock of its own. A merchant user gets only what the
+    operator asked them for (ADR 0044).
+
     Staff also get what the customer wrote about this payment (complaints by email, chat, form or
     call note), as stored: card numbers, names, emails and phone numbers were replaced by tokens
     when the message was taken in. A merchant user does not get these messages.
@@ -474,6 +510,9 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
     社員には、この支払いについて顧客が書いたもの（メール・チャット・フォーム・通話メモの苦情）も返す。
     保存してあるとおりの文章で、カード番号・氏名・メール・電話番号は、取り込みのときにトークンに置き換えてある。
     加盟店ユーザーには、これらを返さない。
+    社員には、足りない証拠と期限について人がしたこと（ステップ）も返す。`now` を渡すと、期限が今どこに
+    あるか（"overdue"、"due_soon"、"later"）も返す。ページが、自分の時計を読まずに、できる操作だけを
+    出せるようにするため。加盟店ユーザーには、運営側から依頼されたことだけを返す（ADR 0044）。
     どちらにも、この異議にコンソールから出されたものと、その結果を返す。加盟店ユーザーには、必要な証拠の種類・
     そろっている種類・足りない種類を返す。文書の文章は返さない。
     社員が存在しない異議を求めたときは `LookupError`。加盟店ユーザーが他の加盟店の異議を求めたときは、
@@ -485,6 +524,9 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
             "dispute": own,
             "evidence": None,
             "evidence_needed": uploads.evidence_needed(connection, dispute_id),
+            # What the operator asked this merchant for (when, which documents, the note); nothing else.
+            # 運営側がこの加盟店に依頼したもの（いつ、どの文書か、メモ）。それ以外は返さない。
+            "evidence_requests": dispute_steps.requests_for_merchant(connection, dispute_id),
             "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),
         }
     pack = assemble(connection, dispute_id)
@@ -515,11 +557,16 @@ def get_dispute(connection: psycopg.Connection, access: Access, user_id: str, di
     )
     from riskcopilot.agents.findings import findings_of
 
+    dispute = scoped.get_dispute(connection, access, user_id, dispute_id)
     return {
-        "dispute": scoped.get_dispute(connection, access, user_id, dispute_id),
+        "dispute": dispute,
+        "deadline": bucket_of(dispute["due_at"], now) if now else None,
         "evidence": evidence,
         "messages": messages,
         "findings": findings_of(connection, dispute_id),
+        # What people did about missing evidence and the deadline (ADR 0044).
+        # 足りない証拠と期限について、人がしたこと（ADR 0044）。
+        "steps": dispute_steps.steps_of(connection, dispute_id),
         "draft": drafts[0] if drafts else None,
         "representment": submitted[0] if submitted else None,
         "uploads": uploads.uploads_of(connection, access, user_id, dispute_id),
