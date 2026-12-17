@@ -65,7 +65,7 @@
 <text x="448" y="210" class="sub" text-anchor="start">documents, disputes, vault</text>
 <path d="M305 240 L305 196" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <text x="298" y="222" class="sub" text-anchor="end">source files</text>
-<path d="M410 278 L470 288" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
+<path d="M410 272 L470 272" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M410 390 L470 390" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)"/>
 <path d="M500 326 L500 345 L325 345 L325 360" fill="none" stroke="#374151" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#head)"/>
 <path d="M755 360 L755 326" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#head)" marker-start="url(#head)"/>
