@@ -4,7 +4,7 @@
 
 正本は英語版です。日本語版は、提出物には入れません。
 
-残りの 32 本は、まだ英語版だけです。
+残りの 25 本は、まだ英語版だけです。
 
 ## まず読む 8 本
 
@@ -25,6 +25,13 @@
 
 | ADR | 決定 |
 |---|---|
+| [0001](0001-python-fastapi.ja.md) | 試作の全体を、Python 3.12、FastAPI、Pydantic で作る |
 | [0005](0005-single-llm-gateway-module.ja.md) | LLM と embedding の呼び出しは、すべて 1 つの gateway のモジュールを通す |
+| [0006](0006-docker-compose-local-stack.ja.md) | Docker Compose を、ローカルの環境と、障害のテストの単位にする |
+| [0008](0008-presidio-for-names-rules-for-the-rest.ja.md) | 自由記述は、まずルールで保護する。名前は Microsoft Presidio が見つける。置き換えは自前で行う |
+| [0009](0009-psycopg-sql-migrations-two-roles.ja.md) | psycopg 3 と、素の SQL の migration。データベースの役割は 2 つ。ingestion は冪等で、clear zone を通す |
+| [0010](0010-stream-first-transactions-idempotent-worker.ja.md) | 取引は、先にストリームを通す。worker が、冪等に保存する |
+| [0011](0011-reading-documents-pdf-tables-and-strict-ocr.ja.md) | 文書は、表を意識して読む。OCR の文章は、厳しく保護する。名前は、案件から取る |
+| [0013](0013-cases-and-rings-through-conspicuous-links.ja.md) | 顧客 1 人につき、open のケースは 1 つ。不正グループ（ring）は、目立つつながりから見つける。family token が、よく似た値のつながりを残す |
 | [0036](0036-staging-on-azure-container-apps-deployed-by-the-pipeline.ja.md) | Staging は Azure Container Apps の上で動く。そこにリリースを置くのは、pipeline だけ |
 | [0043](0043-staging-runs-the-event-stream-the-worker-and-the-dashboards.ja.md) | Staging で、イベントストリーム、worker、ダッシュボードを動かす。そこでは、渡されたファイルがストリームを通る |
