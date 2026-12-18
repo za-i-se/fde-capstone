@@ -1,20 +1,20 @@
 # Test report
 
-Written by `make test-report` on 2026-12-17 16:50 UTC, on commit `39a4f15`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
+Written by `make test-report` on 2026-12-18 00:19 UTC, on commit `cd9ffe7`. The three gates were run one after the other on one machine, with the commands the pipeline uses ([ci.yml](../../.github/workflows/ci.yml)). Which test belongs to which gate is decided in [tests/conftest.py](../../tests/conftest.py).
 
 | Gate | Tests | Passed | Failed | Errors | Skipped | Seconds |
 |---|---|---|---|---|---|---|
-| Functional gate | 477 | 477 | 0 | 0 | 0 | 456 |
-| Security gate | 341 | 341 | 0 | 0 | 0 | 246 |
-| Quality gate | 20 | 20 | 0 | 0 | 0 | 61 |
-| **All** | **838** | **838** | **0** | **0** | **0** | **763** |
+| Functional gate | 479 | 479 | 0 | 0 | 0 | 466 |
+| Security gate | 341 | 341 | 0 | 0 | 0 | 275 |
+| Quality gate | 20 | 20 | 0 | 0 | 0 | 76 |
+| **All** | **840** | **840** | **0** | **0** | **0** | **817** |
 
 ## Functional gate
 
 | Test file | Tests | Passed | Failed | Errors | Skipped |
 |---|---|---|---|---|---|
 | [tests/actions/test_actions.py](../../tests/actions/test_actions.py) | 38 | 38 | 0 | 0 | 0 |
-| [tests/api/test_api.py](../../tests/api/test_api.py) | 40 | 40 | 0 | 0 | 0 |
+| [tests/api/test_api.py](../../tests/api/test_api.py) | 41 | 41 | 0 | 0 | 0 |
 | [tests/api/test_services.py](../../tests/api/test_services.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/copilot/test_copilot.py](../../tests/copilot/test_copilot.py) | 40 | 40 | 0 | 0 | 0 |
 | [tests/correlation/test_cases.py](../../tests/correlation/test_cases.py) | 11 | 11 | 0 | 0 | 0 |
@@ -37,7 +37,7 @@ Written by `make test-report` on 2026-12-17 16:50 UTC, on commit `39a4f15`. The 
 | [tests/llm/test_gateway.py](../../tests/llm/test_gateway.py) | 8 | 8 | 0 | 0 | 0 |
 | [tests/monitoring/test_drift.py](../../tests/monitoring/test_drift.py) | 6 | 6 | 0 | 0 | 0 |
 | [tests/monitoring/test_merchants.py](../../tests/monitoring/test_merchants.py) | 2 | 2 | 0 | 0 | 0 |
-| [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 11 | 11 | 0 | 0 | 0 |
+| [tests/monitoring/test_metrics.py](../../tests/monitoring/test_metrics.py) | 12 | 12 | 0 | 0 | 0 |
 | [tests/monitoring/test_releases.py](../../tests/monitoring/test_releases.py) | 5 | 5 | 0 | 0 | 0 |
 | [tests/receiving/test_receiving.py](../../tests/receiving/test_receiving.py) | 10 | 10 | 0 | 0 | 0 |
 | [tests/release/test_manifest.py](../../tests/release/test_manifest.py) | 7 | 7 | 0 | 0 | 0 |
